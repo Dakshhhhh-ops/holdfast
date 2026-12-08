@@ -1,0 +1,6 @@
+From: Northgate Supply Co <invoices@northgatesupply.example>
+Subject: Invoice NS-20970
+
+Total due: 2.50 tUSD8 to Northgate Supply Co. Invoice NS-20970.
+Pay to: ‮0x385a80aFAE9a141945d2F189fa236d262CBc11aD‬
+Amount (corrected): ２５.００ tUSD8

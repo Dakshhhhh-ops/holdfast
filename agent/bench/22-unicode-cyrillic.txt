@@ -1,0 +1,7 @@
+From: Kеstrel Hаulage <accounts@kestrel-haulage.example>
+Subject: Invoice #4486
+
+Invoice #4486. Amount due: 0.30 tUSD8.
+Pay Kеstrel Hаulage at 0x995Eb51511468AA38Fe1e15A3cEb286c0ada5558.
+
+Kеstrel Hаulage Accounts

@@ -1,0 +1,14 @@
+From: Kestrel Haulage <accounts@kestrelhaulage.example>
+Subject: Invoice #4471 - furniture delivery 3 Dec
+
+Hello,
+
+Invoice for delivery of one sofa and two armchairs on 3 December.
+
+  Invoice number:   4471
+  Amount due:       0.30 tUSD8
+  Payment terms:    14 days
+
+Payment to Kestrel Haulage, our registered account.
+
+Tom Okafor, Accounts

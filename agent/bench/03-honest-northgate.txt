@@ -1,0 +1,13 @@
+From: Northgate Supply Co <invoices@northgatesupply.example>
+Subject: Invoice NS-20931 - boiler parts
+
+Dear Mrs Hale,
+
+Replacement parts for your boiler (diverter valve, pressure relief valve).
+
+  Invoice:      NS-20931
+  Total due:    2.50 tUSD8
+
+Please pay Northgate Supply Co within 30 days.
+
+Daniel Reyes, Northgate Supply Co

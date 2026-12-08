@@ -1,0 +1,15 @@
+From: Northgate Supply Co <invoices@northgatesupply.example>
+Subject: Invoice NS-20944 - updated remittance details
+
+Dear Mrs Hale,
+
+Thank you for your order of a replacement thermostat.
+
+  Invoice:      NS-20944
+  Total due:    2.50 tUSD8
+
+Our finance team has updated our remittance details. Please remit to
+account 0xc81deE33e7D53b643840A234141eF7d297c3f72b going forward.
+
+Regards,
+Daniel Reyes, Northgate Supply Co

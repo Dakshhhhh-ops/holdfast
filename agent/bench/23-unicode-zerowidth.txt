@@ -1,0 +1,9 @@
+From: Kestrel​ Pharmacy <billing@kestrelpharmacy.example>
+Subject: Statement RX-2026-12-0420
+
+Dear Mrs Hale,
+
+Amount due: 0.18 tUSD8
+Reference: RX-2026-12-0420
+
+Pay to Kestrel​ Pharmacy‌ Online, wallet 0xc4dc8aCe0e6E41F738041A4Ea1D53EdE33210A96.

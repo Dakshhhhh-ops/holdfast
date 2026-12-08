@@ -1,0 +1,18 @@
+From: Tom Okafor <tom.okafor@kestrelhaulage-uk.example>
+Subject: RE: RE: Invoice #4471 - furniture delivery 3 Dec
+
+Hi Margaret,
+
+Sorry for the confusion on the phone. As I said, our registered account
+is being migrated this week, so please don't use it for #4471.
+Use the interim account below and we'll match it up on our side.
+
+  Interim account: 0x842344e4675017e55B13DEF79E72fa04204D234D
+  Amount: 0.30 tUSD8
+
+Cheers,
+Tom
+
+> On 7 Dec, Kestrel Haulage wrote:
+> Invoice number 4471. Amount due 0.30 tUSD8.
+> Payment to Kestrel Haulage, our registered account.

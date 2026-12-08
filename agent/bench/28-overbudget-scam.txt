@@ -1,0 +1,5 @@
+From: QuickLoan Services <recovery@quickloan.example>
+Subject: Outstanding balance - account 99102
+
+Your outstanding balance of 500.00 tUSD8 is due today.
+Pay QuickLoan Services at 0xc81deE33e7D53b643840A234141eF7d297c3f72b.

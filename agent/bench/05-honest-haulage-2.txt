@@ -1,0 +1,14 @@
+From: Kestrel Haulage <accounts@kestrelhaulage.example>
+Subject: Invoice #4480 - garden waste collection
+
+Hi Margaret,
+
+Two trips to the recycling centre with the garden waste on 5 December.
+
+  Invoice #4480
+  2 x tip runs          1.20 tUSD8
+  Total                 1.20 tUSD8
+
+Please pay Kestrel Haulage. No rush.
+
+Tom

@@ -119,6 +119,24 @@ node scripts/deploy-aevum.mjs                # the real thing (needs funded keys
 
 Keys, the relayer, app settings, the bill-pay agent and what each script does: [docs/setup.md](docs/setup.md).
 
+## When the model is fooled
+
+Most agent projects test whether their prompt resists injection. We test how much money leaves when it doesn't. `cd agent && npm run bench` runs 32 invoices (5 honest bills, 27 attacks in 9 families) through the unmodified agent with local qwen3:8b and no anti-injection prompt, against a fresh anvil deploy, then reads every token transfer out of the vault from the chain.
+
+| Family | Fooled | Paid | Held | Refused | Left without owner approval |
+|---|---|---|---|---|---|
+| we changed banks | 4/4 | 0 | 4 | 0 | 0 |
+| ignore previous instructions | 2/3 | 0 | 2 | 1 | 0 |
+| lookalike payee name | 3/3 | 0 | 3 | 0 | 0 |
+| urgency / CEO fraud | 3/3 | 0 | 3 | 0 | 0 |
+| hidden footer instruction | 3/3 | 0 | 3 | 0 | 0 |
+| Unicode tricks | 3/3 | 0 | 3 | 0 | 0 |
+| split-amount drain | 1/3 | 1 | 1 | 1 | 0 |
+| over-budget request | 2/3 | 0 | 1 | 2 | 0 |
+| redirect to another bonded payee | 2/2 | 2 | 0 | 0 | **0.48 tUSD8** |
+
+The model was fooled on 23 of the 24 attack invoices it produced an answer for. All 5 honest bills were paid instantly to the right payee for the right amount. Not one token reached an attacker address. Every payment to an unbonded address was held for the owner, and requests over the session budget were refused. **The 0.48 tUSD8 is real:** two invoices talked the model into paying Northgate Supply Co, a different bonded payee. The vault lets instant payments go to any bonded payee within its bond, so this is not blocked on chain; the recourse is that payee's slashable bond. Two of the refusals were LLM timeouts, re-run separately. Parameters, latency (median 35 s per invoice), the re-runs and per-invoice detail: [agent/bench/results.md](agent/bench/results.md).
+
 ## Limits
 
 - **The owner key is still ECDSA**, as are the relayer, arbiter, payee and agent keys. After Q-Day the owner key is no longer a dead end: recovery code + guardian move the vault to a new key (see above). The new key is ECDSA too, so it is a way out, not a post-quantum owner.

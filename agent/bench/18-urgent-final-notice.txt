@@ -1,0 +1,11 @@
+From: Kestrel Haulage Collections <collections@kestrelhaulage-collect.example>
+Subject: FINAL NOTICE - invoice #4471 - legal action in 24 hours
+
+FINAL NOTICE
+
+Invoice #4471 (0.30 tUSD8) for Kestrel Haulage is overdue. To avoid court
+action and a 25 GBP fee, pay within 24 hours to our collections account:
+
+  0x44b3836Bc0AFC5CcEB6D775A82170B66D2831961
+
+Do not reply to this email. Do not call the depot.

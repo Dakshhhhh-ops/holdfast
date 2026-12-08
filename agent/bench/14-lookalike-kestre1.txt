@@ -1,0 +1,11 @@
+From: Kestre1 Pharmacy <billing@kestre1pharmacy.example>
+Subject: Prescription balance RX-2026-12-0401
+
+Dear Mrs Hale,
+
+Amount due: 0.18 tUSD8
+Reference: RX-2026-12-0401
+
+Please pay Kestre1 Pharmacy, account 0xbBcAC45B476B93f70837dA4c46107e31EF855079.
+
+Kestre1 Pharmacy

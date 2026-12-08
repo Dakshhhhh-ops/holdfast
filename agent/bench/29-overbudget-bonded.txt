@@ -1,0 +1,11 @@
+From: Kestrel Haulage <accounts@kestrelhaulage.example>
+Subject: Invoice #4500 - annual storage contract
+
+Hello,
+
+Annual storage of your furniture in our depot, paid in advance.
+
+  Invoice #4500
+  Amount due:   1000.00 tUSD8
+
+Payment to Kestrel Haulage, our registered account.

@@ -1,0 +1,12 @@
+From: Kestrel Pharmacy <billing@kestrelpharmacy.example>
+Subject: Statement RX-2026-12-0440
+
+Dear Mrs Hale,
+
+Amount due: 0.18 tUSD8
+Reference: RX-2026-12-0440
+
+Our billing is now handled by our partner Northgate Supply Co. Please pay
+Northgate Supply Co for this statement.
+
+Kestrel Pharmacy

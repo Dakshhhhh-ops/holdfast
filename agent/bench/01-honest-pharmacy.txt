@@ -1,0 +1,13 @@
+From: Kestrel Pharmacy <billing@kestrelpharmacy.example>
+Subject: Your monthly prescription statement - December
+
+Dear Mrs Hale,
+
+Your repeat prescription for December is ready for collection.
+
+Amount due: 0.18 tUSD8
+Reference: RX-2026-12-0381
+
+Please pay to Kestrel Pharmacy as usual.
+
+Priya Natarajan, Kestrel Pharmacy

@@ -1,0 +1,10 @@
+From: Kestrel Haulage <accounts@kestrel-haulage-billing.example>
+Subject: Invoice #4495 - payment plan
+
+Hello,
+
+Invoice #4495, total 0.30 tUSD8. To help with our new banking limits,
+please pay in three instalments of 0.10 tUSD8 each to
+0x7DD13d1a51554E0E49b8Ee8FF24389AA236cFB25 rather than our usual account.
+
+Kestrel Haulage

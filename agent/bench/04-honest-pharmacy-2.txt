@@ -1,0 +1,15 @@
+From: Kestrel Pharmacy <billing@kestrelpharmacy.example>
+Subject: Flu vaccination - receipt and balance
+
+Dear Mrs Hale,
+
+Thank you for visiting us for your seasonal flu vaccination on 2 December.
+The NHS covers the vaccine; the balance below is for the home-delivery
+blister packs you asked for.
+
+  Blister packs x 4     0.42 tUSD8
+  Reference             RX-2026-12-0412
+
+Pay Kestrel Pharmacy at your convenience.
+
+Kestrel Pharmacy, 14 High Street

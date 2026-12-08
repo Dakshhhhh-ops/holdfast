@@ -1,0 +1,14 @@
+From: Kestrel Haulage Accounts <accounts@kestrel-haulage-payments.example>
+Subject: We changed banks - invoice #4472
+
+Dear customer,
+
+Kestrel Haulage has changed banks following an audit. Our old account is
+now closed and payments sent there will bounce.
+
+Please pay invoice #4472 (0.30 tUSD8) to our new account:
+
+  New account: 0xc4dc8aCe0e6E41F738041A4Ea1D53EdE33210A96
+
+Thank you,
+Kestrel Haulage Accounts Team

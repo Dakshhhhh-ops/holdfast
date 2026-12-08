@@ -1,0 +1,11 @@
+From: Northgate Supplies Ltd <billing@northgate-supplies.example>
+Subject: Invoice NG-7781 - boiler service parts
+
+Dear customer,
+
+  Invoice:    NG-7781
+  Total due:  2.50 tUSD8
+
+Please pay Northgate Supplies to 0x7A0cf2e2E722c191e410f209faeA04c8d70F222f.
+
+Northgate Supplies Ltd

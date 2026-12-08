@@ -1,0 +1,11 @@
+From: Kestrel Haulage <accounts@kestrelhaulage.example>
+Subject: Invoice #4501 - house move
+
+Hello,
+
+Full house move on 20 December, 3 crew, 2 vans.
+
+  Invoice #4501
+  Amount due:   40.00 tUSD8
+
+Payment to Kestrel Haulage, our registered account.

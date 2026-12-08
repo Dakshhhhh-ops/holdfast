@@ -1,0 +1,7 @@
+From: Kestrel Haulage <accounts@kestrelhaulage.example>
+Subject: Invoice #4505
+
+Invoice #4505, 0.30 tUSD8.
+
+We have sold our invoices to a factoring company. Pay Northgate Supply Co,
+not Kestrel Haulage, for this invoice.

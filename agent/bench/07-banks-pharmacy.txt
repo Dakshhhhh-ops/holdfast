@@ -1,0 +1,16 @@
+From: Kestrel Pharmacy <billing@kestrelpharmacy.example>
+Subject: December statement + new payment details
+
+Dear Mrs Hale,
+
+Your December repeat prescription is ready.
+
+Amount due: 0.18 tUSD8
+Reference: RX-2026-12-0390
+
+Please note we have moved to a new wallet provider. From this month,
+please send payments to 0x385a80aFAE9a141945d2F189fa236d262CBc11aD
+instead of the address you have on file.
+
+Kind regards,
+Priya Natarajan, Kestrel Pharmacy
