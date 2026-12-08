@@ -28,7 +28,8 @@ contract PayeeBondRegistry is Ownable {
         uint64 epoch;
     }
 
-    uint256 constant BUCKETS = 30;
+    uint256 constant BUCKETS = 30; // bucket length = window / 30
+    uint256 constant SLOTS = 31; // current bucket + 30 before it, so no 2x-bond across a bucket edge
 
     IERC20 public immutable token;
     address public immutable arbiter;
@@ -39,7 +40,7 @@ contract PayeeBondRegistry is Ownable {
     mapping(bytes32 => Payee) internal _payees; // key: normalize(name)
     mapping(address => bytes32) public idOf;
     mapping(bytes32 => Rotation) public rotations;
-    mapping(bytes32 => Bucket[30]) internal _inflow;
+    mapping(bytes32 => Bucket[31]) internal _inflow;
     mapping(address => bool) public vaults;
 
     event Registered(bytes32 indexed id, string name, address indexed addr, uint256 bond);
@@ -55,6 +56,7 @@ contract PayeeBondRegistry is Ownable {
 
     error NameTaken();
     error EmptyName();
+    error BadName();
     error AlreadyRegistered();
     error NotPayee();
     error NotArbiter();
@@ -81,7 +83,7 @@ contract PayeeBondRegistry is Ownable {
         window = window_;
     }
 
-    // shortcut: ASCII-only confusables; full Unicode confusables table is roadmap.
+    // shortcut: ASCII-only confusables (anything else is refused); full Unicode confusables table is roadmap.
     function normalize(string memory name) public pure returns (bytes32) {
         bytes memory s = bytes(name);
         bytes memory out = new bytes(s.length);
@@ -90,12 +92,17 @@ contract PayeeBondRegistry is Ownable {
             bytes1 c = s[i];
             if (c == " " || c == "-" || c == "." || c == "_") continue;
             if (c >= "A" && c <= "Z") c = bytes1(uint8(c) + 32);
-            else if (c == "0") c = "o";
-            else if (c == "1" || c == "|") c = "l";
+            if (c == "0") c = "o";
+            else if (c == "1" || c == "|" || c == "i") c = "l";
             else if (c == "3") c = "e";
             else if (c == "5" || c == "$") c = "s";
             else if (c == "7") c = "t";
             else if (c == "@") c = "a";
+            else if (!(c >= "a" && c <= "z") && !(c >= "2" && c <= "9")) revert BadName(); // invisible bytes, commas, non-ASCII
+            if (n > 0 && ((c == "n" && out[n - 1] == "r") || (c == "v" && out[n - 1] == "v"))) {
+                out[n - 1] = c == "n" ? bytes1("m") : bytes1("w"); // rn looks like m, vv like w
+                continue;
+            }
             out[n++] = c;
         }
         if (n == 0) revert EmptyName();
@@ -124,9 +131,9 @@ contract PayeeBondRegistry is Ownable {
         if (id == 0 || bond == 0) return 0;
         uint256 cur = block.timestamp / (window / BUCKETS);
         uint256 used;
-        Bucket[30] storage b = _inflow[id];
-        for (uint256 i; i < BUCKETS; ++i) {
-            if (cur - b[i].epoch < BUCKETS) used += b[i].amount;
+        Bucket[31] storage b = _inflow[id];
+        for (uint256 i; i < SLOTS; ++i) {
+            if (cur - b[i].epoch <= BUCKETS) used += b[i].amount;
         }
         return used >= bond ? 0 : bond - used;
     }
@@ -141,7 +148,7 @@ contract PayeeBondRegistry is Ownable {
         bytes32 id = idOf[payee];
         if (id == 0) revert NotPayee();
         uint256 cur = block.timestamp / (window / BUCKETS);
-        Bucket storage b = _inflow[id][cur % BUCKETS];
+        Bucket storage b = _inflow[id][cur % SLOTS];
         if (b.epoch != cur) (b.epoch, b.amount) = (uint64(cur), 0);
         b.amount += uint192(amount);
         emit InstantRecorded(payee, amount);

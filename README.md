@@ -87,48 +87,69 @@ You need [Foundry](https://book.getfoundry.sh/) and Node 20 or later.
 
 ```sh
 cd contracts
-forge install            # OpenZeppelin + forge-std, if lib/ is empty
+forge install foundry-rs/forge-std OpenZeppelin/openzeppelin-contracts@v5.1.0 --no-git
 forge test -vv
 ```
 
-Every demo beat has a matching test: scam held then guardian cancel, bonded instant payment, lookalike refused, rotation rules, the 20-payment Q-Day drain, bond-cap overflow, settings tightening vs loosening, and Lamport bad-signature and one-time-key checks.
+`lib/` is not committed, so the first command fetches the libraries. OpenZeppelin is pinned to v5.1.0 because Aevum runs the Shanghai EVM (no `TSTORE`/`MCOPY`, see [docs/aevum.md](docs/aevum.md)) and `foundry.toml` targets `shanghai`; newer OpenZeppelin releases add more Cancun-only code, and v5.1.0 is what the tests run against.
+
+Every demo beat has a matching test: scam held then guardian cancel, bonded instant payment, lookalike refused, rotation rules, the 20-payment Q-Day drain, bond-cap overflow, settings tightening vs loosening, and Lamport bad-signature and one-time-key checks. `test/poc/` keeps the security-review attacks as regression tests.
+
+**Keys**
+
+All scripts read one root `.env` (gitignored). `node scripts/gen-keys.mjs` adds any missing keys and prints only addresses: `DEPLOYER_PK`, `RELAYER_PK`, `OWNER_PK` (vault signer), `PHARMACY_PK`, `HAULAGE_PK`, `NORTHGATE_PK`, `GUARDIAN_SEED`. Also set `RPC_URL`, `CHAIN_ID` and `TUSD8`.
+
+**Whole thing locally (anvil + mock token + relayer + app + Playwright)**
+
+```sh
+(cd app && npm install) && (cd relayer && npm install)
+node scripts/local-e2e.mjs
+```
+
+It uses fresh throwaway keys, deploys and seeds on a local Shanghai anvil, starts the relayer and the app, clicks through every demo beat plus undo, guardian cancel-all, approve unfreeze and rescue, and fails unless every step leaves a tx hash in the proof strip. Screenshots go to `app/screens/e2e-*.png`, hashes to `app/screens/e2e-results.json`. It writes `contracts/deployments.anvil.json` and `app/src/deployments.anvil.json` (both gitignored) and never touches the testnet files.
 
 **Deploy to Aevum testnet**
 
+The deployer needs tQDAY for gas and 3.7 tUSD8 (bonds 0.5 + 0.5 + 0.2, vault deposit 2.5; the Discord faucet gives 5). It sends each payee its bond and 0.01 tQDAY of gas, and the owner 0.01 tQDAY.
+
 ```sh
+set -a; . ./.env; set +a
 cd contracts
-export PRIVATE_KEY=0x...          # deployer, funded with testnet gas token
-forge script script/TODO.s.sol --rpc-url https://rpc-test.qday.info --broadcast
+forge script script/Deploy.s.sol:Deploy --rpc-url $RPC_URL --broadcast --legacy
+forge script script/Seed.s.sol:Seed --rpc-url $RPC_URL --broadcast --legacy
+cd .. && node scripts/deployments.mjs    # writes app/src/deployments.json and app/src/abi/*.json
 ```
 
-TODO: final script name and env vars. The script writes `contracts/deployments.json`; copy the addresses into `app/src/deployments.json`. Chain ID, RPC and explorer are listed in [docs/aevum.md](docs/aevum.md).
+With `TUSD8` set, Deploy uses the real token; unset (or `0x0`) deploys `MockTUSD8`. The vault starts without a guardian; the app's "Set up guardian" step sets it on chain.
 
 **Relayer**
 
 ```sh
 cd relayer
-cp .env.example .env              # set RELAYER_PK and FACTORY_ADDRESS (or ALLOWED_VAULTS)
 npm install
-node server.js                    # listens on :8787
+node server.js                    # listens on :8787, reads RELAYER_PK/RPC_URL/CHAIN_ID from the root .env
 ```
 
-`GET /health` shows the relayer address and the function selectors it will forward.
+`POST /execute {to, data}`. It serves only vaults the registry authorized (`registry.vaults`), only the vault functions in its allowlist, 30 requests a minute per vault and per IP, one transaction at a time. `GET /health` shows the relayer address, registry and selectors.
 
 **App**
 
 ```sh
 cd app
 npm install
-npm run dev                       # TODO: confirm script name once the app is in
+npm run dev
 ```
 
-Open it on a phone-sized window. The owner screen, guardian screen, registry and demo attack panel are separate routes. TODO: list the routes.
+Optional `app/.env` (gitignored): `VITE_RELAYER_URL=http://localhost:8787` for gasless calls, and for the testnet demo `VITE_DEMO_OWNER_PK` / `VITE_DEMO_GUARDIAN_SEED` to prefill the seeded owner key and guardian seed in a fresh browser. Vite puts `VITE_*` values into the bundle, so only use these for the faucet-funded demo (beat 4 shows the owner key on screen anyway). Routes: `#owner`, `#guardian`, `#registry`, `#demo`. Open it in a phone-sized window.
 
 ## Honest limits
 
 - **The arbiter is one key on testnet.** Slashing bonds, flagging address rotations and marking custodial payees all depend on it. A real deployment needs a multisig or a dispute process with its own delays, and even then slashing is after the fact.
 - **The bond size is a guess.** "Instant up to your bond per 30 days" is a starting rule, not something we tested against real fraud data. Too small and honest businesses fall back to held payments; too large and only big firms can register.
-- **Lookalike detection is ASCII only.** It folds case and common swaps (0/o, 1/l, 3/e, 5/s, 7/t, @/a, $/s, |/l) and strips spaces and punctuation. A Cyrillic `е` in place of a Latin `e` gets through. A different but similar name (`Kestrel Hauliers`) also gets through, though it has to post its own bond.
+- **Lookalike detection is ASCII only.** It folds case and common swaps (0/o, 1/l, i/l, 3/e, 5/s, 7/t, @/a, $/s, |/l, rn/m, vv/w), strips spaces, `-`, `.` and `_`, and refuses any other byte, so Cyrillic letters and invisible characters can't be used (and accented names need a plain spelling). A different but similar name (`Kestrel Hauliers`) still gets through, though it has to post its own bond.
+- **The owner's instant cap is per calendar period.** `instantCap` resets at each 30-day period boundary, not on a rolling window, so a stolen owner key can pay bonded payees up to 2x the cap across a boundary (still only to bonded payees, each limited by its own rolling bond capacity).
+- **Use a fresh recovery address.** `rescue()` only pays `recoveryAddress`; if that EOA has ever signed a transaction its public key is public and a Q-Day attacker could take what lands there. Use a never-used address or another Holdfast vault.
+- **Mock-token bonds are free.** Locally (and on any deployment using `MockTUSD8`) anyone can mint, so a bond proves nothing. Only the real-tUSD8 deployment backs the bond claims.
 - **A recall only helps if somebody notices.** If neither the owner nor the guardian looks during the window, the payment goes through. The window buys time, it doesn't make decisions.
 - **Only the guardian is quantum-safe.** The owner, relayer, arbiter and payee keys are still ECDSA. The guardian can stop a drain after Q-Day, but there is no path yet to move funds to a fresh owner key without the guardian's cancel also catching that move. Moving the owner to ML-DSA (or another post-quantum scheme) is on the roadmap.
 - **Lamport keys are one-time and large.** Each guardian action uses up a key and commits to the next one. A signature is 16 KB of calldata. That's fine for a rare emergency action and not for everyday signing.

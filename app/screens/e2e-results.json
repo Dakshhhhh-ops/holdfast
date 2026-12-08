@@ -1,0 +1,330 @@
+{
+  "chainId": 31337,
+  "deployments": {
+    "chainId": 31337,
+    "rpc": "http://127.0.0.1:8545",
+    "explorer": "",
+    "tUSD8": "0x8F1478f592558657218DbB08053C18575E6726fc",
+    "mockToken": true,
+    "registry": "0x8443DA9068200eB7B1B80840E25E3600813f05A2",
+    "factory": "0xBC31B06DC91683E1B29fA1dBA8B4Dd6D5d6e17cB",
+    "vault": "0x0a2d646b9b1D3827C1e68ddE75b157e3Bfa8cabD",
+    "owner": "0xd71f62505B337548B0EF189d166Af25Dc8e465f6",
+    "recoveryAddress": "0x4BB047124cd0684E76fF922C594015F87dD2ee67",
+    "decimals": 6,
+    "startBlock": 0,
+    "payees": [
+      {
+        "name": "Kestrel Pharmacy",
+        "address": "0x08F8680dbb5Fb93254281b4D72854F8058e9d40D"
+      },
+      {
+        "name": "Kestrel Haulage",
+        "address": "0xE0994b35ea2E084c24FF5BF7EB035519C353E1Cd"
+      },
+      {
+        "name": "Northgate Supply Co",
+        "address": "0xb4a6Cc5D5fAD5Aea7BFf2E7EEE4e1AFcF19695bF"
+      }
+    ]
+  },
+  "results": [
+    {
+      "step": "Scene 0: add $1.00 test money (mint mock, approve, deposit)",
+      "ok": true,
+      "txs": [
+        {
+          "label": "Mint $1.00 mock tUSD8 to the owner wallet",
+          "hash": "0x338bead2b7951e82380c07365191aadf3fdc34329c3286220019af69425ba8d5",
+          "status": "confirmed",
+          "note": null
+        },
+        {
+          "label": "Owner: allow the vault to take $1.00",
+          "hash": "0x25b76e0af450acfe58d25b8dfebc02aa5c8418f209077b4ce5f3e8843acc1b58",
+          "status": "confirmed",
+          "note": null
+        },
+        {
+          "label": "Owner: deposit $1.00 into the vault",
+          "hash": "0x3a18fff9609a8607af55499b0e00cf5a84b288fc5445e02f1296dcd80bfce1c1",
+          "status": "confirmed",
+          "note": null
+        }
+      ]
+    },
+    {
+      "step": "Scene 0: set up guardian (owner-signed updateSettings via relayer)",
+      "ok": true,
+      "txs": [
+        {
+          "label": "Owner: set up guardian key",
+          "hash": "0x212371c0b128d117f75dbe17b32a8c2de59d33810dd941fd8f50a615e4828c28",
+          "status": "confirmed"
+        }
+      ]
+    },
+    {
+      "step": "Beat 1a: $1.00 to \"Bank Security\" is held",
+      "ok": true,
+      "txs": [
+        {
+          "label": "Pay $1.00 to Bank Security (scam)",
+          "hash": "0xe30efb2930a25b8eb9c606df7db69f140f615e8edaedc763c2141dcc6d257720",
+          "status": "confirmed"
+        }
+      ]
+    },
+    {
+      "step": "Beat 1b: guardian cancels all & freezes",
+      "ok": true,
+      "txs": [
+        {
+          "label": "Guardian: cancel all & freeze",
+          "hash": "0xc858d7585efe7ec2b3671ae1a9cb2855c4d6a7c3b8cd8fea6e9a96dc29c48a30",
+          "status": "confirmed"
+        }
+      ]
+    },
+    {
+      "step": "Beat 1c: owner + guardian unfreeze",
+      "ok": true,
+      "txs": [
+        {
+          "label": "Owner + guardian unfreeze account",
+          "hash": "0x654674e811a0677ab957f31871a43c19f63f33410f3cfc4783675509a57e597f",
+          "status": "confirmed"
+        }
+      ]
+    },
+    {
+      "step": "Beat 2: $0.18 to Kestrel Pharmacy, instant and gasless",
+      "ok": true,
+      "txs": [
+        {
+          "label": "Pay $0.18 to Kestrel Pharmacy",
+          "hash": "0x1c8f046f81b7534780cb3878b40e720b04ee0c45ab454a9a55fce7243aed5789",
+          "status": "confirmed"
+        }
+      ]
+    },
+    {
+      "step": "Beat 3a: \"Kestre1 Haulage\" registration refused on chain",
+      "ok": true,
+      "txs": [
+        {
+          "label": "Register “Kestre1 Haulage” (expected refusal)",
+          "hash": "0x0b142dcff8f29278725f77032e17701c4fb15424207615057766663eb9dab984",
+          "status": "reverted",
+          "note": "NameTaken"
+        }
+      ]
+    },
+    {
+      "step": "Beat 3b: rotation without the old key refused on chain",
+      "ok": true,
+      "txs": [
+        {
+          "label": "Rotate Kestrel Haulage without old key (expected refusal)",
+          "hash": "0xd00b73e420a3f13c8d60479ea65862de4f942d3935fc47493aba33b1b4a6af69",
+          "status": "reverted",
+          "note": "NotPayee"
+        }
+      ]
+    },
+    {
+      "step": "Beat 4a: Q-Day, attacker fires 20 payments, all held",
+      "ok": true,
+      "txs": [
+        {
+          "label": "Drain #1: $0.10 to 0x402B…C9C4",
+          "hash": "0x1712f346392064567490db5819f5c52ef934de6b78ec449bfc9ba2f0c0732053",
+          "status": "confirmed"
+        },
+        {
+          "label": "Drain #5: $0.10 to 0x402B…C9C4",
+          "hash": "0xc5d51d86172355ecb9c9a5625b4e3c8c3c13db848a1dac77a7f80d414dd8414c",
+          "status": "confirmed"
+        },
+        {
+          "label": "Drain #6: $0.10 to 0x402B…C9C4",
+          "hash": "0xfc3233f287fd678e6f1cef9de43d74c2b50a68c4710124b5f4ac1a14cee93dfb",
+          "status": "confirmed"
+        },
+        {
+          "label": "Drain #2: $0.10 to 0x402B…C9C4",
+          "hash": "0x2110f5b3a5ba51780308fc79dfbc8b79551ac82107948c4e17decdb085495e2b",
+          "status": "confirmed"
+        },
+        {
+          "label": "Drain #3: $0.10 to 0x402B…C9C4",
+          "hash": "0xdb30156d582346e0a6e1148117d45724a1928a3e97cc84d850e163d812e13e32",
+          "status": "confirmed"
+        },
+        {
+          "label": "Drain #4: $0.10 to 0x402B…C9C4",
+          "hash": "0x31f34b5ff3b01a8ceb820dfb703cbfeac264d37611046c625e0666c19bc5d1b6",
+          "status": "confirmed"
+        },
+        {
+          "label": "Drain #7: $0.10 to 0x402B…C9C4",
+          "hash": "0x3ff7cb287b9b4bad08072844b8f08b0dfae2fff0783f7ea2698597d62189e44e",
+          "status": "confirmed"
+        },
+        {
+          "label": "Drain #8: $0.10 to 0x402B…C9C4",
+          "hash": "0x00ee12a96f832ca8efa75996ac6b7cd1e8998bf025a476206f241a5ead3cb957",
+          "status": "confirmed"
+        },
+        {
+          "label": "Drain #10: $0.10 to 0x402B…C9C4",
+          "hash": "0x7f150d745e3154875623aa905a2f2a115eec31a3fafb95e46334b33b08e64263",
+          "status": "confirmed"
+        },
+        {
+          "label": "Drain #9: $0.10 to 0x402B…C9C4",
+          "hash": "0x59adb0cae33497738d19ef1eedfc0212331920a7075a535eacd118b7edfdcc6d",
+          "status": "confirmed"
+        },
+        {
+          "label": "Drain #11: $0.10 to 0x402B…C9C4",
+          "hash": "0x0c7ad6e3ea752d4b74b00d0ce89a9c7cfd23d3d53ef9f896c5ba5edb889b03d3",
+          "status": "confirmed"
+        },
+        {
+          "label": "Drain #12: $0.10 to 0x402B…C9C4",
+          "hash": "0xc5bf19ea3752c4b22ecc43a85f983e12d8c6137d9bddaa9282de051977a1270a",
+          "status": "confirmed"
+        },
+        {
+          "label": "Drain #13: $0.10 to 0x402B…C9C4",
+          "hash": "0xa68705164bb0db4b912aee496a2b5bf8b950d9050e413d45ca74760cf51922b1",
+          "status": "confirmed"
+        },
+        {
+          "label": "Drain #14: $0.10 to 0x402B…C9C4",
+          "hash": "0x200513ba98c6f96cc1f6702d5718ea53aa38a7a5b5466447159546fcb32fb4d7",
+          "status": "confirmed"
+        },
+        {
+          "label": "Drain #16: $0.10 to 0x402B…C9C4",
+          "hash": "0x0826da413bc9791c3848ba7802be67af1331bf846cb263cc61bcec4d38f2b6e4",
+          "status": "confirmed"
+        },
+        {
+          "label": "Drain #15: $0.10 to 0x402B…C9C4",
+          "hash": "0x44b2e6b83b8bbe2d490f67a21b3608ea0dc3fb555079f0565f68c3304ca8dc43",
+          "status": "confirmed"
+        },
+        {
+          "label": "Drain #17: $0.10 to 0x402B…C9C4",
+          "hash": "0xaf30243f35c6037968a45f22fa26c192f80abad036aa0a26b60ce2a4da4e9bf3",
+          "status": "confirmed"
+        },
+        {
+          "label": "Drain #18: $0.10 to 0x402B…C9C4",
+          "hash": "0x763081522980ad062b724ad73061850b4604d42f6a4bf9605b8e5b455b20a76d",
+          "status": "confirmed"
+        },
+        {
+          "label": "Drain #19: $0.10 to 0x402B…C9C4",
+          "hash": "0x8b15c358c3ea587ad46e701741ef5a8f92e39274288514bc39d936c8141698ae",
+          "status": "confirmed"
+        },
+        {
+          "label": "Drain #20: $0.10 to 0x402B…C9C4",
+          "hash": "0x6cba38b93efeb517c66307a6f26c9ddd05589740c688d6065af45615322ce1ba",
+          "status": "confirmed"
+        }
+      ]
+    },
+    {
+      "step": "Beat 4b: one guardian tap cancels all 20 and freezes",
+      "ok": true,
+      "txs": [
+        {
+          "label": "Guardian: cancel all & freeze",
+          "hash": "0x9c0a6ed6a133b3d46c31f768c3eb9714c8422f0ccbc976885b1b6d4c3a8f7bd7",
+          "status": "confirmed"
+        }
+      ]
+    },
+    {
+      "step": "Beat 4c: owner + guardian unfreeze",
+      "ok": true,
+      "txs": [
+        {
+          "label": "Owner + guardian unfreeze account",
+          "hash": "0x3705a9a14c57faa8422b14ac681ae78e4056d9eb4592238937e4fbfecdea3f5a",
+          "status": "confirmed"
+        }
+      ]
+    },
+    {
+      "step": "Beat 5: $0.50 to bonded Northgate (bond 0.20) is held",
+      "ok": true,
+      "txs": [
+        {
+          "label": "Pay $0.50 to Northgate Supply Co",
+          "hash": "0x0e3cb5437239e3b3f20ab38a65723d2edb3c3e3549bb0f38284617401db5437e",
+          "status": "confirmed"
+        }
+      ]
+    },
+    {
+      "step": "Undo: owner recalls the held Northgate payment",
+      "ok": true,
+      "txs": [
+        {
+          "label": "Undo held payment",
+          "hash": "0xa39cb53a0534315245c74fc352917336a9d044e3de3eaf7568d3873721060d2e",
+          "status": "confirmed"
+        }
+      ]
+    },
+    {
+      "step": "Owner pays a stranger $0.30: held with undo countdown",
+      "ok": true,
+      "txs": [
+        {
+          "label": "Pay $0.30 to 0x17c5…D025",
+          "hash": "0x51cf7ee53350d457109d21fdc5cf9a9c75529855424e4396fc22b4ffa38fb57a",
+          "status": "confirmed"
+        }
+      ]
+    },
+    {
+      "step": "Guardian screen: cancel all & freeze",
+      "ok": true,
+      "txs": [
+        {
+          "label": "Guardian: cancel all & freeze",
+          "hash": "0x965030cdaf814514f403cf2192e68f695c524077d4e698b6f4934b3223656328",
+          "status": "confirmed"
+        }
+      ]
+    },
+    {
+      "step": "Guardian screen: approve unfreeze",
+      "ok": true,
+      "txs": [
+        {
+          "label": "Owner + guardian unfreeze account",
+          "hash": "0x67ffe30f432babb25d0195cf5ca09672adca01693c81f5146cc6a6a9de4cbb1c",
+          "status": "confirmed"
+        }
+      ]
+    },
+    {
+      "step": "Rescue: everything to the recovery address",
+      "ok": true,
+      "txs": [
+        {
+          "label": "Send everything to recovery address",
+          "hash": "0x375a2a8a7d2378bfcad75f2e0381ceaf4fcafd796d8a0c427f7a5a04c7ebcbea",
+          "status": "confirmed"
+        }
+      ]
+    }
+  ]
+}

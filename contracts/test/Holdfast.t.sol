@@ -35,6 +35,7 @@ contract HoldfastTest is Test {
         token = new MockTUSD8();
         registry = new PayeeBondRegistry(token, arbiter, 120, 300, 30 days);
         factory = new HoldfastFactory(token, registry);
+        vm.prank(owner);
         vault = HoldfastVault(factory.createVault(owner, 1000 * U, 600, LamportKey.pkHash(G0), recovery));
         registry.setVault(address(vault), true);
 
@@ -325,11 +326,14 @@ contract HoldfastTest is Test {
         assertEq(vault.recoveryAddress(), recovery);
     }
 
-    function test_HugeWindowCannotWrapReleaseTime() public {
-        _settings(1000 * U, type(uint256).max / 2, LamportKey.pkHash(G0));
+    function test_HugeWindowRefused() public {
+        _settings(1000 * U, 90 days, LamportKey.pkHash(G0)); // the max window still applies and holds
         uint256 id = _pay(scammer, 1 * U);
         vm.expectRevert(HoldfastVault.TooEarly.selector);
         vault.release(id);
+        vm.prank(owner);
+        vm.expectRevert(HoldfastVault.BadParams.selector);
+        factory.createVault(owner, 0, 90 days + 1, bytes32(0), recovery);
     }
 
     // ---------- signatures ----------
@@ -362,6 +366,7 @@ contract HoldfastTest is Test {
     }
 
     function test_SignatureBoundToVaultDomain() public {
+        vm.prank(owner);
         HoldfastVault other = HoldfastVault(factory.createVault(owner, 1000 * U, 600, bytes32(0), recovery));
         HoldfastVault.Pay memory p = HoldfastVault.Pay(scammer, 1 * U, 7, block.timestamp + 10);
         bytes memory sig = _sign(keccak256(abi.encode(vault.PAY_TYPEHASH(), p.to, p.amount, p.nonce, p.deadline)));
@@ -389,8 +394,8 @@ contract HoldfastTest is Test {
         assertEq(vault.guardianPkHash(), next);
         assertEq(vault.guardianNonce(), 1);
 
-        // replaying the used signature fails (key rotated, nonce bumped)
-        vm.expectRevert(HoldfastVault.BadGuardianSig.selector);
+        // replaying the used signature fails (its nextPkHash is now the current key, and the nonce moved on)
+        vm.expectRevert(HoldfastVault.BadParams.selector);
         vault.guardianCancelAll(sig, other, next);
 
         // owner + guardian (next key) unfreeze; then the key after that cancels once more

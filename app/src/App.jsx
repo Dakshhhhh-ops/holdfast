@@ -3,17 +3,17 @@ import Owner from './Owner'
 import Guardian from './Guardian'
 import Registry from './Registry'
 import Demo from './Demo'
-import { txUrl, short, gasless } from './lib'
+import { txUrl, short, gasless, storeKey } from './lib'
 
 const TABS = { owner: ['Owner', Owner], guardian: ['Guardian', Guardian], registry: ['Registry', Registry], demo: ['Demo', Demo] }
 const route = () => (location.hash.slice(1) in TABS ? location.hash.slice(1) : 'owner')
 
 export default function App() {
   const [tab, setTab] = useState(route)
-  const [log, setLog] = useState(() => JSON.parse(localStorage.getItem('hf.proof') || '[]'))
+  const [log, setLog] = useState(() => JSON.parse(localStorage.getItem(storeKey('proof')) || '[]'))
   useEffect(() => { const f = () => setTab(route()); addEventListener('hashchange', f); return () => removeEventListener('hashchange', f) }, [])
   useEffect(() => {
-    const f = e => setLog(l => { const n = [e.detail, ...l].slice(0, 80); localStorage.setItem('hf.proof', JSON.stringify(n)); return n })
+    const f = e => setLog(l => { const n = [e.detail, ...l].slice(0, 80); localStorage.setItem(storeKey('proof'), JSON.stringify(n)); return n })
     addEventListener('hf-proof', f)
     return () => removeEventListener('hf-proof', f)
   }, [])

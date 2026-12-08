@@ -64,6 +64,7 @@ contract HoldfastVault is EIP712, ReentrancyGuard {
     bytes32 public constant UNFREEZE_TYPEHASH = keccak256("Unfreeze(uint256 nonce,uint256 deadline)");
     bytes32 public constant RESCUE_TYPEHASH = keccak256("Rescue(uint256 nonce,uint256 deadline)");
     uint256 public constant PERIOD = 30 days;
+    uint256 public constant MAX_WINDOW = 90 days; // unbounded windows overflow releaseAt/eta and brick the vault
 
     address public immutable owner;
     IERC20 public immutable token;
@@ -121,7 +122,7 @@ contract HoldfastVault is EIP712, ReentrancyGuard {
         bytes32 guardianPkHash_,
         address recoveryAddress_
     ) EIP712("Holdfast", "1") {
-        if (recoveryAddress_ == address(0)) revert BadParams();
+        if (recoveryAddress_ == address(0) || recallWindow_ > MAX_WINDOW) revert BadParams();
         owner = owner_;
         token = token_;
         registry = registry_;
@@ -195,7 +196,7 @@ contract HoldfastVault is EIP712, ReentrancyGuard {
             sig
         );
         if (frozen) revert Frozen();
-        if (s.recoveryAddress == address(0)) revert BadParams();
+        if (s.recoveryAddress == address(0) || s.recallWindow > MAX_WINDOW) revert BadParams();
         bool tightening = s.instantCap <= instantCap && s.recallWindow >= recallWindow
             && s.recoveryAddress == recoveryAddress
             && (s.guardianPkHash == guardianPkHash || (guardianPkHash == 0 && s.guardianPkHash != 0));
@@ -300,7 +301,7 @@ contract HoldfastVault is EIP712, ReentrancyGuard {
         internal
     {
         if (guardianPkHash == 0) revert NoGuardian();
-        if (nextPkHash == 0) revert BadParams();
+        if (nextPkHash == 0 || nextPkHash == guardianPkHash) revert BadParams(); // a Lamport key signs once
         if (!LamportLib.verify(guardianMessage(tag, nextPkHash), sig, other, guardianPkHash)) {
             revert BadGuardianSig();
         }

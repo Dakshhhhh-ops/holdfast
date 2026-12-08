@@ -12,6 +12,7 @@
     "viem": "^2.58.10"
   },
   "devDependencies": {
+    "playwright": "^1.65.2",
     "vite": "^8.4.2"
   },
   "private": true

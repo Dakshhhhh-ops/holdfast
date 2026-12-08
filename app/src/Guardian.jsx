@@ -1,11 +1,13 @@
 import { useMemo, useState } from 'react'
 import { isHex } from 'viem'
-import { usePoll, heldPayments, readVault, guardianCancelAll, guardianUnfreeze, guardianPkHash, guardianSeed, setGuardianSeed, short, why } from './lib'
+import { usePoll, heldPayments, readVault, guardianCancelAll, guardianUnfreeze, guardianPkHash, guardianSeed, setGuardianSeed, setupGuardian, short, why } from './lib'
 import { HeldList, NotConnected, Status } from './parts'
 
 export default function Guardian() {
   const [held, , reload] = usePoll(heldPayments)
   const [frozen, , reloadFrozen] = usePoll(() => readVault('frozen'))
+  const [gk, , reloadGk] = usePoll(() => readVault('guardianPkHash'), 10000)
+  const unset = gk && /^0x0+$/.test(gk)
   const [msg, setMsg] = useState(null)
   const [busy, setBusy] = useState(false)
 
@@ -26,6 +28,13 @@ export default function Guardian() {
     finally { setBusy(false) }
   }
 
+  async function setUp() {
+    setBusy(true); setMsg({ text: 'The owner is approving this phone as guardian…' })
+    try { await setupGuardian(); setMsg({ tone: 'ok', text: 'You are now the guardian. It works right away.' }); reloadGk() }
+    catch (x) { setMsg({ tone: 'bad', text: `That didn't work: ${why(x)}` }) }
+    finally { setBusy(false) }
+  }
+
   return (
     <section aria-labelledby="h-g">
       <h1 id="h-g">Guardian</h1>
@@ -34,7 +43,9 @@ export default function Guardian() {
       {frozen && <p className="card frozen" role="status">The account is frozen. Nothing goes out until you and the owner both approve unfreezing.</p>}
       <h2>Waiting payments{held ? ` (${held.length})` : ''}</h2>
       <HeldList items={held} />
-      {frozen
+      {unset
+        ? <button className="primary" onClick={setUp} disabled={busy}>{busy ? 'Setting up…' : 'Set up guardian'}</button>
+        : frozen
         ? <button className="primary" onClick={approveUnfreeze} disabled={busy}>{busy ? 'Approving…' : 'Approve unfreeze'}</button>
         : <button className="danger" onClick={cancelAll} disabled={busy}>{busy ? 'Cancelling…' : 'Cancel all & freeze'}</button>}
       <Status msg={msg} />

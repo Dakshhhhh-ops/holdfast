@@ -7,11 +7,11 @@ import {MockTUSD8} from "../src/MockTUSD8.sol";
 import {PayeeBondRegistry} from "../src/PayeeBondRegistry.sol";
 import {HoldfastFactory} from "../src/HoldfastFactory.sol";
 
-/// env: DEPLOYER_KEY (required); TUSD8, ARBITER, ROTATION_DELAY, UNBOND_LOCK, CAP_WINDOW (optional).
-/// Writes public addresses only to ./deployments.json.
+/// env: DEPLOYER_PK (required); TUSD8 (unset or 0x0 = deploy MockTUSD8), ARBITER, ROTATION_DELAY, UNBOND_LOCK, CAP_WINDOW (optional).
+/// Writes public addresses only to ./deployments.json; scripts/deployments.mjs turns it into app/src/deployments.json.
 contract Deploy is Script {
     function run() external {
-        uint256 pk = vm.envUint("DEPLOYER_KEY");
+        uint256 pk = vm.envUint("DEPLOYER_PK");
         address deployer = vm.addr(pk);
         address tusd8 = vm.envOr("TUSD8", address(0));
         address arbiter = vm.envOr("ARBITER", deployer);
@@ -36,8 +36,9 @@ contract Deploy is Script {
         vm.serializeAddress(o, "registry", address(registry));
         vm.serializeAddress(o, "factory", address(factory));
         vm.serializeAddress(o, "arbiter", arbiter);
+        vm.serializeUint(o, "startBlock", block.number);
         string memory json = vm.serializeAddress(o, "vault", address(0));
-        vm.writeJson(json, "./deployments.json");
+        vm.writeJson(json, vm.envOr("DEPLOYMENTS_FILE", string("./deployments.json")));
         console.log("tUSD8", tusd8);
         console.log("registry", address(registry));
         console.log("factory", address(factory));

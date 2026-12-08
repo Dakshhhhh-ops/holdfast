@@ -42,6 +42,19 @@
  },
  {
   "type": "function",
+  "name": "MAX_WINDOW",
+  "inputs": [],
+  "outputs": [
+   {
+    "name": "",
+    "type": "uint256",
+    "internalType": "uint256"
+   }
+  ],
+  "stateMutability": "view"
+ },
+ {
+  "type": "function",
   "name": "PAY_TYPEHASH",
   "inputs": [],
   "outputs": [

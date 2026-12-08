@@ -142,5 +142,10 @@
    }
   ],
   "anonymous": false
+ },
+ {
+  "type": "error",
+  "name": "NotOwner",
+  "inputs": []
  }
 ]

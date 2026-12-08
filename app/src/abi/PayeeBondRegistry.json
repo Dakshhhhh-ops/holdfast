@@ -764,6 +764,11 @@
  },
  {
   "type": "error",
+  "name": "BadName",
+  "inputs": []
+ },
+ {
+  "type": "error",
   "name": "EmptyName",
   "inputs": []
  },

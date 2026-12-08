@@ -1,15 +1,18 @@
 import { useEffect, useState } from 'react'
 import {
   createPublicClient, createWalletClient, http, defineChain, isAddress, parseEventLogs, nonceManager,
-  keccak256, toHex, formatUnits, parseUnits,
+  keccak256, toHex, formatUnits, parseUnits, encodeFunctionData,
 } from 'viem'
 import { privateKeyToAccount, generatePrivateKey, privateKeyToAddress } from 'viem/accounts'
-import D from './deployments.json'
+import testnet from './deployments.json'
 import vaultJson from './abi/HoldfastVault.json'
 import regJson from './abi/PayeeBondRegistry.json'
 import tokenJson from './abi/MockTUSD8.json'
 import { genKeypair, sign } from './lamport.js'
 
+// `vite --mode anvil` (scripts/local-e2e.mjs) uses the local chain's addresses, never touching the testnet file
+const local = import.meta.glob('./deployments.anvil.json', { eager: true, import: 'default' })['./deployments.anvil.json']
+const D = import.meta.env.MODE === 'anvil' && local ? local : testnet
 export { D }
 // accept either a bare ABI array or a forge artifact ({abi: [...]})
 export const vaultAbi = vaultJson.abi ?? vaultJson
@@ -48,13 +51,22 @@ export const why = e => e?.cause?.data?.errorName || e?.shortMessage || e?.messa
 export const bankSecurity = D.bankSecurity || privateKeyToAddress(keccak256(toHex('holdfast-demo-bank-security')))
 export const thief = D.thief || privateKeyToAddress(keccak256(toHex('holdfast-demo-thief')))
 
+// ---------- browser storage ----------
+// Versioned and scoped to this deployment, so a key or seed saved for an older vault (or an older lamport.js) is never reused.
+export const storeKey = k => `hf2:${D.chainId}:${(D.vault || '').toLowerCase()}:${k}`
+for (const k of ['hf.ownerKey', 'hf.guardianSeed', 'hf.proof']) localStorage.removeItem(k)
+const isKey = k => /^0x[0-9a-fA-F]{64}$/.test(k || '')
+
 // ---------- owner key (demo: kept in this browser) ----------
+// Testnet demo only: app/.env (gitignored) may set VITE_DEMO_OWNER_PK to the owner key Seed used, so this browser
+// controls the seeded vault. Vite inlines VITE_* into the bundle; acceptable here because beat 4 shows this key on
+// screen anyway and the vault holds only faucet tUSD8. Never set it for a real deployment.
 export function ownerKey() {
-  let k = localStorage.getItem('hf.ownerKey')
-  if (!k) localStorage.setItem('hf.ownerKey', (k = generatePrivateKey()))
+  let k = localStorage.getItem(storeKey('ownerKey'))
+  if (!k) localStorage.setItem(storeKey('ownerKey'), (k = isKey(import.meta.env.VITE_DEMO_OWNER_PK) ? import.meta.env.VITE_DEMO_OWNER_PK : generatePrivateKey()))
   return k
 }
-export const setOwnerKey = k => localStorage.setItem('hf.ownerKey', k)
+export const setOwnerKey = k => localStorage.setItem(storeKey('ownerKey'), k)
 let acct
 const owner = () => (acct?.key === ownerKey() ? acct : (acct = Object.assign(privateKeyToAccount(ownerKey(), { nonceManager }), { key: ownerKey() })))
 export const ownerAddress = () => owner().address
@@ -106,9 +118,9 @@ export async function rotations() {
 // Gasless through the relayer when VITE_RELAYER_URL is set, otherwise the owner key pays gas.
 async function submit(functionName, args, sig) {
   if (RELAYER) {
+    const data = encodeFunctionData({ abi: vaultAbi, functionName, args: sig ? [...args, sig] : args })
     const r = await fetch(`${RELAYER}/execute`, {
-      method: 'POST', headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ vault: D.vault, method: functionName, args, sig }, (_, v) => typeof v === 'bigint' ? v.toString() : v),
+      method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ to: D.vault, data }),
     })
     const j = await r.json().catch(() => ({}))
     if (!r.ok || !j.hash) throw new Error(j.error || `Relayer said ${r.status}`)
@@ -134,6 +146,7 @@ const domain = () => ({ name: 'Holdfast', version: '1', chainId: chain.id, verif
 const PAY = { Pay: [{ name: 'to', type: 'address' }, { name: 'amount', type: 'uint256' }, { name: 'nonce', type: 'uint256' }, { name: 'deadline', type: 'uint256' }] }
 const RECALL = { Recall: [{ name: 'id', type: 'uint256' }, { name: 'nonce', type: 'uint256' }] }
 const UNFREEZE = { Unfreeze: [{ name: 'nonce', type: 'uint256' }, { name: 'deadline', type: 'uint256' }] }
+const SETTINGS = { Settings: [{ name: 'instantCap', type: 'uint256' }, { name: 'recallWindow', type: 'uint256' }, { name: 'guardianPkHash', type: 'bytes32' }, { name: 'recoveryAddress', type: 'address' }, { name: 'nonce', type: 'uint256' }, { name: 'deadline', type: 'uint256' }] }
 const RESCUE = { Rescue: [{ name: 'nonce', type: 'uint256' }, { name: 'deadline', type: 'uint256' }] }
 // vault nonces are a used-bitmap, so any unused number works
 const freshNonce = () => BigInt(Date.now()) * 1000000n + BigInt(Math.floor(Math.random() * 1e6))
@@ -178,6 +191,16 @@ export async function rescue() {
   return run('Send everything to recovery address', 'rescue', [m.nonce, m.deadline], await ownerSign(RESCUE, m))
 }
 
+// Scene 0: the owner deposits tUSD8 from their own wallet (owner pays gas). Only the mock token can be minted;
+// real tUSD8 must already be in the owner wallet (faucet or a transfer).
+export async function addMoney(amount) {
+  if (D.mockToken) await direct(`Mint ${fmt(amount)} mock tUSD8 to the owner wallet`, D.tUSD8, tokenAbi, 'mint', [ownerAddress(), amount])
+  const have = await rd(D.tUSD8, tokenAbi, 'balanceOf', [ownerAddress()])
+  if (have < amount) throw new Error(`The owner wallet ${short(ownerAddress())} holds ${fmt(have)} tUSD8; send it ${fmt(amount)} first.`)
+  await direct(`Owner: allow the vault to take ${fmt(amount)}`, D.tUSD8, tokenAbi, 'approve', [D.vault, amount])
+  return direct(`Owner: deposit ${fmt(amount)} into the vault`, D.vault, vaultAbi, 'deposit', [amount])
+}
+
 // Direct call from the owner key to any contract (demo setup and refusal beats).
 export async function direct(label, address, abi, functionName, args, { expectRevert } = {}) {
   let reason = null
@@ -196,12 +219,13 @@ export async function direct(label, address, abi, functionName, args, { expectRe
 }
 
 // ---------- guardian (Lamport, one-time keys chained by seed) ----------
+// VITE_DEMO_GUARDIAN_SEED (app/.env, gitignored) prefills a fresh browser, same demo-only caveat as the owner key.
 export function guardianSeed() {
-  let s = localStorage.getItem('hf.guardianSeed')
-  if (!s) localStorage.setItem('hf.guardianSeed', (s = generatePrivateKey()))
+  let s = localStorage.getItem(storeKey('guardianSeed'))
+  if (!s) localStorage.setItem(storeKey('guardianSeed'), (s = isKey(import.meta.env.VITE_DEMO_GUARDIAN_SEED) ? import.meta.env.VITE_DEMO_GUARDIAN_SEED : generatePrivateKey()))
   return s
 }
-export const setGuardianSeed = s => localStorage.setItem('hf.guardianSeed', s)
+export const setGuardianSeed = s => localStorage.setItem(storeKey('guardianSeed'), s)
 export const guardianPkHash = () => genKeypair(guardianSeed()).pkHash
 
 // One Lamport key per action; the next key is derived from the seed so a failed attempt can be
@@ -212,6 +236,15 @@ async function guardianSign(tag) {
   const m = await readVault('guardianMessage', [tag, next.pkHash]) // chainId, vault, guardianNonce, tag, nextPkHash
   const { sig, otherHalves } = sign(genKeypair(seed).sk, m)
   return { args: [sig, otherHalves, next.pkHash], done: () => setGuardianSeed(nextSeed) }
+}
+
+// Owner signs updateSettings with the guardian's key fingerprint. A first guardian is "tightening", so the vault
+// applies it at once; replacing an existing guardian waits the recall window. shortcut: the demo holds both keys in
+// this browser; on two phones the guardian would hand the owner its fingerprint (QR/link).
+export async function setupGuardian() {
+  const [instantCap, recallWindow, recoveryAddress] = await Promise.all(['instantCap', 'recallWindow', 'recoveryAddress'].map(f => readVault(f)))
+  const s = { instantCap, recallWindow, guardianPkHash: guardianPkHash(), recoveryAddress, nonce: freshNonce(), deadline: soon() }
+  return run('Owner: set up guardian key', 'updateSettings', [s], await ownerSign(SETTINGS, s))
 }
 
 export async function guardianCancelAll() {

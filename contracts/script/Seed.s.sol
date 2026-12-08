@@ -7,57 +7,102 @@ import {PayeeBondRegistry} from "../src/PayeeBondRegistry.sol";
 import {HoldfastFactory} from "../src/HoldfastFactory.sol";
 import {HoldfastVault} from "../src/HoldfastVault.sol";
 
-/// Reads ./deployments.json (from Deploy). Registers the two demo payees, creates and authorizes the demo
-/// vault, deposits funds, and writes the vault address back to ./deployments.json.
-/// env: DEPLOYER_KEY (registry owner), PHARMACY_KEY, HAULAGE_KEY, OWNER_ADDR (vault signer), RECOVERY_ADDR required;
-///      GUARDIAN_PK_HASH, INSTANT_CAP, RECALL_WINDOW, DEPOSIT, PHARMACY_BOND, HAULAGE_BOND, GAS_DROP optional.
-/// With a real tUSD8 (mockToken=false) the payees and deployer must already hold tUSD8.
+/// Reads ./deployments.json (from Deploy). Registers the three demo payees, creates and authorizes the demo
+/// vault, deposits funds, and writes vault + payee addresses back to ./deployments.json.
+/// env (root .env names): DEPLOYER_PK (registry owner, funds everything), OWNER_PK (vault signer),
+///      PHARMACY_PK, HAULAGE_PK, NORTHGATE_PK required;
+///      RECOVERY_ADDR, GUARDIAN_PK_HASH, INSTANT_CAP, RECALL_WINDOW, DEPOSIT, *_BOND, GAS_DROP optional.
+/// The guardian is left unset on purpose: the app's "Set up guardian" step sets it on chain.
+/// Real tUSD8 (mockToken=false): the deployer must hold bonds + deposit = 3.7 tUSD8 with the defaults
+/// (the faucet gives 5), and the payees get their bond from the deployer.
 contract Seed is Script {
     uint256 constant U = 1e6;
 
     function run() external {
-        string memory d = vm.readFile("./deployments.json");
+        string memory file = vm.envOr("DEPLOYMENTS_FILE", string("./deployments.json")); // local runs use ./deployments.anvil.json
+        string memory d = vm.readFile(file);
         MockTUSD8 token = MockTUSD8(vm.parseJsonAddress(d, ".tUSD8"));
         bool mock = vm.parseJsonBool(d, ".mockToken");
         PayeeBondRegistry registry = PayeeBondRegistry(vm.parseJsonAddress(d, ".registry"));
         HoldfastFactory factory = HoldfastFactory(vm.parseJsonAddress(d, ".factory"));
 
-        uint256 deployerPk = vm.envUint("DEPLOYER_KEY");
-        // tiny defaults: the real tUSD8 faucet gives only 5 tUSD8
+        uint256 deployerPk = vm.envUint("DEPLOYER_PK");
+        address owner = vm.addr(vm.envUint("OWNER_PK"));
         uint256 deposit = vm.envOr("DEPOSIT", uint256(2_500_000)); // 2.5 tUSD8
-        uint256 pharmacyBond = vm.envOr("PHARMACY_BOND", 1 * U);
-        uint256 haulageBond = vm.envOr("HAULAGE_BOND", 1 * U);
-        uint256 gasDrop = vm.envOr("GAS_DROP", uint256(0));
-        uint256 pharmacyPk = vm.envUint("PHARMACY_KEY");
-        uint256 haulagePk = vm.envUint("HAULAGE_KEY");
+        uint256 gasDrop = vm.envOr("GAS_DROP", uint256(0.01 ether));
+        uint256[3] memory pks = [vm.envUint("PHARMACY_PK"), vm.envUint("HAULAGE_PK"), vm.envUint("NORTHGATE_PK")];
+        uint256[3] memory bonds = [
+            vm.envOr("PHARMACY_BOND", U / 2), // 0.5
+            vm.envOr("HAULAGE_BOND", U / 2), // 0.5
+            vm.envOr("NORTHGATE_BOND", U / 5) // 0.2: the bonded scammer, small on purpose
+        ];
+        string[3] memory names = ["Kestrel Pharmacy", "Kestrel Haulage", "Northgate Supply Co"];
 
         vm.startBroadcast(deployerPk);
-        _fund(token, mock, vm.addr(pharmacyPk), pharmacyBond, gasDrop);
-        _fund(token, mock, vm.addr(haulagePk), haulageBond, gasDrop);
+        for (uint256 i; i < 3; ++i) {
+            address p = vm.addr(pks[i]);
+            if (registry.idOf(p) == 0) _fund(token, mock, p, bonds[i]);
+            _gas(p, gasDrop);
+        }
+        _gas(owner, gasDrop); // owner pays gas for createVault, the scene 0 deposit and the scene 3 refusals
         if (mock) token.mint(vm.addr(deployerPk), deposit);
-        HoldfastVault vault = HoldfastVault(
-            factory.createVault(
-                vm.envAddress("OWNER_ADDR"),
-                vm.envOr("INSTANT_CAP", 1 * U),
-                vm.envOr("RECALL_WINDOW", uint256(300)),
-                vm.envOr("GUARDIAN_PK_HASH", bytes32(0)),
-                vm.envAddress("RECOVERY_ADDR")
-            )
-        );
+        vm.stopBroadcast();
+
+        HoldfastVault vault = _createVault(factory, vm.addr(deployerPk));
+
+        vm.startBroadcast(deployerPk);
         registry.setVault(address(vault), true);
         token.approve(address(vault), deposit);
         vault.deposit(deposit);
         vm.stopBroadcast();
 
-        _register(registry, token, pharmacyPk, "Kestrel Pharmacy", pharmacyBond);
-        _register(registry, token, haulagePk, "Kestrel Haulage", haulageBond);
+        for (uint256 i; i < 3; ++i) {
+            _register(registry, token, pks[i], names[i], bonds[i]);
+        }
 
-        vm.writeJson(string.concat('"', vm.toString(address(vault)), '"'), "./deployments.json", ".vault");
+        _write(file, d, vault, pks);
         console.log("vault", address(vault));
     }
 
-    function _fund(MockTUSD8 token, bool mock, address to, uint256 amount, uint256 gasDrop) internal {
+    function _write(string memory file, string memory d, HoldfastVault vault, uint256[3] memory pks) internal {
+        string memory o = "s";
+        vm.serializeUint(o, "chainId", block.chainid);
+        vm.serializeAddress(o, "tUSD8", vm.parseJsonAddress(d, ".tUSD8"));
+        vm.serializeBool(o, "mockToken", vm.parseJsonBool(d, ".mockToken"));
+        vm.serializeAddress(o, "registry", vm.parseJsonAddress(d, ".registry"));
+        vm.serializeAddress(o, "factory", vm.parseJsonAddress(d, ".factory"));
+        vm.serializeAddress(o, "arbiter", vm.parseJsonAddress(d, ".arbiter"));
+        vm.serializeUint(o, "startBlock", vm.parseJsonUint(d, ".startBlock"));
+        vm.serializeAddress(o, "owner", vault.owner());
+        vm.serializeAddress(o, "recoveryAddress", vault.recoveryAddress());
+        vm.serializeAddress(o, "pharmacy", vm.addr(pks[0]));
+        vm.serializeAddress(o, "haulage", vm.addr(pks[1]));
+        vm.serializeAddress(o, "northgate", vm.addr(pks[2]));
+        vm.writeJson(vm.serializeAddress(o, "vault", address(vault)), file);
+    }
+
+    /// The factory only lets an owner create its own vault, so this is broadcast from OWNER_PK.
+    function _createVault(HoldfastFactory factory, address deployer) internal returns (HoldfastVault vault) {
+        uint256 ownerPk = vm.envUint("OWNER_PK");
+        vm.startBroadcast(ownerPk);
+        vault = HoldfastVault(
+            factory.createVault(
+                vm.addr(ownerPk),
+                vm.envOr("INSTANT_CAP", 1 * U),
+                vm.envOr("RECALL_WINDOW", uint256(300)),
+                vm.envOr("GUARDIAN_PK_HASH", bytes32(0)),
+                vm.envOr("RECOVERY_ADDR", deployer)
+            )
+        );
+        vm.stopBroadcast();
+    }
+
+    function _fund(MockTUSD8 token, bool mock, address to, uint256 amount) internal {
         if (mock) token.mint(to, amount);
+        else require(token.transfer(to, amount), "transfer");
+    }
+
+    function _gas(address to, uint256 gasDrop) internal {
         if (to.balance < gasDrop) payable(to).transfer(gasDrop - to.balance);
     }
 
