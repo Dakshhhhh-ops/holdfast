@@ -1,0 +1,74 @@
+# Render Blueprint: Dashboard -> New -> Blueprint -> pick this repo. See docs/hosting.md.
+# Both services build from the repo root because they read app/src/abi/*.json and app/src/deployments.json.
+# Free web services sleep after ~15 minutes idle; the first request after that takes ~30-60 s to wake.
+services:
+  - type: web
+    name: holdfast-relayer
+    runtime: node
+    plan: free
+    region: singapore
+    branch: main
+    buildCommand: npm ci --prefix relayer
+    startCommand: node relayer/server.js
+    healthCheckPath: /health
+    autoDeploy: true
+    buildFilter:
+      paths:
+        - relayer/**
+        - app/src/abi/**
+        - app/src/deployments.json
+        - render.yaml
+    envVars:
+      - key: NODE_VERSION
+        value: "24"
+      - key: RELAYER_PK # funded with tQDAY; pays gas for vault calls
+        sync: false
+      - key: RPC_URL
+        value: https://rpc-test.qday.info
+      - key: CHAIN_ID
+        value: "44005"
+      - key: EXPLORER_URL
+        value: https://explorer-test.qday.info
+      - key: RATE_PER_MIN
+        value: "30"
+      - key: REGISTRY_ADDRESS # optional; defaults to "registry" in app/src/deployments.json
+        sync: false
+      - key: ALLOWED_VAULTS # optional, comma-separated
+        sync: false
+      # PORT is set by Render; server.js already reads it.
+
+  - type: web
+    name: holdfast-drill
+    runtime: node
+    plan: free
+    region: singapore
+    branch: main
+    buildCommand: npm install --prefix drill --omit=dev # no drill/package-lock.json yet; use npm ci once one is committed
+    startCommand: node drill/server.mjs
+    healthCheckPath: /health
+    autoDeploy: true
+    buildFilter:
+      paths:
+        - drill/**
+        - app/src/abi/**
+        - app/src/deployments.json
+        - render.yaml
+    envVars:
+      - key: NODE_VERSION
+        value: "24" # drill/package.json engines: node >=24
+      - key: DRILL_OWNER_PK
+        sync: false
+      - key: DRILL_AGENT_PK
+        sync: false
+      - key: DRILL_GUARDIAN_SEED
+        sync: false
+      - key: DRILL_RELAYER_PK # optional; falls back to DRILL_AGENT_PK
+        sync: false
+      - key: DRILL_RECOVERY_ADDRESS # optional
+        sync: false
+      - key: RPC_URL
+        value: https://rpc-test.qday.info
+      - key: CHAIN_ID
+        value: "44005"
+      - key: EXPLORER_URL
+        value: https://explorer-test.qday.info
