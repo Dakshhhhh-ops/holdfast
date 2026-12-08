@@ -9,3 +9,4 @@ contracts/broadcast/*/31337/
 contracts/lib/
 contracts/deployments.anvil.json
 contracts/deployments.bench.json
+contracts/deployments.relayertest.json

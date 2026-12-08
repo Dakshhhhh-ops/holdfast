@@ -1054,22 +1054,31 @@ Request body (max 100 kB):
 Response 200:
 
 ```json
-{ "hash": "0x<tx hash>", "explorerUrl": "<EXPLORER_URL>/tx/<hash>" }
+{ "hash": "0x<tx hash>", "status": "confirmed", "explorerUrl": "<EXPLORER_URL>/tx/<hash>", "blockNumber": 123 }
 ```
+
+`status` is `confirmed`, `reverted` (mined but reverted; `error` holds the decoded custom error name, read by replaying the call at that block) or `pending` (no receipt within `RECEIPT_WAIT_MS`; poll `GET /tx/:hash`). `blockNumber` is present once mined.
+
+**Idempotent.** The same `{to, data}` (key: keccak256 of lowercase `to` + `data`) within 10 minutes returns the first hash and its current status and sends nothing; simultaneous duplicates share one send. A request that fails before broadcast is not remembered.
+
+**Retries.** Only network failures (fetch failed, connection reset/refused, timeouts, RPC HTTP 5xx/429) are retried: at most 3 attempts with 0.6 s then 1.2 s backoff. The transaction is signed locally, so its hash is known before broadcast; before each retry the relayer asks the node for that hash and never broadcasts twice. Reverts and validation errors are never retried.
 
 Checks, in order:
 
 | Status | `error` | When |
 |---|---|---|
+| 400 | `bad JSON` | the body is not JSON |
 | 400 | `bad to/data` | `to` is not an address, or `data` is not hex of at least 4 bytes |
 | 403 | `function not allowed` | the 4-byte selector is not in the allowlist below |
 | 429 | `too many requests, try again in a minute` | more than 30 requests in the current one-minute window from this IP, or to this vault |
 | 403 | `not a Holdfast vault` | `to` is not in `ALLOWED_VAULTS` and `registry.vaults(to)` is false |
 | 413 | `too large` | body over 100 kB |
-| 500 | revert / RPC message | gas estimation failed (the call would revert, so nothing is sent) or the RPC failed |
+| 422 | custom error name, e.g. `BadSignature`, `NonceUsed`, `TooEarly` | gas estimation reverted: the call would fail, so nothing is sent |
+| 503 | `the network is not reachable right now, try again shortly` | the RPC is unreachable after 3 attempts |
+| 500 | RPC message | any other RPC failure, e.g. the relayer cannot pay for gas |
 
-Transactions go out one at a time: each waits for its receipt (60 s timeout) before the next is sent.
-Rate limits are fixed one-minute windows kept in memory; they reset when the relayer restarts.
+Transactions go out one at a time (nonce read inside the queue); each waits up to `RECEIPT_WAIT_MS` for its receipt.
+Rate limits and the idempotency cache are kept in memory; they reset when the relayer restarts.
 
 Allowlisted selectors (built at startup from `app/src/abi/HoldfastVault.json`: the names in `NAMES` plus any non-view function whose name contains "settings"):
 
@@ -1093,8 +1102,14 @@ Allowlisted selectors (built at startup from `app/src/abi/HoldfastVault.json`: t
 ### `GET /health`
 
 ```json
-{ "relayer": "0x<relayer address>", "chainId": 44005, "registry": "0x<registry>", "selectors": ["0x...", "..."] }
+{ "relayer": "0x<relayer address>", "rpc": true, "chainId": 44005, "balance": "0.42", "low": false, "registry": "0x<registry>", "selectors": ["0x...", "..."] }
 ```
+
+Always 200, also when the RPC is down (`rpc: false`, `balance` and `low` null), so a host's health check doesn't restart a working relayer. `balance` is the relayer's tQDAY; `low` is true under `LOW_BALANCE`.
+
+### `GET /tx/:hash`
+
+`{ hash, status, explorerUrl, blockNumber?, error? }` with the same statuses as `/execute`. 400 `bad hash` unless `0x` + 64 hex, 404 `unknown transaction`, 503 when the RPC is unreachable.
 
 Any other method or path returns 404 `{ "error": "not found" }`.
 
@@ -1105,8 +1120,10 @@ Any other method or path returns 404 `{ "error": "not found" }`.
 | `ALLOWED_VAULTS` | - | `relayer/server.js` | Comma-separated vault addresses accepted even if not in `registry.vaults`. |
 | `CHAIN_ID` | `44005` | `relayer/server.js` | Chain id. |
 | `EXPLORER_URL` | `https://explorer-test.qday.info` | `relayer/server.js` | Block explorer base URL used for `explorerUrl`. |
+| `LOW_BALANCE` | `0.05` | `relayer/server.js` | tQDAY balance under which `/health` reports `low: true`. |
 | `PORT` | `8787` | `relayer/server.js` | HTTP port. |
 | `RATE_PER_MIN` | `30` | `relayer/server.js` | Requests allowed per minute, per client IP and per vault. |
+| `RECEIPT_WAIT_MS` | `20_000` | `relayer/server.js` | How long `/execute` waits for a receipt before answering `status: "pending"`. |
 | `REGISTRY_ADDRESS` | - | `relayer/server.js` | PayeeBondRegistry address; falls back to `registry` in `app/src/deployments.json`. |
 | `RELAYER_PK` | - | `relayer/server.js` | Private key of the gas-paying relayer account. Required. |
 | `RPC_URL` | `https://rpc-test.qday.info` | `relayer/server.js` | JSON-RPC endpoint. |

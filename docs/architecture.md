@@ -214,7 +214,7 @@ It only forwards a call if:
 1. the 4-byte selector is one of the vault's write functions, read from the vault ABI at startup; and
 2. `to` is a vault the registry owner authorized (`registry.vaults(to)`) or is listed in `ALLOWED_VAULTS`. `factory.isVault` alone isn't enough, because anyone could create a vault for their own key and spend the relayer's gas.
 
-It rate-limits per vault and per IP (30 a minute by default) and sends one transaction at a time, waiting for each receipt. Signatures are checked by the vault, not the relayer. A call with a bad signature fails gas estimation, so the relayer never sends it and pays nothing. `GET /health` returns the relayer address, chain ID, registry and allowed selectors. CORS is open because the app is a static site.
+It rate-limits per vault and per IP (30 a minute by default) and sends one transaction at a time, waiting up to 20 s for each receipt. It answers with the outcome (`confirmed`, `reverted` with the decoded error, or `pending`, which the app polls at `GET /tx/:hash`). The same `{to, data}` within 10 minutes returns the first hash instead of sending again, and only network failures are retried (at most 3 attempts, checking the signed hash first so nothing is broadcast twice). Signatures are checked by the vault, not the relayer. A call with a bad signature fails gas estimation, so the relayer refuses it with 422 and the error name, sends nothing and pays nothing. `GET /health` returns the relayer address, chain ID, registry and allowed selectors. CORS is open because the app is a static site.
 
 ## Bill-pay agent
 

@@ -75,7 +75,7 @@ cd relayer
 node server.js                    # listens on :8787, reads RELAYER_PK/RPC_URL/CHAIN_ID from the root .env
 ```
 
-`POST /execute {to, data}`. It serves only vaults the registry authorized (`registry.vaults`) or listed in `ALLOWED_VAULTS`, and only these vault functions: `execute`, `recall`, `release`, `guardianCancelAll`, `unfreeze`, `rescue`, `updateSettings`, and for assistants `grantSession`, `revokeSession`, `executeSession` and `approve`. Limits: 30 requests a minute per vault and per IP, one transaction at a time. `GET /health` shows the relayer address, registry and selectors.
+`POST /execute {to, data}`. It serves only vaults the registry authorized (`registry.vaults`) or listed in `ALLOWED_VAULTS`, and only these vault functions: `execute`, `recall`, `release`, `guardianCancelAll`, `unfreeze`, `rescue`, `updateSettings`, and for assistants `grantSession`, `revokeSession`, `executeSession` and `approve`. Limits: 30 requests a minute per vault and per IP, one transaction at a time. `GET /health` shows the relayer address, whether the RPC answers, the relayer's tQDAY balance (`low: true` under `LOW_BALANCE`, default 0.05), registry and selectors. `GET /tx/:hash` reports a sent transaction's status. Full API: [api.md](api.md#relayer-http-api).
 
 **App**
 
