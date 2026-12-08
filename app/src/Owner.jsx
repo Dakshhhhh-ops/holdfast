@@ -1,0 +1,193 @@
+import { useEffect, useState } from 'react'
+import { isAddress, isHex } from 'viem'
+import {
+  ready, payees, usePoll, useNow, vaultBalance, heldPayments, checkPayee, pay, undo, rescue, readVault,
+  fmt, toUnits, clock, left, short, nameOf, why, ownerAddress, setOwnerKey, ownerKey,
+} from './lib'
+import { HeldList, NotConnected, Status } from './parts'
+
+export default function Owner() {
+  const [view, setView] = useState({ step: 'home' })
+  const [bal, , reloadBal] = usePoll(vaultBalance)
+  const [held, , reloadHeld] = usePoll(heldPayments)
+  const [frozen] = usePoll(() => readVault('frozen'))
+  const home = () => { setView({ step: 'home' }); reloadBal(); reloadHeld() }
+
+  if (view.step === 'pay') return <PayForm onBack={home} onDone={r => setView({ step: 'result', r })} />
+  if (view.step === 'result') return <Result r={view.r} onDone={home} />
+  return (
+    <section aria-labelledby="h-owner">
+      <h1 id="h-owner">Your money</h1>
+      <p className="balance" aria-live="polite">{fmt(bal)}</p>
+      <NotConnected />
+      {frozen
+        ? <p className="card frozen" role="status"><strong>Frozen: waiting for guardian.</strong> No money can go out until your guardian approves.</p>
+        : <button className="primary" onClick={() => setView({ step: 'pay' })}>Pay someone</button>}
+      {held?.length > 0 && <>
+        <h2>Waiting to go out</h2>
+        <HeldList items={held} action={p => <UndoButton id={p.id} onDone={home} />} />
+      </>}
+      <Rescue onDone={home} />
+      <DeviceKey />
+    </section>
+  )
+}
+
+function PayForm({ onBack, onDone }) {
+  const [who, setWho] = useState(payees[0]?.address || 'other')
+  const [addr, setAddr] = useState('')
+  const [amt, setAmt] = useState('')
+  const [check, setCheck] = useState(null)
+  const [busy, setBusy] = useState(false)
+  const [msg, setMsg] = useState(null)
+  const to = who === 'other' ? addr.trim() : who
+  const name = nameOf(to)
+  const valid = isAddress(to) && Number(amt) > 0
+
+  useEffect(() => {
+    setCheck(null)
+    if (!valid || !ready) return
+    let on = true
+    const t = setTimeout(() => checkPayee(to, toUnits(amt)).then(c => on && setCheck(c), () => {}), 300)
+    return () => { on = false; clearTimeout(t) }
+  }, [to, amt])
+
+  async function send(e) {
+    e.preventDefault()
+    setBusy(true); setMsg({ text: 'Sending…' })
+    try { onDone({ ...(await pay(to, toUnits(amt), name)), name }) }
+    catch (x) { setMsg({ tone: 'bad', text: `That didn't go through. Nothing was sent. (${why(x)})` }) }
+    finally { setBusy(false) }
+  }
+
+  return (
+    <form onSubmit={send} aria-labelledby="h-pay">
+      <h1 id="h-pay">Pay someone</h1>
+      <fieldset>
+        <legend>Who are you paying?</legend>
+        {payees.map(p => (
+          <label key={p.address} className="choice">
+            <input type="radio" name="who" checked={who === p.address} onChange={() => setWho(p.address)} />
+            <span>{p.name}</span>
+          </label>
+        ))}
+        <label className="choice">
+          <input type="radio" name="who" checked={who === 'other'} onChange={() => setWho('other')} />
+          <span>Someone else</span>
+        </label>
+      </fieldset>
+      {who === 'other' && (
+        <label className="field">Their account number
+          <input value={addr} onChange={e => setAddr(e.target.value)} placeholder="Paste it here (starts with 0x)" autoComplete="off" spellCheck="false" className="mono" />
+          {addr && !isAddress(addr.trim()) && <span className="hint bad">That account number doesn't look right.</span>}
+          {name && <span className="hint">This is {name}.</span>}
+        </label>
+      )}
+      <label className="field">How much?
+        <span className="money-in"><span aria-hidden="true">$</span>
+          <input inputMode="decimal" value={amt} onChange={e => setAmt(e.target.value.replace(/[^0-9.]/g, ''))} placeholder="0.00" />
+        </span>
+      </label>
+      {check && (
+        <p className={`hint ${check.instant ? 'ok' : 'wait'}`}>
+          {check.instant
+            ? `${name || 'This payee'} is verified. The money arrives right away.`
+            : `This payee isn't verified. The money will wait ${Math.round(check.window / 60) || 1} min so you can undo it.`}
+        </p>
+      )}
+      <button className="primary" disabled={!valid || busy}>{busy ? 'Sending…' : `Send ${amt ? '$' + amt : ''}`}</button>
+      <button type="button" className="plain" onClick={onBack}>Back</button>
+      <Status msg={msg} />
+    </form>
+  )
+}
+
+function Result({ r, onDone }) {
+  const now = useNow()
+  const [undone, setUndone] = useState(false)
+  const who = r.name || short(r.to)
+  let card
+  if (r.kind === 'instant') {
+    card = <div className="card ok"><p className="big">Paid instantly to {who} ✓</p><p>{fmt(r.amount)} has arrived.</p></div>
+  } else if (undone) {
+    card = <div className="card calm"><p className="big">Payment undone.</p><p>{fmt(r.amount)} stayed in your account.</p></div>
+  } else if (r.releaseAt * 1000 > now) {
+    card = (
+      <div className="card wait">
+        <p className="big">This payee isn't verified. You can undo until {clock(r.releaseAt)}.</p>
+        <p className="count" aria-hidden="true">{left(r.releaseAt, now)}</p>
+        <p>{fmt(r.amount)} to {who} is waiting.</p>
+        <UndoButton id={r.id} big onDone={() => setUndone(true)} />
+      </div>
+    )
+  } else {
+    card = <div className="card calm"><p className="big">The undo time has ended.</p><p>{fmt(r.amount)} to {who} will go out.</p></div>
+  }
+  return (
+    <section aria-labelledby="h-res">
+      <h1 id="h-res" className="sr-only">Payment result</h1>
+      <div role="status" aria-live="polite">{card}</div>
+      <button className="plain" onClick={onDone}>Done</button>
+    </section>
+  )
+}
+
+function UndoButton({ id, big, onDone }) {
+  const [busy, setBusy] = useState(false)
+  const [err, setErr] = useState('')
+  async function go() {
+    setBusy(true); setErr('')
+    try { await undo(id); onDone() } catch (x) { setErr(`Couldn't undo: ${why(x)}`) } finally { setBusy(false) }
+  }
+  return <>
+    <button className={big ? 'primary undo' : 'small'} onClick={go} disabled={busy}>{busy ? 'Undoing…' : 'Undo'}</button>
+    {err && <p className="hint bad" role="alert">{err}</p>}
+  </>
+}
+
+function Rescue({ onDone }) {
+  const [to] = usePoll(() => readVault('recoveryAddress'), 30000)
+  const [sure, setSure] = useState(false)
+  const [msg, setMsg] = useState(null)
+  async function go() {
+    setMsg({ text: 'Sending everything…' })
+    try { await rescue(); setMsg({ tone: 'ok', text: 'Done. Everything is now at your recovery address.' }); onDone() }
+    catch (x) { setMsg({ tone: 'bad', text: `That didn't work: ${why(x)}` }) }
+    setSure(false)
+  }
+  return (
+    <details className="key">
+      <summary>Emergency: move all my money to safety</summary>
+      <p>Sends everything to your recovery address{to ? <> <span className="mono">{short(to)}</span></> : ''}. Works even when the account is frozen.</p>
+      {!sure
+        ? <button type="button" className="small" onClick={() => setSure(true)}>Send everything to my recovery address</button>
+        : <button type="button" className="danger" onClick={go}>Yes, send everything now</button>}
+      <Status msg={msg} />
+    </details>
+  )
+}
+
+function DeviceKey() {
+  const [addr, setAddr] = useState(ownerAddress())
+  const [show, setShow] = useState(false)
+  const [owner] = usePoll(() => readVault('owner'), 30000)
+  const [imp, setImp] = useState('')
+  const mismatch = owner && owner.toLowerCase() !== addr.toLowerCase()
+  function use() {
+    if (!isHex(imp.trim()) || imp.trim().length !== 66) return
+    setOwnerKey(imp.trim()); setAddr(ownerAddress()); setImp('')
+  }
+  return (
+    <details className="key">
+      <summary>Signing key on this phone</summary>
+      <p>Approves your payments. Address <span className="mono">{short(addr)}</span></p>
+      {mismatch && <p className="hint bad">This key doesn't control this account (owner is {short(owner)}).</p>}
+      <button type="button" className="small" onClick={() => setShow(s => !s)}>{show ? 'Hide key' : 'Show key'}</button>
+      {show && <p className="mono secret">{ownerKey()}</p>}
+      <label className="field">Use a different key
+        <input value={imp} onChange={e => setImp(e.target.value)} className="mono" autoComplete="off" spellCheck="false" placeholder="0x… (64 characters)" />
+      </label>
+      <button type="button" className="small" onClick={use}>Use this key</button>
+    </details>
+  )
+}

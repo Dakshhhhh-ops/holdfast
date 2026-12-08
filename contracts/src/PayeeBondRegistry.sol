@@ -1,0 +1,233 @@
+// SPDX-License-Identifier: MIT
+pragma solidity ^0.8.24;
+
+import {IERC20} from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
+import {SafeERC20} from "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol";
+import {Ownable} from "@openzeppelin/contracts/access/Ownable.sol";
+
+/// Bonded payee registry. A payee's instant inflow over a trailing window is capped by its bond.
+contract PayeeBondRegistry is Ownable {
+    using SafeERC20 for IERC20;
+
+    struct Payee {
+        string name;
+        address addr;
+        uint256 bond;
+        uint64 registeredAt;
+        uint64 unbondAt; // 0 = not unbonding
+        bool custodial;
+    }
+
+    struct Rotation {
+        address newAddr;
+        uint64 eta;
+    }
+
+    struct Bucket {
+        uint192 amount;
+        uint64 epoch;
+    }
+
+    uint256 constant BUCKETS = 30;
+
+    IERC20 public immutable token;
+    address public immutable arbiter;
+    uint256 public immutable rotationDelay;
+    uint256 public immutable unbondLock;
+    uint256 public immutable window;
+
+    mapping(bytes32 => Payee) internal _payees; // key: normalize(name)
+    mapping(address => bytes32) public idOf;
+    mapping(bytes32 => Rotation) public rotations;
+    mapping(bytes32 => Bucket[30]) internal _inflow;
+    mapping(address => bool) public vaults;
+
+    event Registered(bytes32 indexed id, string name, address indexed addr, uint256 bond);
+    event RotationRequested(string name, address indexed oldAddr, address indexed newAddr, uint256 eta);
+    event RotationExecuted(string name, address indexed oldAddr, address indexed newAddr);
+    event RotationFlagged(string name, address indexed oldAddr, address indexed newAddr);
+    event UnbondRequested(address indexed payee, uint256 unbondAt);
+    event Unbonded(address indexed payee, uint256 amount);
+    event Slashed(address indexed payee, address indexed to, uint256 amount);
+    event CustodialSet(address indexed payee, bool custodial);
+    event VaultSet(address indexed vault, bool allowed);
+    event InstantRecorded(address indexed payee, uint256 amount);
+
+    error NameTaken();
+    error EmptyName();
+    error AlreadyRegistered();
+    error NotPayee();
+    error NotArbiter();
+    error NotVault();
+    error NoRotation();
+    error TooEarly();
+    error BadAddress();
+    error Unbonding();
+    error BadAmount();
+
+    modifier onlyArbiter() {
+        if (msg.sender != arbiter) revert NotArbiter();
+        _;
+    }
+
+    constructor(IERC20 token_, address arbiter_, uint256 rotationDelay_, uint256 unbondLock_, uint256 window_)
+        Ownable(msg.sender)
+    {
+        require(window_ >= BUCKETS, "window");
+        token = token_;
+        arbiter = arbiter_;
+        rotationDelay = rotationDelay_;
+        unbondLock = unbondLock_;
+        window = window_;
+    }
+
+    // shortcut: ASCII-only confusables; full Unicode confusables table is roadmap.
+    function normalize(string memory name) public pure returns (bytes32) {
+        bytes memory s = bytes(name);
+        bytes memory out = new bytes(s.length);
+        uint256 n;
+        for (uint256 i; i < s.length; ++i) {
+            bytes1 c = s[i];
+            if (c == " " || c == "-" || c == "." || c == "_") continue;
+            if (c >= "A" && c <= "Z") c = bytes1(uint8(c) + 32);
+            else if (c == "0") c = "o";
+            else if (c == "1" || c == "|") c = "l";
+            else if (c == "3") c = "e";
+            else if (c == "5" || c == "$") c = "s";
+            else if (c == "7") c = "t";
+            else if (c == "@") c = "a";
+            out[n++] = c;
+        }
+        if (n == 0) revert EmptyName();
+        assembly {
+            mstore(out, n)
+        }
+        return keccak256(out);
+    }
+
+    function register(string calldata name, uint256 bond) external {
+        if (bond == 0) revert BadAmount();
+        if (idOf[msg.sender] != 0) revert AlreadyRegistered();
+        bytes32 id = normalize(name);
+        if (_payees[id].addr != address(0)) revert NameTaken();
+        _payees[id] = Payee(name, msg.sender, bond, uint64(block.timestamp), 0, false);
+        idOf[msg.sender] = id;
+        token.safeTransferFrom(msg.sender, address(this), bond);
+        emit Registered(id, name, msg.sender, bond);
+    }
+
+    // ---- capacity ----
+
+    function instantCapacity(address payee) public view returns (uint256) {
+        bytes32 id = idOf[payee];
+        uint256 bond = _payees[id].bond;
+        if (id == 0 || bond == 0) return 0;
+        uint256 cur = block.timestamp / (window / BUCKETS);
+        uint256 used;
+        Bucket[30] storage b = _inflow[id];
+        for (uint256 i; i < BUCKETS; ++i) {
+            if (cur - b[i].epoch < BUCKETS) used += b[i].amount;
+        }
+        return used >= bond ? 0 : bond - used;
+    }
+
+    function isInstantEligible(address payee, uint256 amount) public view returns (bool) {
+        Payee storage p = _payees[idOf[payee]];
+        return p.addr == payee && p.bond > 0 && p.unbondAt == 0 && !p.custodial && amount <= instantCapacity(payee);
+    }
+
+    function recordInstant(address payee, uint256 amount) external {
+        if (!vaults[msg.sender]) revert NotVault();
+        bytes32 id = idOf[payee];
+        if (id == 0) revert NotPayee();
+        uint256 cur = block.timestamp / (window / BUCKETS);
+        Bucket storage b = _inflow[id][cur % BUCKETS];
+        if (b.epoch != cur) (b.epoch, b.amount) = (uint64(cur), 0);
+        b.amount += uint192(amount);
+        emit InstantRecorded(payee, amount);
+    }
+
+    // ---- rotation ----
+
+    function requestRotation(address newAddr) external {
+        bytes32 id = _idOrRevert(msg.sender);
+        if (newAddr == address(0) || idOf[newAddr] != 0) revert BadAddress();
+        uint256 eta = block.timestamp + rotationDelay;
+        rotations[id] = Rotation(newAddr, uint64(eta));
+        emit RotationRequested(_payees[id].name, msg.sender, newAddr, eta);
+    }
+
+    function executeRotation() external {
+        bytes32 id = _idOrRevert(msg.sender);
+        Rotation memory r = rotations[id];
+        if (r.newAddr == address(0)) revert NoRotation();
+        if (block.timestamp < r.eta) revert TooEarly();
+        if (idOf[r.newAddr] != 0) revert BadAddress();
+        delete rotations[id];
+        delete idOf[msg.sender];
+        idOf[r.newAddr] = id;
+        _payees[id].addr = r.newAddr;
+        emit RotationExecuted(_payees[id].name, msg.sender, r.newAddr);
+    }
+
+    function flagRotation(address payee) external onlyArbiter {
+        bytes32 id = _idOrRevert(payee);
+        address newAddr = rotations[id].newAddr;
+        if (newAddr == address(0)) revert NoRotation();
+        delete rotations[id];
+        emit RotationFlagged(_payees[id].name, payee, newAddr);
+    }
+
+    // ---- unbond ----
+
+    function requestUnbond() external {
+        Payee storage p = _payees[_idOrRevert(msg.sender)];
+        if (p.unbondAt != 0) revert Unbonding();
+        p.unbondAt = uint64(block.timestamp + unbondLock);
+        emit UnbondRequested(msg.sender, p.unbondAt);
+    }
+
+    function completeUnbond() external {
+        Payee storage p = _payees[_idOrRevert(msg.sender)];
+        if (p.unbondAt == 0 || block.timestamp < p.unbondAt) revert TooEarly();
+        uint256 amount = p.bond;
+        p.bond = 0;
+        token.safeTransfer(msg.sender, amount);
+        emit Unbonded(msg.sender, amount);
+    }
+
+    // ---- arbiter / owner ----
+
+    function slash(address payee, address to, uint256 amount) external onlyArbiter {
+        Payee storage p = _payees[_idOrRevert(payee)];
+        if (amount > p.bond) revert BadAmount();
+        p.bond -= amount;
+        token.safeTransfer(to, amount);
+        emit Slashed(payee, to, amount);
+    }
+
+    function setCustodial(address payee, bool custodial) external onlyArbiter {
+        _payees[_idOrRevert(payee)].custodial = custodial;
+        emit CustodialSet(payee, custodial);
+    }
+
+    function setVault(address vault, bool allowed) external onlyOwner {
+        vaults[vault] = allowed;
+        emit VaultSet(vault, allowed);
+    }
+
+    // ---- views ----
+
+    function payeeOf(address payee) external view returns (Payee memory) {
+        return _payees[idOf[payee]];
+    }
+
+    function payeeByName(string calldata name) external view returns (Payee memory) {
+        return _payees[normalize(name)];
+    }
+
+    function _idOrRevert(address a) internal view returns (bytes32 id) {
+        id = idOf[a];
+        if (id == 0) revert NotPayee();
+    }
+}

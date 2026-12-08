@@ -1,0 +1,16 @@
+{
+  "chainId": 0,
+  "rpc": "",
+  "explorer": "",
+  "tUSD8": "",
+  "registry": "",
+  "factory": "",
+  "vault": "",
+  "decimals": 6,
+  "startBlock": 0,
+  "payees": [
+    { "name": "Kestrel Pharmacy", "address": "" },
+    { "name": "Kestrel Haulage", "address": "" },
+    { "name": "Northgate Supply Co", "address": "" }
+  ]
+}

@@ -1,0 +1,68 @@
+import { useEffect, useState } from 'react'
+import Owner from './Owner'
+import Guardian from './Guardian'
+import Registry from './Registry'
+import Demo from './Demo'
+import { txUrl, short, gasless } from './lib'
+
+const TABS = { owner: ['Owner', Owner], guardian: ['Guardian', Guardian], registry: ['Registry', Registry], demo: ['Demo', Demo] }
+const route = () => (location.hash.slice(1) in TABS ? location.hash.slice(1) : 'owner')
+
+export default function App() {
+  const [tab, setTab] = useState(route)
+  const [log, setLog] = useState(() => JSON.parse(localStorage.getItem('hf.proof') || '[]'))
+  useEffect(() => { const f = () => setTab(route()); addEventListener('hashchange', f); return () => removeEventListener('hashchange', f) }, [])
+  useEffect(() => {
+    const f = e => setLog(l => { const n = [e.detail, ...l].slice(0, 80); localStorage.setItem('hf.proof', JSON.stringify(n)); return n })
+    addEventListener('hf-proof', f)
+    return () => removeEventListener('hf-proof', f)
+  }, [])
+  const Screen = TABS[tab][1]
+  return (
+    <div className="phone">
+      <header className="top">
+        <p className="mark"><span className="knot" aria-hidden="true" />Holdfast</p>
+        <nav aria-label="Sections">
+          {Object.entries(TABS).map(([k, [label]]) => (
+            <a key={k} href={`#${k}`} aria-current={tab === k ? 'page' : undefined}>{label}</a>
+          ))}
+        </nav>
+      </header>
+      <main id="main"><Screen key={tab} /></main>
+      <Proof log={log} />
+    </div>
+  )
+}
+
+function Hash({ h }) {
+  if (!h) return <span>no hash</span>
+  const url = txUrl(h)
+  return url ? <a className="mono" href={url} target="_blank" rel="noreferrer">{short(h)}</a> : <span className="mono" title={h}>{short(h)}</span>
+}
+
+const MARK = { confirmed: '✓', reverted: '✗ refused', failed: '✗ not sent' }
+
+function Proof({ log }) {
+  const last = log[0]
+  return (
+    <footer className="proof" aria-label="Proof on chain">
+      <p className="proof-last" aria-live="polite">
+        <span className="proof-tag">{gasless ? 'Proof · gasless' : 'Proof'}</span>
+        {last ? <><span className="proof-label">{last.label}</span> <Hash h={last.hash} /> <span className={`st ${last.status}`}>{MARK[last.status]}</span></> : <span className="proof-label">Transactions will appear here.</span>}
+      </p>
+      {log.length > 1 && (
+        <details>
+          <summary>All {log.length} transactions</summary>
+          <ol>
+            {log.map((e, i) => (
+              <li key={i}>
+                <span>{e.label}</span> <Hash h={e.hash} /> <span className={`st ${e.status}`}>{MARK[e.status]}</span>
+                {e.note && <div className="muted small-note">{e.note}</div>}
+              </li>
+            ))}
+          </ol>
+        </details>
+      )}
+    </footer>
+  )
+}
