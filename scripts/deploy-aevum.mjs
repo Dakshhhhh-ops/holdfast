@@ -19,13 +19,13 @@ const DRY = process.argv.includes('--dry-run')
 const agentDir = join(root, 'agent')
 if (!existsSync(join(agentDir, 'node_modules/viem'))) { console.error('Missing agent/node_modules: run  cd agent && npm install'); process.exit(1) }
 const req = createRequire(join(agentDir, 'package.json'))
-const { createPublicClient, createWalletClient, http, defineChain, parseUnits, parseEther, formatUnits, formatEther, parseAbi, isAddress, getAddress } = req('viem')
+const { createPublicClient, createWalletClient, http, defineChain, parseUnits, parseEther, formatUnits, formatEther, parseAbi, isAddress, getAddress, keccak256, encodeAbiParameters } = req('viem')
 const { privateKeyToAccount, privateKeyToAddress, generatePrivateKey } = req('viem/accounts')
 
 const exe = n => { const p = join(homedir(), '.foundry', 'bin', n + (process.platform === 'win32' ? '.exe' : '')); return existsSync(p) ? p : n }
 const QDAY_IDENTITY = '0xF45E7f39Caba1d2055f613970575a7e7069636Be' // ERC-8004 IdentityRegistry on Aevum (register-identity.mjs uses it too)
 const REAL_TUSD8 = '0x456569838f1d43009A91ebA4263147Afd7233483'
-const KEYS = ['DEPLOYER_PK', 'RELAYER_PK', 'OWNER_PK', 'PHARMACY_PK', 'HAULAGE_PK', 'NORTHGATE_PK', 'GUARDIAN_SEED']
+const KEYS = ['DEPLOYER_PK', 'RELAYER_PK', 'OWNER_PK', 'PHARMACY_PK', 'HAULAGE_PK', 'NORTHGATE_PK', 'GUARDIAN_SEED', 'OWNER_RECOVERY_SEED']
 const U = v => parseUnits(String(v), 6)
 const erc20 = parseAbi(['function balanceOf(address) view returns (uint256)', 'function transfer(address,uint256) returns (bool)', 'function mint(address,uint256)'])
 const regAbi = parseAbi(['function idOf(address) view returns (uint256)', 'function agentOf(address) view returns (bool linked, uint256 agentId, bool live)'])
@@ -80,7 +80,9 @@ async function deploy(cfg) {
   if (missing.length) throw new Missing(`deployer ${addr.deployer} needs ${missing.join(' and ')}`)
   console.log('preflight ok\n')
 
-  const forgeEnv = { ...process.env, ...env, TUSD8: tusd8, DEPLOYMENTS_FILE: './' + depFile.split(/[\\/]/).pop() }
+  // the vault commits to keccak256(s0), s0 = keccak256(abi.encode(OWNER_RECOVERY_SEED, 0)); the seed itself stays out of forge
+  const ownerRecoveryHash = keccak256(keccak256(encodeAbiParameters([{ type: 'bytes32' }, { type: 'uint256' }], [env.OWNER_RECOVERY_SEED, 0n])))
+  const forgeEnv = { ...process.env, ...env, OWNER_RECOVERY_SEED: '', OWNER_RECOVERY_HASH: ownerRecoveryHash, TUSD8: tusd8, DEPLOYMENTS_FILE: './' + depFile.split(/[\\/]/).pop() }
   const forge = script => execFileSync(exe('forge'), ['script', script, '--rpc-url', rpc, '--broadcast', '--legacy', '--slow'], { cwd: join(root, 'contracts'), env: forgeEnv, stdio: ['ignore', 'ignore', 'inherit'] })
   const wallet = createWalletClient({ account: deployer, chain, transport: http(rpc) })
   const send = async (label, tx) => {

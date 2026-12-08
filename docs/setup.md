@@ -24,7 +24,7 @@ Every demo beat has a matching test: scam held then guardian cancel, bonded inst
 
 **Keys**
 
-All scripts read one root `.env` (gitignored). `node scripts/gen-keys.mjs` adds any missing keys and prints only addresses: `DEPLOYER_PK`, `RELAYER_PK`, `OWNER_PK` (vault signer), `PHARMACY_PK`, `HAULAGE_PK`, `NORTHGATE_PK`, `GUARDIAN_SEED`. The agent's key, `AGENT_PK`, lives in `agent/.env` and is created on first use. For the relayer also set `RPC_URL=https://rpc-test.qday.info` and `CHAIN_ID=44005`.
+All scripts read one root `.env` (gitignored). `node scripts/gen-keys.mjs` adds any missing keys and prints only addresses: `DEPLOYER_PK`, `RELAYER_PK`, `OWNER_PK` (vault signer), `PHARMACY_PK`, `HAULAGE_PK`, `NORTHGATE_PK`, `GUARDIAN_SEED`, `OWNER_RECOVERY_SEED` (the owner's recovery code; the vault stores only `keccak256(s)`, `s = keccak256(abi.encode(seed, 0))`, and the scripts pass Seed that hash, never the seed). The agent's key, `AGENT_PK`, lives in `agent/.env` and is created on first use. For the relayer also set `RPC_URL=https://rpc-test.qday.info` and `CHAIN_ID=44005`.
 
 **Whole thing locally (anvil + mock token + relayer + app + Playwright)**
 
@@ -84,7 +84,7 @@ cd app
 npm run dev
 ```
 
-Optional `app/.env` (gitignored): `VITE_RELAYER_URL=http://localhost:8787` for gasless calls, and for the testnet demo `VITE_DEMO_OWNER_PK` / `VITE_DEMO_GUARDIAN_SEED` to prefill the seeded owner key and guardian seed in a fresh browser. Vite puts `VITE_*` values into the bundle, so only use these for the faucet-funded demo (beat 4 shows the owner key on screen anyway). Routes: `#owner`, `#guardian`, `#registry`, `#demo`. Open it in a phone-sized window.
+Optional `app/.env` (gitignored): `VITE_RELAYER_URL=http://localhost:8787` for gasless calls, and for the testnet demo `VITE_DEMO_OWNER_PK` / `VITE_DEMO_GUARDIAN_SEED` / `VITE_DEMO_OWNER_RECOVERY_SEED` to prefill the seeded owner key and guardian seed in a fresh browser and show the owner's recovery code once. Vite puts `VITE_*` values into the bundle, so only use these for the faucet-funded demo (beat 4 shows the owner key on screen anyway). Routes: `#owner`, `#guardian`, `#registry`, `#demo`. Open it in a phone-sized window.
 
 **`app/src/deployments.json`**
 

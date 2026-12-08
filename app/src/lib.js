@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import {
   createPublicClient, createWalletClient, http, defineChain, isAddress, parseEventLogs, nonceManager,
-  keccak256, toHex, formatUnits, parseUnits, encodeFunctionData,
+  keccak256, toHex, formatUnits, parseUnits, encodeFunctionData, encodeAbiParameters,
 } from 'viem'
 import { privateKeyToAccount, generatePrivateKey, privateKeyToAddress } from 'viem/accounts'
 import testnet from './deployments.json'
@@ -204,7 +204,7 @@ export async function waitingSessions() {
   return all.filter(s => s.active && s.start * 1000 > chainNow())
 }
 // Vault events the guardian should hear about, from `fromBlock` on.
-export const ALERTS = ['Held', 'AgentHeld', 'Approved', 'SessionGranted', 'SettingsQueued']
+export const ALERTS = ['Held', 'AgentHeld', 'Approved', 'SessionGranted', 'SettingsQueued', 'RecoveryQueued']
 export async function vaultAlerts(fromBlock, toBlock) {
   const logs = await pub.getContractEvents({ address: D.vault, abi: vaultAbi, fromBlock, toBlock })
   return logs.filter(l => ALERTS.includes(l.eventName))
@@ -282,10 +282,10 @@ export const guardianPkHash = () => genKeypair(guardianSeed()).pkHash
 
 // One Lamport key per action; the next key is derived from the seed so a failed attempt can be
 // retried with the exact same message (same nonce, same next key) and nothing extra leaks.
-async function guardianSign(tag) {
+async function guardianSign(tag, message = next => readVault('guardianMessage', [tag, next])) {
   const seed = guardianSeed(), nextSeed = keccak256(seed)
   const next = genKeypair(nextSeed)
-  const m = await readVault('guardianMessage', [tag, next.pkHash]) // chainId, vault, guardianNonce, tag, nextPkHash
+  const m = await message(next.pkHash) // chainId, vault, guardianNonce, tag, nextPkHash (+ recovery fields)
   const { sig, otherHalves } = sign(genKeypair(seed).sk, m)
   return { args: [sig, otherHalves, next.pkHash], done: () => setGuardianSeed(nextSeed) }
 }
@@ -315,6 +315,40 @@ export async function guardianUnfreeze() {
   const g = await guardianSign('UNFREEZE')
   const r = await run('Owner + guardian unfreeze account', 'unfreeze', [m.nonce, m.deadline, ownerSig, ...g.args])
   g.done()
+  return r
+}
+
+// ---------- owner recovery: the owner's recovery code + the guardian's Lamport key ----------
+// The recovery code is a seed; secret i is keccak256(abi.encode(seed, i)) and the vault stores keccak256(secret).
+// Each recovery spends one secret and commits to the next, so the same code covers every future recovery.
+export const recoverySecret = (code, i) => keccak256(encodeAbiParameters([{ type: 'bytes32' }, { type: 'uint256' }], [code, BigInt(i)]))
+// Demo only, like VITE_DEMO_OWNER_PK: the code Seed committed to, shown once on the Owner screen.
+export const demoRecoveryCode = () => isKey(import.meta.env.VITE_DEMO_OWNER_RECOVERY_SEED) ? import.meta.env.VITE_DEMO_OWNER_RECOVERY_SEED : null
+// Which secret the vault expects now; null if the code doesn't belong to this account.
+export async function recoveryIndex(code) {
+  if (!isKey(code)) return null
+  const h = await readVault('ownerRecoveryHash')
+  for (let i = 0; i < 1000; i++) if (keccak256(recoverySecret(code, i)) === h) return i
+  return null
+}
+// Frozen account, owner key lost or stolen: queues the move to a fresh owner key (applies after the recall window).
+// shortcut: the demo makes the new owner key in this browser; on two phones the owner's new phone would make it and
+// pass over only its address and the one-time secret. A pending key is reused so a retry signs the same message.
+export async function recoverOwner(code) {
+  const i = await recoveryIndex(code)
+  if (i == null) throw new Error("That recovery code doesn't match this account.")
+  let newKey = localStorage.getItem(storeKey('newOwnerKey'))
+  if (!isKey(newKey)) localStorage.setItem(storeKey('newOwnerKey'), (newKey = generatePrivateKey()))
+  const newOwner = privateKeyToAddress(newKey), nextHash = keccak256(recoverySecret(code, i + 1))
+  const g = await guardianSign('RECOVER_OWNER', next => readVault('recoveryMessage', [newOwner, nextHash, next]))
+  const r = await run(`Guardian + recovery code: move the account to new key ${short(newOwner)}`, 'recoverOwner', [newOwner, recoverySecret(code, i), nextHash, ...g.args])
+  g.done()
+  return r
+}
+export async function finishRecovery() {
+  const r = await run('Recovery: the new key takes over', 'executeRecovery', [])
+  const k = localStorage.getItem(storeKey('newOwnerKey'))
+  if (isKey(k) && privateKeyToAddress(k) === await readVault('owner')) { setOwnerKey(k); localStorage.removeItem(storeKey('newOwnerKey')) }
   return r
 }
 

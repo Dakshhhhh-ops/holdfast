@@ -14,6 +14,9 @@ contract HoldfastTest is Test {
     bytes32 constant G0 = keccak256("guardian-0");
     bytes32 constant G1 = keccak256("guardian-1");
     bytes32 constant G2 = keccak256("guardian-2");
+    bytes32 constant S0 = keccak256("owner-recovery-0"); // owner's one-time recovery secrets
+    bytes32 constant S1 = keccak256("owner-recovery-1");
+    bytes32 constant S2 = keccak256("owner-recovery-2");
 
     MockTUSD8 token;
     PayeeBondRegistry registry;
@@ -39,7 +42,7 @@ contract HoldfastTest is Test {
         registry = new PayeeBondRegistry(token, arbiter, 120, 300, 30 days, IERC8004Identity(address(identity)));
         factory = new HoldfastFactory(token, registry);
         vm.prank(owner);
-        vault = HoldfastVault(factory.createVault(owner, 1000 * U, 600, LamportKey.pkHash(G0), recovery));
+        vault = HoldfastVault(factory.createVault(owner, 1000 * U, 600, LamportKey.pkHash(G0), recovery, keccak256(abi.encodePacked(S0))));
         registry.setVault(address(vault), true);
 
         token.mint(owner, 5000 * U);
@@ -63,8 +66,12 @@ contract HoldfastTest is Test {
     }
 
     function _sign(bytes32 structHash) internal view returns (bytes memory) {
+        return _signWith(ownerPk, structHash);
+    }
+
+    function _signWith(uint256 pk, bytes32 structHash) internal view returns (bytes memory) {
         bytes32 digest = keccak256(abi.encodePacked("\x19\x01", vault.domainSeparator(), structHash));
-        (uint8 v, bytes32 r, bytes32 s) = vm.sign(ownerPk, digest);
+        (uint8 v, bytes32 r, bytes32 s) = vm.sign(pk, digest);
         return abi.encodePacked(r, s, v);
     }
 
@@ -336,7 +343,7 @@ contract HoldfastTest is Test {
         vault.release(id);
         vm.prank(owner);
         vm.expectRevert(HoldfastVault.BadParams.selector);
-        factory.createVault(owner, 0, 90 days + 1, bytes32(0), recovery);
+        factory.createVault(owner, 0, 90 days + 1, bytes32(0), recovery, bytes32(0));
     }
 
     // ---------- signatures ----------
@@ -370,7 +377,7 @@ contract HoldfastTest is Test {
 
     function test_SignatureBoundToVaultDomain() public {
         vm.prank(owner);
-        HoldfastVault other = HoldfastVault(factory.createVault(owner, 1000 * U, 600, bytes32(0), recovery));
+        HoldfastVault other = HoldfastVault(factory.createVault(owner, 1000 * U, 600, bytes32(0), recovery, bytes32(0)));
         HoldfastVault.Pay memory p = HoldfastVault.Pay(scammer, 1 * U, 7, block.timestamp + 10);
         bytes memory sig = _sign(keccak256(abi.encode(vault.PAY_TYPEHASH(), p.to, p.amount, p.nonce, p.deadline)));
         vm.expectRevert(HoldfastVault.BadSignature.selector);
@@ -774,5 +781,149 @@ contract HoldfastTest is Test {
         assertEq(_pay(pharmacy, 1 * U), 0);
         (bool linked,,) = registry.agentOf(pharmacy);
         assertFalse(linked);
+    }
+
+    // ---------- owner recovery (recovery secret + guardian, both hash-based) ----------
+
+    uint256 newOwnerPk = 0xB0B;
+
+    function _h(bytes32 s) internal pure returns (bytes32) {
+        return keccak256(abi.encodePacked(s));
+    }
+
+    function _recoverSig(address newOwner, bytes32 nextS, bytes32 gSeed, bytes32 gNext)
+        internal
+        view
+        returns (bytes32[256] memory sig, bytes32[256] memory other)
+    {
+        return LamportKey.sign(gSeed, vault.recoveryMessage(newOwner, _h(nextS), LamportKey.pkHash(gNext)));
+    }
+
+    function _recover(address newOwner, bytes32 s, bytes32 nextS, bytes32 gSeed, bytes32 gNext) internal {
+        (bytes32[256] memory sig, bytes32[256] memory other) = _recoverSig(newOwner, nextS, gSeed, gNext);
+        vm.prank(relayer);
+        vault.recoverOwner(newOwner, s, _h(nextS), sig, other, LamportKey.pkHash(gNext));
+    }
+
+    function test_Recovery_HappyPath() public {
+        address newOwner = vm.addr(newOwnerPk);
+        uint256 id = _pay(scammer, 100 * U);
+        _guardianCancel(G0, G1);
+        _recover(newOwner, S0, S1, G1, G2);
+        assertEq(vault.owner(), owner); // queued, not applied
+        assertEq(vault.pendingRecovery().newOwner, newOwner);
+        assertEq(vault.ownerRecoveryHash(), _h(S1)); // both one-time secrets rotated at once
+        assertEq(vault.guardianPkHash(), LamportKey.pkHash(G2));
+        vm.expectRevert(HoldfastVault.TooEarly.selector);
+        vault.executeRecovery();
+
+        // the old key can still rescue during the wait; that only pays the recovery address and doesn't stop recovery
+        vm.prank(owner);
+        vault.rescue(nonce++, block.timestamp, "");
+        token.mint(address(vault), 50 * U);
+
+        vm.warp(block.timestamp + vault.recallWindow());
+        vault.executeRecovery();
+        assertEq(vault.owner(), newOwner);
+        assertFalse(vault.frozen());
+        assertEq(vault.pendingRecovery().newOwner, address(0));
+        assertEq(uint8(_status(id)), uint8(HoldfastVault.Status.Cancelled));
+
+        // the new key signs under the same EIP-712 domain
+        HoldfastVault.Pay memory p = HoldfastVault.Pay(pharmacy, 1 * U, nonce++, block.timestamp + 1 hours);
+        vault.execute(p, _signWith(newOwnerPk, keccak256(abi.encode(vault.PAY_TYPEHASH(), p.to, p.amount, p.nonce, p.deadline))));
+        assertEq(token.balanceOf(pharmacy), 1 * U);
+        vm.expectRevert(HoldfastVault.NotHeld.selector);
+        vault.executeRecovery();
+    }
+
+    function test_Recovery_WrongSecretRefused() public {
+        _guardianCancel(G0, G1);
+        (bytes32[256] memory sig, bytes32[256] memory other) = _recoverSig(scammer, S1, G1, G2);
+        vm.expectRevert(HoldfastVault.BadRecovery.selector);
+        vault.recoverOwner(scammer, keccak256("guess"), _h(S1), sig, other, LamportKey.pkHash(G2));
+    }
+
+    /// The owner-key thief (or whoever holds s) without the guardian's Lamport key can't recover.
+    function test_Recovery_NeedsGuardianSignature() public {
+        _guardianCancel(G0, G1);
+        address newOwner = vm.addr(newOwnerPk);
+        bytes32[256] memory empty;
+        vm.expectRevert(HoldfastVault.BadGuardianSig.selector);
+        vault.recoverOwner(newOwner, S0, _h(S1), empty, empty, LamportKey.pkHash(G2));
+        (bytes32[256] memory sig, bytes32[256] memory other) = _recoverSig(newOwner, S1, keccak256("attacker"), G2);
+        vm.expectRevert(HoldfastVault.BadGuardianSig.selector);
+        vault.recoverOwner(newOwner, S0, _h(S1), sig, other, LamportKey.pkHash(G2));
+        // a CANCEL_ALL or UNFREEZE signature is not a recovery signature
+        (sig, other) = LamportKey.sign(G1, vault.guardianMessage("UNFREEZE", LamportKey.pkHash(G2)));
+        vm.expectRevert(HoldfastVault.BadGuardianSig.selector);
+        vault.recoverOwner(newOwner, S0, _h(S1), sig, other, LamportKey.pkHash(G2));
+        assertEq(vault.owner(), owner);
+    }
+
+    function test_Recovery_OnlyWhileFrozen() public {
+        (bytes32[256] memory sig, bytes32[256] memory other) = _recoverSig(vm.addr(newOwnerPk), S1, G0, G1);
+        vm.expectRevert(HoldfastVault.NotFrozen.selector);
+        vault.recoverOwner(vm.addr(newOwnerPk), S0, _h(S1), sig, other, LamportKey.pkHash(G1));
+    }
+
+    /// Someone copies s and the guardian signature from the mempool and swaps in their own newOwner (or next hash).
+    function test_Recovery_FrontRunCannotChangeNewOwner() public {
+        _guardianCancel(G0, G1);
+        address newOwner = vm.addr(newOwnerPk);
+        (bytes32[256] memory sig, bytes32[256] memory other) = _recoverSig(newOwner, S1, G1, G2);
+        vm.prank(scammer);
+        vm.expectRevert(HoldfastVault.BadGuardianSig.selector);
+        vault.recoverOwner(scammer, S0, _h(S1), sig, other, LamportKey.pkHash(G2));
+        vm.prank(scammer);
+        vm.expectRevert(HoldfastVault.BadGuardianSig.selector);
+        vault.recoverOwner(newOwner, S0, _h(S2), sig, other, LamportKey.pkHash(G2));
+        vault.recoverOwner(newOwner, S0, _h(S1), sig, other, LamportKey.pkHash(G2));
+        assertEq(vault.pendingRecovery().newOwner, newOwner);
+    }
+
+    function test_Recovery_OldOwnerSignaturesDieAfterRecovery() public {
+        (HoldfastVault.Pay memory p, bytes memory sig) = _payIntent(scammer, 1 * U); // signed before, sent after
+        _guardianCancel(G0, G1);
+        _recover(vm.addr(newOwnerPk), S0, S1, G1, G2);
+        vm.warp(block.timestamp + vault.recallWindow());
+        vault.executeRecovery();
+        vm.expectRevert(HoldfastVault.BadSignature.selector);
+        vault.execute(p, sig);
+        vm.prank(owner);
+        vm.expectRevert(HoldfastVault.BadSignature.selector);
+        vault.rescue(nonce++, block.timestamp, "");
+        (p, sig) = _payIntent(scammer, 1 * U);
+        vm.expectRevert(HoldfastVault.BadSignature.selector);
+        vault.execute(p, sig);
+    }
+
+    /// A recovery the real owner didn't ask for (s leaked, guardian tricked into signing): the guardian's next
+    /// cancel-all during the wait kills it, and the leaked s is already spent.
+    function test_Recovery_GuardianCancelAllKillsQueuedRecovery() public {
+        _guardianCancel(G0, G1);
+        _recover(scammer, S0, S1, G1, G2);
+        _guardianCancel(G2, G0);
+        assertEq(vault.pendingRecovery().newOwner, address(0));
+        vm.warp(block.timestamp + 1 days);
+        vm.expectRevert(HoldfastVault.NotHeld.selector);
+        vault.executeRecovery();
+        assertEq(vault.owner(), owner);
+        assertTrue(vault.frozen());
+    }
+
+    function test_Recovery_SecretIsOneTime() public {
+        _guardianCancel(G0, G1);
+        _recover(vm.addr(newOwnerPk), S0, S1, G1, G2);
+        // s is public now: replaying it fails even with a fresh guardian signature
+        (bytes32[256] memory sig, bytes32[256] memory other) = _recoverSig(scammer, S2, G2, G0);
+        vm.expectRevert(HoldfastVault.BadRecovery.selector);
+        vault.recoverOwner(scammer, S0, _h(S2), sig, other, LamportKey.pkHash(G0));
+        // the next hash must be new and non-zero
+        (sig, other) = _recoverSig(scammer, S1, G2, G0);
+        vm.expectRevert(HoldfastVault.BadParams.selector);
+        vault.recoverOwner(scammer, S1, _h(S1), sig, other, LamportKey.pkHash(G0));
+        vm.expectRevert(HoldfastVault.BadParams.selector);
+        vault.recoverOwner(scammer, S1, bytes32(0), sig, other, LamportKey.pkHash(G0));
     }
 }

@@ -25,12 +25,15 @@ contract HoldfastFactory {
         uint256 instantCap,
         uint256 recallWindow,
         bytes32 guardianPkHash,
-        address recoveryAddress
+        address recoveryAddress,
+        bytes32 ownerRecoveryHash
     ) external returns (address vault) {
         // only the owner can create its own vault, so the relayer's vault check can't be farmed by strangers
         if (msg.sender != owner) revert NotOwner();
         vault = address(
-            new HoldfastVault(owner, token, registry, instantCap, recallWindow, guardianPkHash, recoveryAddress)
+            new HoldfastVault(
+                owner, token, registry, instantCap, recallWindow, guardianPkHash, recoveryAddress, ownerRecoveryHash
+            )
         );
         vaultOf[owner] = vault;
         isVault[vault] = true;

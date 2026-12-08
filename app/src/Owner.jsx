@@ -3,7 +3,7 @@ import { isAddress, isHex } from 'viem'
 import {
   ready, payees, usePoll, useNow, vaultBalance, heldPayments, checkPayee, pay, undo, rescue, readVault,
   fmt, toUnits, clock, left, short, nameOf, why, ownerAddress, setOwnerKey, ownerKey, chainNow,
-  agentKey, session, grantSession, revokeSession, approveHeld,
+  agentKey, session, grantSession, revokeSession, approveHeld, demoRecoveryCode, recoveryIndex, storeKey,
 } from './lib'
 import { HeldList, NotConnected, Status } from './parts'
 
@@ -25,6 +25,7 @@ export default function Owner() {
       {frozen
         ? <p className="card frozen" role="status"><strong>Frozen: waiting for guardian.</strong> No money can go out until your guardian approves.</p>
         : <button className="primary" onClick={() => setView({ step: 'pay' })}>Pay someone</button>}
+      <RecoveryCode />
       {held?.filter(p => p.needsApproval || approved[p.id]).map(p => <AssistantAsks key={String(p.id)} p={p} onDone={home}
         releaseAt={approved[p.id]} onApproved={t => setApproved(a => ({ ...a, [p.id]: t }))} />)}
       {held?.some(p => !p.needsApproval && !approved[p.id]) && <>
@@ -245,6 +246,22 @@ function Rescue({ onDone }) {
         : <button type="button" className="danger" onClick={go}>Yes, send everything now</button>}
       <Status msg={msg} />
     </details>
+  )
+}
+
+// Shown once at setup: the code the vault committed to. With the guardian it moves the account to a new key.
+function RecoveryCode() {
+  const code = demoRecoveryCode()
+  const [seen, setSeen] = useState(!!localStorage.getItem(storeKey('recoveryCodeSeen')))
+  const [i] = usePoll(() => seen || !code ? Promise.resolve(null) : recoveryIndex(code), 30000)
+  if (seen || i == null) return null
+  return (
+    <div className="card wait" role="region" aria-labelledby="h-code">
+      <h2 id="h-code">Your recovery code</h2>
+      <p>Write it on paper and keep it away from this phone. If this phone is lost or its key is stolen, you and your guardian can move the account to a new key with it. It is shown only once.</p>
+      <p className="mono secret">{code}</p>
+      <button className="primary" onClick={() => { localStorage.setItem(storeKey('recoveryCodeSeen'), '1'); setSeen(true) }}>I wrote it down</button>
+    </div>
   )
 }
 

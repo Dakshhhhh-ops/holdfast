@@ -43,6 +43,11 @@
     "name": "recoveryAddress",
     "type": "address",
     "internalType": "address"
+   },
+   {
+    "name": "ownerRecoveryHash",
+    "type": "bytes32",
+    "internalType": "bytes32"
    }
   ],
   "outputs": [

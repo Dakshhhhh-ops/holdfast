@@ -1,7 +1,8 @@
 // Whole local run: anvil (shanghai) -> Deploy + Seed with the mock token -> relayer -> app (vite --mode anvil)
 // -> Playwright clicks every demo beat plus undo, guardian cancel-all, approve unfreeze and rescue, and the assistant
 // (agent session) flow: grant, safety wait, instant pay, injected address held, cancel, approve + release, revoke, and the
-// stolen-owner-key attack (grant + pay in one block is refused TooEarly; the guardian is alerted). The assistant's
+// stolen-owner-key attack (grant + pay in one block is refused TooEarly; the guardian is alerted), and owner-key
+// recovery (recovery code shown once, then code + guardian move the vault to a new owner key). The assistant's
 // payments are signed here with its session key and sent through the relayer, as agent/ would (no LLM).
 // Each step must add proof-strip entries with a tx hash. Screenshots (390x844): app/screens/e2e-*.png.
 // Uses fresh throwaway keys every run (never the root .env ones): beat 4 shows the owner key in a screenshot.
@@ -17,6 +18,7 @@ const root = fileURLToPath(new URL('../', import.meta.url))
 const req = createRequire(join(root, 'app/package.json'))
 const { privateKeyToAddress, generatePrivateKey, privateKeyToAccount } = req('viem/accounts')
 const { chromium } = req('playwright')
+const { keccak256, encodeAbiParameters } = req('viem')
 
 const exe = n => {
   const p = join(homedir(), '.foundry', 'bin', n + (process.platform === 'win32' ? '.exe' : ''))
@@ -24,7 +26,7 @@ const exe = n => {
 }
 const RPC = 'http://127.0.0.1:8545', RELAYER = 'http://127.0.0.1:8787', APP = 'http://127.0.0.1:5174'
 
-const K = Object.fromEntries(['DEPLOYER_PK', 'RELAYER_PK', 'OWNER_PK', 'PHARMACY_PK', 'HAULAGE_PK', 'NORTHGATE_PK', 'GUARDIAN_SEED', 'AGENT_PK'].map(k => [k, generatePrivateKey()]))
+const K = Object.fromEntries(['DEPLOYER_PK', 'RELAYER_PK', 'OWNER_PK', 'PHARMACY_PK', 'HAULAGE_PK', 'NORTHGATE_PK', 'GUARDIAN_SEED', 'OWNER_RECOVERY_SEED', 'AGENT_PK'].map(k => [k, generatePrivateKey()]))
 const procs = []
 let browser
 const start = (cmd, args, opts) => { const p = spawn(cmd, args, { stdio: ['ignore', 'pipe', 'pipe'], ...opts }); procs.push(p); return p }
@@ -46,7 +48,8 @@ try {
   for (const k of ['DEPLOYER_PK', 'RELAYER_PK']) await rpc('anvil_setBalance', [privateKeyToAddress(K[k]), '0x56BC75E2D63100000']) // 100 ETH
 
   // 2. deploy + seed with the mock token (TUSD8 = 0x0)
-  const fenv = { ...process.env, ...K, TUSD8: '0x0000000000000000000000000000000000000000', DEPLOYMENTS_FILE: './deployments.anvil.json' }
+  const fenv = { ...process.env, ...K, TUSD8: '0x0000000000000000000000000000000000000000', DEPLOYMENTS_FILE: './deployments.anvil.json',
+    OWNER_RECOVERY_HASH: keccak256(keccak256(encodeAbiParameters([{ type: 'bytes32' }, { type: 'uint256' }], [K.OWNER_RECOVERY_SEED, 0n]))) }
   for (const s of ['script/Deploy.s.sol:Deploy', 'script/Seed.s.sol:Seed']) {
     execFileSync(exe('forge'), ['script', s, '--rpc-url', RPC, '--broadcast'], { cwd: join(root, 'contracts'), env: fenv, stdio: ['ignore', 'ignore', 'inherit'] })
   }
@@ -60,7 +63,7 @@ try {
 
   // 4. app
   start(process.execPath, [join(root, 'app/node_modules/vite/bin/vite.js'), '--mode', 'anvil', '--port', '5174', '--strictPort', '--host', '127.0.0.1'],
-    { cwd: join(root, 'app'), env: { ...process.env, VITE_RELAYER_URL: RELAYER, VITE_DEMO_OWNER_PK: K.OWNER_PK, VITE_DEMO_GUARDIAN_SEED: K.GUARDIAN_SEED } })
+    { cwd: join(root, 'app'), env: { ...process.env, VITE_RELAYER_URL: RELAYER, VITE_DEMO_OWNER_PK: K.OWNER_PK, VITE_DEMO_GUARDIAN_SEED: K.GUARDIAN_SEED, VITE_DEMO_OWNER_RECOVERY_SEED: K.OWNER_RECOVERY_SEED } })
   await waitFor(async () => (await fetch(APP)).ok, 'vite')
 
   // 5. click through
@@ -117,8 +120,13 @@ try {
   await step('Beat 4c: owner + guardian unfreeze', '4c-unfreeze', 1, () => act(4, 'Owner + guardian: unfreeze'))
   await step('Beat 5: $0.50 to bonded Northgate (bond 0.20) is held', '5-bonded-scammer-held', 1, () => act(5, 'Pay Northgate Supply Co $0.50', /Bond covers \$0\.20\. Held/))
 
-  // owner screen: undo the held Northgate payment
+  // owner screen: the recovery code is shown once, then undo the held Northgate payment
   await page.goto(`${APP}/#owner`)
+  await page.getByRole('button', { name: 'I wrote it down' }).waitFor({ timeout: 20_000 })
+  await page.screenshot({ path: join(shots, 'e2e-6a-recovery-code.png') })
+  await page.getByRole('button', { name: 'I wrote it down' }).click()
+  console.log('ok   Owner: recovery code shown once at setup')
+  results.push({ step: 'Owner: recovery code shown once at setup', ok: true, txs: [] })
   await step('Undo: owner recalls the held Northgate payment', '6-undo', 1, async () => {
     await page.getByRole('button', { name: 'Undo', exact: true }).first().click()
   })
@@ -254,7 +262,34 @@ try {
   if (thiefActive) throw new Error('thief session survived cancel-all')
   await page.getByRole('button', { name: 'Approve unfreeze' }).waitFor({ timeout: 20_000 })
   await step('Guardian screen: approve unfreeze', '9-guardian-approve-unfreeze', 1, () => page.getByRole('button', { name: 'Approve unfreeze' }).click())
-  // owner screen: rescue everything to the recovery address
+  // owner key lost or stolen: the owner's recovery code + a guardian Lamport signature move the vault to a new owner key
+  await page.getByRole('button', { name: 'Cancel all & freeze' }).waitFor({ timeout: 20_000 })
+  await step('Recovery a: guardian freezes the account', '11a-recovery-freeze', 1, () => page.getByRole('button', { name: 'Cancel all & freeze' }).click())
+  const oldOwner = await pub.readContract({ address: D.vault, abi: vaultAbi, functionName: 'owner' })
+  await step('Recovery b: owner recovery code + guardian signature queue a new owner key (recoverOwner)', '11b-recovery-queued', 1, async () => {
+    await page.getByLabel("Owner's recovery code").fill(K.OWNER_RECOVERY_SEED)
+    await page.getByRole('button', { name: 'Help recover the account' }).click()
+    await page.getByText(/^Moving to a new owner key at/).waitFor({ timeout: 30_000 })
+  })
+  const notYet = await pub.simulateContract({ address: D.vault, abi: vaultAbi, functionName: 'executeRecovery' }).then(() => null, e => e.cause?.data?.errorName)
+  await skipWindow(recallWindow)
+  await step('Recovery c: after the wait the new key takes over (executeRecovery)', '11c-recovered', 1, async () => {
+    await page.getByRole('button', { name: 'Finish recovery' }).click()
+    await page.getByText(/^Done\. The new key owns the account/).waitFor({ timeout: 30_000 })
+  })
+  {
+    const [owner, frozen] = await Promise.all(['owner', 'frozen'].map(functionName => pub.readContract({ address: D.vault, abi: vaultAbi, functionName })))
+    const browserOwner = privateKeyToAddress(await page.evaluate(k => localStorage.getItem(k), `hf2:31337:${D.vault.toLowerCase()}:ownerKey`))
+    const m = { nonce: 1n, deadline: (await pub.getBlock()).timestamp + 3600n }
+    const oldSig = await privateKeyToAccount(K.OWNER_PK).signTypedData({ domain: { name: 'Holdfast', version: '1', chainId: 31337, verifyingContract: D.vault }, primaryType: 'Rescue', message: m,
+      types: { Rescue: [{ name: 'nonce', type: 'uint256' }, { name: 'deadline', type: 'uint256' }] } })
+    const oldRefused = await pub.simulateContract({ address: D.vault, abi: vaultAbi, functionName: 'rescue', args: [m.nonce, m.deadline, oldSig] }).then(() => null, e => e.cause?.data?.errorName)
+    const ok = notYet === 'TooEarly' && owner !== oldOwner && owner === browserOwner && !frozen && oldRefused === 'BadSignature'
+    console.log(`${ok ? 'ok  ' : 'FAIL'} Recovery d: owner ${oldOwner} -> ${owner} (this browser's new key), unfrozen; refused before the wait (${notYet}); old key refused (${oldRefused})`)
+    results.push({ step: 'Recovery d: new owner key in charge, vault unfrozen, old owner key refused', ok, txs: [] })
+    if (!ok) throw new Error('owner recovery check failed')
+  }
+  // owner screen: rescue everything to the recovery address (signed by the recovered owner key)
   await page.goto(`${APP}/#owner`)
   await step('Rescue: everything to the recovery address', '10-rescue', 1, async () => {
     await page.getByText('Emergency: move all my money to safety').click()

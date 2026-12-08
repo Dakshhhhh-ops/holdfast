@@ -13,6 +13,8 @@ import {LamportLib} from "./LamportLib.sol";
 /// Payments to bonded payees within capacity settle instantly; the rest wait in a recall window
 /// inside this vault (the escrow). A Lamport guardian can cancel everything and freeze, never move funds.
 /// Unfreezing needs owner AND guardian. `rescue` (owner only) can only ever pay `recoveryAddress`.
+/// A lost or broken owner key is replaced by two hash-based factors: the owner's one-time recovery secret
+/// AND a guardian Lamport signature (`recoverOwner`), queued for recallWindow.
 contract HoldfastVault is EIP712, ReentrancyGuard {
     using SafeERC20 for IERC20;
 
@@ -66,6 +68,12 @@ contract HoldfastVault is EIP712, ReentrancyGuard {
         uint256 epoch;
     }
 
+    struct PendingRecovery {
+        address newOwner;
+        uint256 eta; // 0 = none
+        uint256 guardianNonce; // any later guardian action (cancel-all, unfreeze) kills it
+    }
+
     bytes32 public constant PAY_TYPEHASH = keccak256("Pay(address to,uint256 amount,uint256 nonce,uint256 deadline)");
     bytes32 public constant RECALL_TYPEHASH = keccak256("Recall(uint256 id,uint256 nonce)");
     bytes32 public constant SETTINGS_TYPEHASH = keccak256(
@@ -83,7 +91,7 @@ contract HoldfastVault is EIP712, ReentrancyGuard {
     uint256 public constant PERIOD = 30 days;
     uint256 public constant MAX_WINDOW = 90 days; // unbounded windows overflow releaseAt/eta and brick the vault
 
-    address public immutable owner;
+    address public owner; // replaced only by recoverOwner + executeRecovery
     IERC20 public immutable token;
     PayeeBondRegistry public immutable registry;
 
@@ -94,6 +102,7 @@ contract HoldfastVault is EIP712, ReentrancyGuard {
     uint256 public guardianNonce;
     uint256 public cancelEpoch; // bumping it cancels every pending payment and settings change in O(1)
     bool public frozen;
+    bytes32 public ownerRecoveryHash; // keccak256(s); s is a one-time secret from the owner's backup seed
 
     uint256 public spentPeriod;
     uint256 public spentInPeriod;
@@ -106,6 +115,7 @@ contract HoldfastVault is EIP712, ReentrancyGuard {
     PendingSettings internal _pendingSettings;
     mapping(address => Session) internal _sessions;
     mapping(address => mapping(uint256 => bool)) public sessionNonceUsed; // per key, apart from owner nonces
+    PendingRecovery internal _recovery;
 
     event Deposited(address indexed from, uint256 amount);
     event PaidInstant(address indexed to, uint256 amount);
@@ -124,6 +134,8 @@ contract HoldfastVault is EIP712, ReentrancyGuard {
     event AgentPaid(address indexed key, address indexed to, uint256 amount);
     event Approved(uint256 indexed id, uint256 releaseAt);
     event AgentHeld(uint256 indexed id, address indexed key, address indexed to, uint256 amount);
+    event RecoveryQueued(address indexed newOwner, uint256 eta);
+    event OwnerRecovered(address indexed newOwner);
 
     error Frozen();
     error BadSignature();
@@ -141,6 +153,7 @@ contract HoldfastVault is EIP712, ReentrancyGuard {
     error SessionExpired();
     error OverBudget();
     error NeedsApproval();
+    error BadRecovery();
 
     constructor(
         address owner_,
@@ -149,7 +162,8 @@ contract HoldfastVault is EIP712, ReentrancyGuard {
         uint256 instantCap_,
         uint256 recallWindow_,
         bytes32 guardianPkHash_,
-        address recoveryAddress_
+        address recoveryAddress_,
+        bytes32 ownerRecoveryHash_
     ) EIP712("Holdfast", "1") {
         if (recoveryAddress_ == address(0) || recallWindow_ > MAX_WINDOW) revert BadParams();
         owner = owner_;
@@ -159,6 +173,7 @@ contract HoldfastVault is EIP712, ReentrancyGuard {
         recallWindow = recallWindow_;
         guardianPkHash = guardianPkHash_;
         recoveryAddress = recoveryAddress_;
+        ownerRecoveryHash = ownerRecoveryHash_;
     }
 
     function deposit(uint256 amount) external nonReentrant {
@@ -296,7 +311,7 @@ contract HoldfastVault is EIP712, ReentrancyGuard {
     ) external {
         _auth(keccak256(abi.encode(UNFREEZE_TYPEHASH, nonce, deadline)), nonce, deadline, ownerSig);
         if (!frozen) revert NotFrozen();
-        _guardian("UNFREEZE", sig, otherHalves, nextPkHash);
+        _guardian(guardianMessage("UNFREEZE", nextPkHash), sig, otherHalves, nextPkHash);
         frozen = false;
         emit Unfrozen();
     }
@@ -311,7 +326,42 @@ contract HoldfastVault is EIP712, ReentrancyGuard {
         emit Rescued(recoveryAddress, amount);
     }
 
+    /// Owner key lost or broken (Q-Day, phishing), vault frozen. Needs the owner's recovery secret `s` AND a guardian
+    /// Lamport signature over newOwner + nextRecoveryHash, so neither the guardian nor the key thief can do it alone,
+    /// and someone who copies `s` from the mempool can't change newOwner. Both one-time secrets rotate now (s is public
+    /// from here on). Applies after recallWindow via executeRecovery; a guardian cancel-all in the wait kills it.
+    function recoverOwner(
+        address newOwner,
+        bytes32 s,
+        bytes32 nextRecoveryHash,
+        bytes32[256] calldata sig,
+        bytes32[256] calldata otherHalves,
+        bytes32 nextPkHash
+    ) external {
+        if (!frozen) revert NotFrozen();
+        if (keccak256(abi.encodePacked(s)) != ownerRecoveryHash) revert BadRecovery();
+        if (newOwner == address(0) || nextRecoveryHash == 0 || nextRecoveryHash == ownerRecoveryHash) revert BadParams();
+        _guardian(recoveryMessage(newOwner, nextRecoveryHash, nextPkHash), sig, otherHalves, nextPkHash);
+        ownerRecoveryHash = nextRecoveryHash;
+        uint256 eta = block.timestamp + recallWindow;
+        _recovery = PendingRecovery(newOwner, eta, guardianNonce);
+        emit RecoveryQueued(newOwner, eta);
+    }
+
     // ---- permissionless ----
+
+    /// New owner takes over: everything the old key queued (payments, settings, sessions) dies, and the vault unfreezes.
+    function executeRecovery() external {
+        PendingRecovery memory r = _recovery;
+        if (r.eta == 0 || r.guardianNonce != guardianNonce) revert NotHeld();
+        if (block.timestamp < r.eta) revert TooEarly();
+        delete _recovery;
+        owner = r.newOwner;
+        ++cancelEpoch;
+        held = 0;
+        frozen = false;
+        emit OwnerRecovered(r.newOwner);
+    }
 
     function release(uint256 id) external nonReentrant {
         if (frozen) revert Frozen();
@@ -334,7 +384,7 @@ contract HoldfastVault is EIP712, ReentrancyGuard {
     function guardianCancelAll(bytes32[256] calldata sig, bytes32[256] calldata otherHalves, bytes32 nextPkHash)
         external
     {
-        _guardian("CANCEL_ALL", sig, otherHalves, nextPkHash);
+        _guardian(guardianMessage("CANCEL_ALL", nextPkHash), sig, otherHalves, nextPkHash);
         ++cancelEpoch;
         held = 0;
         frozen = true;
@@ -370,6 +420,12 @@ contract HoldfastVault is EIP712, ReentrancyGuard {
         if (ps.epoch != cancelEpoch) delete ps;
     }
 
+    /// newOwner is 0 when nothing is queued or a later guardian action killed it.
+    function pendingRecovery() external view returns (PendingRecovery memory r) {
+        r = _recovery;
+        if (r.guardianNonce != guardianNonce) delete r;
+    }
+
     function domainSeparator() external view returns (bytes32) {
         return _domainSeparatorV4();
     }
@@ -379,14 +435,25 @@ contract HoldfastVault is EIP712, ReentrancyGuard {
         return keccak256(abi.encode(block.chainid, address(this), guardianNonce, tag, nextPkHash));
     }
 
+    /// guardianMessage("RECOVER_OWNER", nextPkHash) extended with the new owner and the next recovery hash.
+    function recoveryMessage(address newOwner, bytes32 nextRecoveryHash, bytes32 nextPkHash)
+        public
+        view
+        returns (bytes32)
+    {
+        return keccak256(
+            abi.encode(
+                block.chainid, address(this), guardianNonce, "RECOVER_OWNER", nextPkHash, newOwner, nextRecoveryHash
+            )
+        );
+    }
+
     // ---- internal ----
 
-    function _guardian(string memory tag, bytes32[256] calldata sig, bytes32[256] calldata other, bytes32 nextPkHash)
-        internal
-    {
+    function _guardian(bytes32 m, bytes32[256] calldata sig, bytes32[256] calldata other, bytes32 nextPkHash) internal {
         if (guardianPkHash == 0) revert NoGuardian();
         if (nextPkHash == 0 || nextPkHash == guardianPkHash) revert BadParams(); // a Lamport key signs once
-        if (!LamportLib.verify(guardianMessage(tag, nextPkHash), sig, other, guardianPkHash)) {
+        if (!LamportLib.verify(m, sig, other, guardianPkHash)) {
             revert BadGuardianSig();
         }
         guardianPkHash = nextPkHash;

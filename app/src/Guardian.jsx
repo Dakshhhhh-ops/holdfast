@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { isHex } from 'viem'
-import { ready, pub, vaultAlerts, waitingSessions, fmt, clock, nameOf, usePoll, heldPayments, readVault, guardianCancelAll, guardianUnfreeze, guardianPkHash, guardianSeed, setGuardianSeed, setupGuardian, short, why } from './lib'
+import { ready, pub, vaultAlerts, waitingSessions, fmt, clock, nameOf, usePoll, useNow, heldPayments, readVault, guardianCancelAll, guardianUnfreeze, guardianPkHash, guardianSeed, setGuardianSeed, setupGuardian, recoverOwner, finishRecovery, short, why } from './lib'
 import { HeldList, NotConnected, Status } from './parts'
 
 export default function Guardian() {
@@ -50,6 +50,7 @@ export default function Guardian() {
         ? <button className="primary" onClick={approveUnfreeze} disabled={busy}>{busy ? 'Approving…' : 'Approve unfreeze'}</button>
         : <button className="danger" onClick={cancelAll} disabled={busy}>{busy ? 'Cancelling…' : 'Cancel all & freeze'}</button>}
       <Status msg={msg} />
+      {frozen && !unset && <Recover setMsg={setMsg} onDone={() => { reload(); reloadFrozen() }} />}
       <Alerts />
       <GuardianKey />
     </section>
@@ -83,6 +84,40 @@ function GuardianKey() {
   )
 }
 
+// The owner's key is lost or stolen: their recovery code plus this guardian key move the account to a new owner key.
+// Neither works alone. It waits the recall window, and cancel-all in that wait kills it.
+function Recover({ setMsg, onDone }) {
+  const now = useNow()
+  const [r, , reload] = usePoll(() => readVault('pendingRecovery'), 4000)
+  const [code, setCode] = useState('')
+  const [busy, setBusy] = useState(false)
+  async function go(fn, text) {
+    setBusy(true); setMsg(null)
+    try { await fn(); setMsg({ tone: 'ok', text }); setCode(''); reload(); onDone() }
+    catch (x) { setMsg({ tone: 'bad', text: `That didn't work: ${why(x)}` }) }
+    finally { setBusy(false) }
+  }
+  const queued = r && !/^0x0+$/.test(r.newOwner)
+  return (
+    <div className="card calm" aria-labelledby="h-rec">
+      <h2 id="h-rec">Help recover the account</h2>
+      {queued ? <>
+        <p className="big">Moving to a new owner key at {clock(r.eta)}</p>
+        <p>New key <span className="mono">{short(r.newOwner)}</span>. Until then the account stays frozen. If the owner didn't ask for this, stop it now.</p>
+        {Number(r.eta) * 1000 <= now
+          ? <button className="primary" disabled={busy} onClick={() => go(finishRecovery, 'Done. The new key owns the account and it is unfrozen. Old signatures no longer work.')}>Finish recovery</button>
+          : <button className="danger" disabled={busy} onClick={() => go(guardianCancelAll, 'Stopped. The recovery is cancelled and the account stays frozen.')}>Stop this recovery</button>}
+      </> : <>
+        <p>If the owner's phone is lost or their key was stolen: with the owner next to you, they type their recovery code here. A new key takes over after the safety wait.</p>
+        <label className="field">Owner's recovery code
+          <input value={code} onChange={e => setCode(e.target.value.trim())} className="mono" autoComplete="off" spellCheck="false" placeholder="0x… (64 characters)" />
+        </label>
+        <button className="primary" disabled={busy || code.length !== 66} onClick={() => go(() => recoverOwner(code), 'Started. The new key takes over after the safety wait.')}>Help recover the account</button>
+      </>}
+    </div>
+  )
+}
+
 // A session grant waits out the recall window: if the owner didn't make it, cancel-all kills it.
 function NewAssistants() {
   const [list] = usePoll(waitingSessions, 5000)
@@ -99,6 +134,7 @@ const SAY = {
   Approved: a => `An assistant payment was approved. It leaves at ${clock(a.releaseAt)}.`,
   SessionGranted: a => `A new assistant may spend up to ${fmt(a.budget)}.`,
   SettingsQueued: () => 'Someone asked to loosen the account settings.',
+  RecoveryQueued: a => `Someone started moving the account to a new owner key (${short(a.newOwner)}) at ${clock(a.eta)}.`,
 }
 // Watches the vault while this screen is open: an undo window only helps if someone hears about the payment.
 function Alerts() {

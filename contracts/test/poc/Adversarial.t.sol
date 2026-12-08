@@ -34,7 +34,7 @@ contract AdversarialPoC is Test {
         registry = new PayeeBondRegistry(token, arbiter, 120, 300, 30 days, IERC8004Identity(address(0)));
         factory = new HoldfastFactory(token, registry);
         vm.prank(owner);
-        vault = HoldfastVault(factory.createVault(owner, 1000 * U, 600, LamportKey.pkHash(G0), recovery));
+        vault = HoldfastVault(factory.createVault(owner, 1000 * U, 600, LamportKey.pkHash(G0), recovery, bytes32(0)));
         registry.setVault(address(vault), true);
         token.mint(address(vault), 100_000 * U);
         _register(haulage, "Kestrel Haulage", 2000 * U);
@@ -89,7 +89,7 @@ contract AdversarialPoC is Test {
         uint256 L = 30 days / 30;
         // instantCap per vault would mask this, so use a vault with a big cap
         vm.prank(owner);
-        HoldfastVault v = HoldfastVault(factory.createVault(owner, type(uint128).max, 600, LamportKey.pkHash(G0), recovery));
+        HoldfastVault v = HoldfastVault(factory.createVault(owner, type(uint128).max, 600, LamportKey.pkHash(G0), recovery, bytes32(0)));
         registry.setVault(address(v), true);
         token.mint(address(v), 10_000 * U);
 
@@ -127,7 +127,7 @@ contract AdversarialPoC is Test {
 
         vm.prank(owner);
         vm.expectRevert(HoldfastVault.BadParams.selector);
-        factory.createVault(owner, 0, 91 days, bytes32(0), recovery);
+        factory.createVault(owner, 0, 91 days, bytes32(0), recovery, bytes32(0));
     }
 
     // ---- Lamport: contract accepts nextPkHash == current key, i.e. a one-time key reused ----
@@ -144,9 +144,9 @@ contract AdversarialPoC is Test {
         address atk = vm.addr(0xBAD);
         vm.prank(atk);
         vm.expectRevert(HoldfastFactory.NotOwner.selector);
-        factory.createVault(owner, 0, 1, bytes32(0), atk);
+        factory.createVault(owner, 0, 1, bytes32(0), atk, bytes32(0));
         vm.prank(atk);
-        HoldfastVault v = HoldfastVault(factory.createVault(atk, 0, 1, bytes32(0), atk));
+        HoldfastVault v = HoldfastVault(factory.createVault(atk, 0, 1, bytes32(0), atk, bytes32(0)));
         assertTrue(factory.isVault(address(v)));
         assertFalse(registry.vaults(address(v)));
     }

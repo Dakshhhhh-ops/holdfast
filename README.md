@@ -44,7 +44,9 @@ flowchart TD
     R -- "window ends" --> L["Anyone calls release(id)"]
 ```
 
-**What is quantum-safe, exactly.** Only the guardian's cancel and unfreeze path. The owner key is ECDSA. On Q-Day an attacker with the owner key can at most (a) queue payments, settings changes and sessions, which all wait and die with one guardian cancel, or (b) `rescue()` the whole balance to the `recoveryAddress` fixed in the vault. So the recovery address should be a fresh, never-used address or another Holdfast vault.
+**What is quantum-safe, exactly.** The guardian's cancel, unfreeze and recovery paths. The owner key is ECDSA. On Q-Day an attacker with the owner key can at most (a) queue payments, settings changes and sessions, which all wait and die with one guardian cancel, or (b) `rescue()` the whole balance to the `recoveryAddress` fixed in the vault. So the recovery address should be a fresh, never-used address or another Holdfast vault.
+
+**A broken owner key is not a dead end.** At creation the vault stores `keccak256(s)`, where `s` is a one-time secret from the owner's recovery code. While frozen, `recoverOwner(newOwner, s, …)` needs that secret **and** a guardian Lamport signature over the new owner, so neither the guardian nor the key thief can do it alone. It waits the recall window (a guardian cancel-all kills it), then `executeRecovery()` hands the vault to the new key, kills everything the old key queued and unfreezes. Both secrets are hash-based, so this works after Q-Day.
 
 More: [architecture](docs/architecture.md), [threat model, limits and roadmap](docs/threat-model.md), [setup and running](docs/setup.md), [demo script](docs/demo-script.md), [ERC-8004 notes](docs/erc8004.md), [Aevum chain notes](docs/aevum.md).
 
@@ -95,7 +97,7 @@ Keys, the relayer, app settings, the bill-pay agent and what each script does: [
 
 ## Limits
 
-- **Only the guardian's path is post-quantum.** Owner, relayer, arbiter, payee and agent keys are ECDSA (see above).
+- **The owner key is still ECDSA**, as are the relayer, arbiter, payee and agent keys. After Q-Day the owner key is no longer a dead end: recovery code + guardian move the vault to a new key (see above). The new key is ECDSA too, so it is a way out, not a post-quantum owner.
 - **A recall only helps if someone notices.** The Guardian screen alerts while it is open; nothing reaches a closed phone yet.
 - **The arbiter is one key on testnet**, and the bond size is a guess, not something tested against fraud data.
 - **Lookalike detection is ASCII only**; other characters are refused rather than folded.

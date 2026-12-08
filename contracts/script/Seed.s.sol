@@ -11,7 +11,8 @@ import {MockIdentity8004} from "../src/MockIdentity8004.sol";
 /// Reads ./deployments.json (from Deploy). Registers the three demo payees, creates and authorizes the demo
 /// vault, deposits funds, registers each payee as an ERC-8004 agent (registry.identity()) and links it, and writes vault + payee addresses back to ./deployments.json.
 /// env (root .env names): DEPLOYER_PK (registry owner, funds everything), OWNER_PK (vault signer),
-///      PHARMACY_PK, HAULAGE_PK, NORTHGATE_PK required;
+///      PHARMACY_PK, HAULAGE_PK, NORTHGATE_PK, OWNER_RECOVERY_HASH (keccak256 of the owner's first recovery
+///      secret; scripts compute it from OWNER_RECOVERY_SEED so the seed never reaches forge) required;
 ///      RECOVERY_ADDR, GUARDIAN_PK_HASH, INSTANT_CAP, RECALL_WINDOW, DEPOSIT, *_BOND, GAS_DROP optional.
 /// The guardian is left unset on purpose: the app's "Set up guardian" step sets it on chain.
 /// Real tUSD8 (mockToken=false): the deployer must hold bonds + deposit = 3.7 tUSD8 with the defaults
@@ -94,7 +95,8 @@ contract Seed is Script {
                 vm.envOr("INSTANT_CAP", 1 * U),
                 vm.envOr("RECALL_WINDOW", uint256(300)),
                 vm.envOr("GUARDIAN_PK_HASH", bytes32(0)),
-                vm.envOr("RECOVERY_ADDR", deployer)
+                vm.envOr("RECOVERY_ADDR", deployer),
+                vm.envBytes32("OWNER_RECOVERY_HASH")
             )
         );
         vm.stopBroadcast();

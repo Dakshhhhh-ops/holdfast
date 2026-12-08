@@ -108,3 +108,8 @@ Node + viem, `POST /execute` with {vault, method, args, sig} → submits tx with
 ## Amendment (8 Dec, after review): stolen owner key vs sessions
 - A granted session starts at `grant time + recallWindow`; `executeSession` reverts `TooEarly` before that, and a guardian cancel-all in the wait kills it. `sessions(key)` returns a 6th value, `start`.
 - `approve(id)` no longer pays: it clears `needsApproval`, sets `releaseAt = now + recallWindow`, emits `Approved(id, releaseAt)`; `release(id)` after that.
+
+## Amendment (9 Dec): owner recovery without trusting ECDSA
+- `createVault(..., recoveryAddress, ownerRecoveryHash)`: `ownerRecoveryHash = keccak256(s)`, `s = keccak256(abi.encode(OWNER_RECOVERY_SEED, i))`. `owner` is no longer immutable.
+- `recoverOwner(newOwner, s, nextRecoveryHash, sig, other, nextPkHash)`: only while frozen; `keccak256(s) == ownerRecoveryHash`; guardian Lamport sig over `recoveryMessage(newOwner, nextRecoveryHash, nextPkHash)` = keccak256(abi.encode(chainid, vault, guardianNonce, "RECOVER_OWNER", nextPkHash, newOwner, nextRecoveryHash)). Rotates `ownerRecoveryHash` (non-zero, different) and the guardian key at once; queues newOwner with `eta = now + recallWindow`, tagged with guardianNonce (any later guardian action kills it; `rescue` doesn't).
+- `executeRecovery()` after eta: `owner = newOwner`, `cancelEpoch++`, unfreeze. View `pendingRecovery()`.

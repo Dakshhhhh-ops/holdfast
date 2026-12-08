@@ -15,7 +15,7 @@ const pub = createPublicClient({ chain, transport: http(RPC) })
 
 const abiDir = new URL('../app/src/abi/', import.meta.url)
 const loadAbi = name => { try { const j = JSON.parse(readFileSync(new URL(`${name}.json`, abiDir))); return j.abi ?? j } catch { console.warn(`no ABI ${name}.json in app/src/abi`); return [] } }
-const NAMES = ['execute', 'recall', 'guardianCancelAll', 'unfreeze', 'release', 'rescue', 'executeSession', 'grantSession', 'revokeSession', 'approve'] // rescue only ever pays recoveryAddress
+const NAMES = ['execute', 'recall', 'guardianCancelAll', 'unfreeze', 'release', 'rescue', 'executeSession', 'grantSession', 'revokeSession', 'approve', 'recoverOwner', 'executeRecovery'] // rescue only ever pays recoveryAddress
 // "settings" covers whatever the settings setter is called (e.g. setSettings / updateSettings); views excluded.
 const selectors = new Set(loadAbi('HoldfastVault')
   .filter(f => f.type === 'function' && !['view', 'pure'].includes(f.stateMutability) && (NAMES.includes(f.name) || /settings/i.test(f.name)))
