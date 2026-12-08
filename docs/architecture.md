@@ -113,7 +113,7 @@ The owner can hand a bill-pay agent a scoped key instead of the owner key.
   - Anything else: a pending payment with `needsApproval = true`, emit `AgentHeld(id, key, to, amount)`. It **never** releases on its own. The owner either recalls it or signs `Approve(uint256 id, uint256 nonce)`. Approving does not pay: it clears `needsApproval`, sets `releaseAt = now + recallWindow` and emits `Approved(id, releaseAt)`. The payment then waits the normal window like any held payment (owner can still undo, guardian can still cancel), and anyone calls `release(id)` after it. So a stolen owner key can't approve its way past the hold either.
 - `sessions(key)` returns `(budget, spent, expiry, epoch, active, start)` for the app. `active` is true during the wait; compare `start` with the block time to see if it can pay yet.
 
-This is the "budgets, limits, expiry and revoke in your own contract" approach the starter kit recommends. There is no ERC-4337 here: Aevum has an EntryPoint but no public bundler or tUSD8 paymaster, so gasless goes through our relayer instead.
+This is the "budgets, limits, expiry and revoke in your own contract" approach the starter kit recommends. There is no ERC-4337 here: Aevum has EntryPoint v0.7 and a bundler at `https://bundler.qday.info` that answers, but there is no officially supported bundler and no published paymaster, so gasless goes through our own EIP-712 relayer instead.
 
 ### HoldfastFactory
 

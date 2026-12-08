@@ -20,6 +20,7 @@ Checked 8 Dec 2026. "RPC-verified" means I queried https://rpc-test.qday.info my
 | Per-tx gas limit | No official figure. cdk-erigon also has zk-counter limits (keccak, steps), so a very heavy tx can fail even under 30M. UNVERIFIED. | none found |
 | Gas price | `eth_gasPrice` = 1 gwei; baseFee = 7 wei | RPC-verified |
 | `eth_getLogs` range | 1,000 blocks max on the public RPC; about 1 block/s | UNVERIFIED ([antitout-aevum](https://github.com/LeDenti/antitout-aevum)) |
+| ERC-4337 | EntryPoint v0.7 `0x0000000071727De22E5E9d8BAf0edAc6f37da032` has code. `https://bundler.qday.info` answers `eth_supportedEntryPoints` with that address and `eth_chainId` with `0xabe5`. The starter kit says there is "no officially supported bundler or paymaster", and we found no published paymaster address, so Holdfast uses its own EIP-712 relayer. | RPC-verified 9 Dec (`cast code`, `curl`) |
 | Other live infra | "x402 payments, a stablecoin paymaster, ERC-4337 smart accounts, and agent wallets" are live on testnet. Mainnet (chain 44002) is planned for Q1 2027. | [qday.io/build](https://qday.io/build), [wiki](https://wiki.qday.info/Knowledge/reference/chains) |
 
 ### Post-quantum precompiles (ML-DSA / Falcon / SLH-DSA)

@@ -98,7 +98,7 @@ Node + viem, `POST /execute` with {vault, method, args, sig} → submits tx with
 - PayeeBondRegistry stays the authority (organisers: QDay's ERC-8004 registry "isn't open for this challenge, keep the name-to-address mapping in your own contract").
 - Optional link to QDay's live ERC-8004 Identity Registry on Aevum `0xF45E7f39Caba1d2055f613970575a7e7069636Be`: constructor arg `identity`; `linkAgent(uint256 agentId)` requires `identity.getAgentWallet(agentId) == msg.sender`; store agentId+1; view `agentOf(payee) -> (linked, agentId, live)` with try/catch; clear link on executeRotation. NOT in the payment path (isInstantEligible unchanged) because QDay can upgrade that contract.
 - Seed registers demo payees in QDay's registry and links them. The bill-pay agent also registers itself as an ERC-8004 agent whose agentWallet is its session key; the app shows agentIds.
-- No ERC-4337: no bundler/paymaster on Aevum (starter-kit FAQ). Budgets, expiry, revoke live in our vault; gasless via our relayer.
+- No ERC-4337: no officially supported bundler and no published paymaster on Aevum (starter-kit FAQ; `bundler.qday.info` does answer). Budgets, expiry, revoke live in our vault; gasless via our relayer.
 
 ### Bill-pay agent (agent/)
 - Node service. Reads invoices from agent/inbox/*.txt (emails/invoices as plain text). LLM extracts {payeeName, address?, amount, invoiceRef}. Agent resolves payeeName via the registry (payeeByName) and pays the REGISTERED address with executeSession. If the invoice says "pay a new address", the agent still has to submit to that address only if the human-like text convinced the LLM; the vault is the guardrail: unregistered address → AgentHeld, owner must approve.
