@@ -77,6 +77,33 @@ The arbiter decides slashes, flags rotations and marks custodial payees. On test
 - **Custodial payees get no instant lane.** Payments to an exchange deposit address always wait, even if the exchange registers, because the exchange can't tell which customer the money ends up with. This is deliberate and it does make paying yourself on an exchange slower.
 - **The relayer is trusted for liveness, not for funds.** It can refuse to submit, but it can't forge an owner, guardian or session signature. If it is down, the owner can call the vault directly with gas.
 
+## Properties checked by invariant and fuzz tests
+
+`contracts/test/HoldfastInvariant.t.sol` runs a random mix of owner payments (bonded, unbonded and lookalike payees), recalls, releases, approvals, guardian cancel-all and unfreeze, owner recovery, rescue, settings changes, agent sessions, payee registration and time warps (256 runs x 50 calls). A token wrapper logs every transfer out of the vault, so the checks see all outflows, not only the ones the test expects. After every call it checks that:
+
+- Guardian actions (cancel-all, unfreeze, recovery) never change the vault balance, and a valid guardian action never reverts.
+- Tokens leave the vault only to `recoveryAddress` (exactly what `rescue` swept) or to a payee that a successful owner or session intent named, and never more than was authorized. Recovery hands over the vault and pays nobody.
+- No held payment releases before its window ends, before the owner approves it (for agent holds), or while the vault is frozen.
+- Nothing queued before a cancel-all, rescue or recovery (payments, approvals, settings, sessions, a pending recovery) runs after it.
+- A session never spends past its budget, before its start, after its expiry or after a revoke.
+- Only bonded payees on the session's list get the instant lane, and a payee's instant inflow over any trailing 30 days stays within its bond.
+- Vault balance plus all outflows equals deposits, and the balance always covers `held`.
+
+`contracts/test/HoldfastFuzz.t.sol` fuzzes the edges: instant cap and bond limits (exactly at, 1 under and 1 over), the recall window, approval, settings and recovery etas (1 s early and exact), session start and expiry, the session budget, and the 30-day bucket rollover to the second.
+
+No contract bug was found. To check that the suite catches real bugs, we broke the contracts on purpose, one change at a time:
+
+- release with no window check
+- cancel-all without an epoch bump
+- no session expiry, budget or revoke check
+- a guardian that skims 1 unit
+- rescue paid to the caller
+- recovery that ignores later guardian actions
+- approve with no window
+- bond capacity counted over 25 days
+
+The invariants caught every one, and the bucket fuzz tests also caught the 25-day capacity change. Slither was not run (not installed).
+
 ## Roadmap
 
 1. Post-quantum owner signatures (ML-DSA) so the owner key survives Q-Day too, not just the guardian.
