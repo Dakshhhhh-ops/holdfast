@@ -1,5 +1,7 @@
 # Holdfast demo video plan
 
+Optional. The official rules ask for no video upload; the top five demo live on a call, which is scripted in `docs/demo-script.md`. Use this plan only if we decide to record a walkthrough as well. It does not cover the bill-pay agent beat; take that from the live script.
+
 Target length: 2:30 to 3:00. Narration below runs about 2:45 at a calm pace.
 
 **Length rule:** unknown. The CompeteHub listing for Aevum Builder Challenge #1 asks for "a video pitch, demo, and project documentation" but gives no length. The DoraHacks page itself (dorahacks.io/hackathon/qday) refuses automated fetches, so check its Details / Submission tab by hand before upload. If it names a cap under 2:30, cut beat 5 first, then the close.
@@ -22,12 +24,12 @@ This same key is used by the "attacker" in beat 4, so the payoff lands.
 |---|---|---|---|---|
 | 0:00 to 0:08 | Hook | Owner private key revealed | Real screen (app or terminal) | "Here is my private key." / "Watch someone try to use it." |
 | 0:08 to 0:20 | Problem | Phone call icon, "bank security" caller ID, then wallet balance | Animated | "Stablecoin payments are final." |
-| 0:20 to 0:50 | Beat 1: scam held, guardian cancels | Mum pays 500 tUSD8 to unknown address. Result card: "This payee isn't verified. You can undo until HH:MM." Cut to guardian screen, tap "Cancel all & freeze". Cut to explorer showing the guardianCancelAll tx and vault balance unchanged | Real screen recording, real tx | "Held for 2:00" countdown, then tx hash in a lower third |
-| 0:50 to 1:05 | Beat 2: pharmacy instant | Pay Kestrel Pharmacy 18 tUSD8. Card: "Paid instantly to Kestrel Pharmacy". Explorer tx, sender shown as relayer | Real screen, real tx | "Bonded payee: instant." / "No gas paid by the user." |
+| 0:20 to 0:50 | Beat 1: scam held, guardian cancels | Mum pays 1.00 tUSD8 to "Bank Security". Result card: "This payee isn't verified. You can undo until HH:MM." Cut to guardian screen, tap "Cancel all & freeze". Cut to explorer showing the guardianCancelAll tx and vault balance unchanged | Real screen recording, real tx | "Held for 2:00" countdown, then tx hash in a lower third |
+| 0:50 to 1:05 | Beat 2: pharmacy instant | Pay Kestrel Pharmacy 0.18 tUSD8. Card: "Paid instantly to Kestrel Pharmacy". Explorer tx, sender shown as relayer | Real screen, real tx | "Bonded payee: instant." / "No gas paid by the user." |
 | 1:05 to 1:25 | Beat 3: lookalike + rotation | Registry: try to register "Kestre1 Haulage", revert NameTaken. Then attempt rotation from a key that isn't the payee's, revert | Real screen, real reverted txs on explorer | "Kestre**1** ≠ Kestre**l**" with the 1 highlighted / "Rejected on chain" |
 | 1:25 to 1:40 | Beat 4a: Lamport explainer | Hash chain idea: 256 pairs of secrets, each hashed. Signing reveals one secret per bit. Quantum computers break ECDSA, not hashes. Next key committed with each use | Animated (10 to 15 s, keep it simple) | "Lamport signature: hashes only" / "One-time key, rotates after each use" |
-| 1:40 to 2:05 | Beat 4b: Q-Day drain | Attack panel: "Attacker with owner key" sends 20 payments. Guardian screen fills with 20 held items. One tap. Explorer: single guardianCancelAll tx, GuardianCancelAll(20) event, vault frozen | Real screen, real txs. Speed up the 20 sends 4x, keep the tap at 1x | "20 payments held" counter, then "1 signature. All 20 cancelled." |
-| 2:05 to 2:25 | Beat 5: bonded scammer over bond | Registry shows scammer's capacity bar near empty. Pay more than what's left. Card: held, with undo time | Real screen, real tx | "Bond left: X tUSD8" / "Over bond: held" |
+| 1:40 to 2:05 | Beat 4b: Q-Day drain | Attack panel: "Attacker with owner key" sends 20 payments. Guardian screen fills with 20 held items. One tap. Explorer: single guardianCancelAll tx, GuardianCancelAll event, vault frozen | Real screen, real txs. Speed up the 20 sends 4x, keep the tap at 1x | "20 payments held" counter, then "1 signature. All 20 cancelled." |
+| 2:05 to 2:25 | Beat 5: bonded scammer over bond | Registry shows scammer's capacity bar near empty. Pay Northgate 0.50 against its 0.20 bond. Card: held, with undo time | Real screen, real tx | "Bond left: X tUSD8" / "Over bond: held" |
 | 2:25 to 2:45 | Close | Grid of every tx hash from the video, then contract addresses, then repo URL | Real hashes, composed as a still | "Aevum testnet. Every tx above is real." / github.com/Dakshhhhh-ops/holdfast |
 | 2:45 to 2:50 | End card | Name and one line | Still | "Holdfast. Payments you can take back." |
 

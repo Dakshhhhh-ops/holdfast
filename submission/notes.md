@@ -5,7 +5,7 @@
 DoraHacks BUIDL pages themselves block automated reads, so these patterns come from the organisers' winner announcements and the one-line summaries they quote.
 
 - One named pain point, said in the first line. PUBSTACK is "for content creators" and removes gas. Gasorin fixes "paying gas in USDC". None of them open with a vision statement.
-- A concrete number where one exists. MorphPay leads with "five chains in 8 to 20 seconds". Holdfast's equivalents: 18 tUSD8 paid instantly, 20 drains cancelled by one signature, 16 KB Lamport signature.
+- A concrete number where one exists. MorphPay leads with "five chains in 8 to 20 seconds". Holdfast's equivalents: 0.18 tUSD8 paid instantly, 20 drains cancelled by one signature, 16 KB Lamport signature.
 - The exact primitives named (CCTP V2, Circle Paymaster, ERC-1155, LayerZero). Judges in sponsor-run events check that the sponsor's stack is really used. For us that means Aevum testnet, tUSD8 and the explorer links, up front.
 - The full user flow, start to end. Gatee describes ticketing from issue to on-site QR check-in. Our "How it works" plus the five-step tx table does the same job.
 - Short sections with plain headings. No long feature lists without context.
