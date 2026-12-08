@@ -130,6 +130,18 @@ npm start             # reads the inbox and pays; waits first if the session has
 
 For a hosted model set `LLM_BASE_URL` (for example `https://api.openai.com/v1`), `LLM_MODEL` and `LLM_API_KEY` in `agent/.env` or the shell. The agent sends its own transactions if its key holds tQDAY; otherwise it goes through the relayer when `RELAYER_URL` is set. `node scripts/deploy-aevum.mjs` already funds it, grants the session and registers it, so on a fresh deployment you only need `npm start`.
 
+## Telegram alerts for the guardian
+
+The Guardian screen only warns while it is open. `alerts/` is a small watcher that sends a Telegram message when a payment is held (`Held`, `AgentHeld`), an assistant gets a budget (`SessionGranted`), someone asks to change the settings (`SettingsQueued`) or the owner (`RecoveryQueued`), or the guardian cancels everything (`GuardianCancelAll`). Each message says what happened, the amount, the payee's registered name if it has one, when the hold ends, a link to the transaction and a link to the Guardian screen. Without both `TELEGRAM_BOT_TOKEN` and `TELEGRAM_CHAT_ID` it prints one line and does nothing.
+
+1. In Telegram, open a chat with **@BotFather**, send `/newbot` and answer its questions. It replies with a token like `123456789:AA...`. Keep it secret.
+2. From the guardian's phone, send any message to the new bot, then open `https://api.telegram.org/bot<token>/getUpdates` in a browser. The number after `"chat":{"id":` is the chat id.
+3. Put both in the root `.env`: `TELEGRAM_BOT_TOKEN=...` and `TELEGRAM_CHAT_ID=...`. Optional: `APP_URL` (where the app is hosted, for the Guardian link), `VAULT`, `RPC_URL` and `EXPLORER_URL` (default to `app/src/deployments.json` and the Aevum testnet), `POLL_MS` (default 5000) and `STATE_FILE` (default `alerts/state.json`, gitignored).
+4. Start it with `cd alerts && npm install && npm start`. It prints `watching vault 0x...` and checks for new events every 5 seconds, starting from the current block. It saves its place after every message, so a restart picks up where it stopped and never sends the same alert twice. If the RPC or Telegram is unreachable it logs the error and keeps trying.
+5. Send a test: on the Owner screen, pay an address that is not a registered payee. Within a few seconds the guardian's phone shows "Holdfast alert", "A payment of ... tUSD8 is on hold", who it goes to, when it will be sent, and links to the transaction and the Guardian screen. `cd alerts && npm test` runs the same check against a local anvil and a stub Telegram server.
+
+The watcher has to stay running somewhere (a laptop, a small server). If it is down, nothing is sent until it is back; it then sends what it missed.
+
 ## Layout
 
 ```
@@ -137,6 +149,7 @@ contracts/   Foundry project: registry, vault, factory, Lamport library, mock tU
 app/         Vite + React + viem, phone-first UI (screens/ holds the e2e screenshots)
 relayer/     small Node server that submits signed calls and pays gas
 agent/       bill-pay agent: LLM invoice reader, session grant, ERC-8004 registration
+alerts/      Telegram alert watcher for the guardian (held payments, sessions, settings and owner changes)
 scripts/     gen-keys, deploy-aevum (one-command testnet deploy), deployments (app config), local-e2e
 docs/        architecture, threat model, demo script, Aevum chain notes, ERC-8004 notes, deployment record
 ```

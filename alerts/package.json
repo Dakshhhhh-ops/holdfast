@@ -1,0 +1,14 @@
+{
+  "name": "alerts",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "start": "node watcher.mjs",
+    "test": "node --test watcher.test.mjs"
+  },
+  "license": "MIT",
+  "type": "module",
+  "dependencies": {
+    "viem": "^2.58.10"
+  }
+}

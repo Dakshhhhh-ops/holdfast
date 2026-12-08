@@ -27,6 +27,10 @@ jobs:
         working-directory: relayer
         run: npm ci --no-audit --no-fund && npm test
 
+      - name: Alert watcher tests (against a local anvil and a stub Telegram)
+        working-directory: alerts
+        run: npm ci --no-audit --no-fund && npm test
+
       - name: Agent unit tests
         working-directory: agent
         run: npm ci --no-audit --no-fund && npm test

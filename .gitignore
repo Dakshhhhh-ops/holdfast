@@ -10,3 +10,6 @@ contracts/lib/
 contracts/deployments.anvil.json
 contracts/deployments.bench.json
 contracts/deployments.relayertest.json
+contracts/deployments.alertstest.json
+alerts/state.json
+alerts/state.json.tmp
