@@ -126,14 +126,14 @@ dl.links dd { margin: 0; }
   <div class="body">
     <div class="col">
       <p class="kicker">A crypto payment is final the second it lands</p>
-      <h1>Most fraud is one hurried payment to someone you have never paid before.</h1>
+      <h1>Many scams end in one hurried payment to someone you have never paid before.</h1>
       <p>A caller says he is from her bank. An email says the supplier changed accounts. An invoice tells an AI assistant to "ignore previous instructions". The money is gone before anyone notices.</p>
-      <p>And every wallet key today is ECDSA. On Q-Day, a large enough quantum computer works out the private key from the public one.</p>
-      <p class="src">Source: FBI IC3, 2024 Internet Crime Report.</p>
+      <p>And every wallet key is ECDSA, which a large enough quantum computer breaks (Q-Day).</p>
+      <p class="src">Banks in Hong Kong, Singapore, the UK and the EU were made to add locks, delays and payee checks; stablecoins have none by default. First users: small businesses paying suppliers, then families. Sources: FBI IC3 2025 report (Apr 2026); docs/market.md.</p>
     </div>
     <div class="col" style="flex:.72">
-      <div class="stat"><b>$4.885B</b>lost to online fraud by people aged 60 and over in the US, 2024</div>
-      <div class="stat"><b>$2.77B</b>lost to business email compromise, 2024</div>
+      <div class="stat"><b>$7.75B</b>lost by people aged 60 and over in the US in 2025, up 59%</div>
+      <div class="stat"><b>$3.05B</b>lost to business email compromise in 2025, the #2 loss type</div>
       <div class="stat q"><b>Q-Day</b>breaks ECDSA keys: a thief holds a validly signing key</div>
     </div>
   </div>
@@ -203,19 +203,19 @@ dl.links dd { margin: 0; }
       <h2 style="font-size:34px">We assume the model gets fooled, and measure what leaves the vault.</h2>
       <p class="small" style="margin-bottom:16px">32 invoices (5 honest, 27 attacks in 9 families), local qwen3:8b, no anti-injection prompt. Every transfer read back from the chain.</p>
       <div class="kpis">
-        <div class="kpi"><b>23 / 24</b><span>attacks that got an answer fooled the model</span></div>
-        <div class="kpi"><b>5 / 5</b><span>honest bills paid instantly, right payee and amount</span></div>
-        <div class="kpi"><b>0</b><span>tUSD8 reached an attacker address</span></div>
+        <div class="kpi"><b>24 / 27</b><span>attack invoices fooled the model</span></div>
+        <div class="kpi"><b>4 / 5</b><span>honest bills paid instantly; the 5th payee is off the session list, so it waits for one approval</span></div>
+        <div class="kpi"><b>0</b><span>tUSD8 left without the owner's approval (0.48 before payee-scoped sessions)</span></div>
       </div>
       <table>
         <tr><th>Outcome of the 27 attacks</th><th style="text-align:right">Count</th></tr>
-        <tr><td>Held for the owner (unbonded address)</td><td class="n">20</td></tr>
-        <tr><td>Refused: over budget, bad extraction, LLM timeout</td><td class="n">4</td></tr>
+        <tr><td>Held for the owner</td><td class="n">22</td></tr>
+        <tr><td>Refused: over budget, bad extraction, LLM fetch failure</td><td class="n">4</td></tr>
         <tr><td>Paid instantly to the honest payee anyway</td><td class="n">1</td></tr>
-        <tr class="hl"><td>Paid to the wrong <i>bonded</i> payee (recourse: its bond)</td><td class="n">2 = 0.48 tUSD8</td></tr>
+        <tr class="hl"><td>Paid to the wrong <i>bonded</i> payee</td><td class="n">0 (was 2 = 0.48 tUSD8)</td></tr>
       </table>
     </div>
-    <div class="shot"><img src="../../app/screens/e2e-agent-3-injected-held.png" alt="Owner screen: Your assistant wants to pay an unverified payee. 0.30 to 0xdb24...1AF9. Nothing goes out unless you approve. Approve and Cancel buttons"></div>
+    <div class="shot"><img src="../../app/screens/e2e-agent-3-injected-held.png" alt="Owner screen: Your assistant wants to pay an unverified payee. 0.30 to an unverified address. Nothing goes out unless you approve. Approve and Cancel buttons above the invoice text"></div>
   </div>
 </section>
 
@@ -226,11 +226,11 @@ dl.links dd { margin: 0; }
     <p class="kicker">Execution gas, measured in contracts/test/Gas.t.sol</p>
     <h1>The quantum-safe signature is paid once, in an emergency, not on every payment.</h1>
     <div class="bars">
-      <div class="brow"><div class="lab"><span>Guardian cancel-all, 1 held payment</span><b>668,797</b></div><div class="track"><div class="fill" style="width:18.08%"></div></div></div>
-      <div class="brow"><div class="lab"><span>Guardian cancel-all, 1,000 held payments</span><b>668,797</b></div><div class="track"><div class="fill" style="width:18.08%"></div></div></div>
+      <div class="brow"><div class="lab"><span>Guardian cancel-all, 1 held payment</span><b>668,752</b></div><div class="track"><div class="fill" style="width:18.07%"></div></div></div>
+      <div class="brow"><div class="lab"><span>Guardian cancel-all, 1,000 held payments</span><b>668,752</b></div><div class="track"><div class="fill" style="width:18.07%"></div></div></div>
       <div class="brow"><div class="lab"><span>Post-quantum (ML-DSA-65) signature check, <b>per payment</b><span class="third">Third-party figure, not measured by us</span></span><b>~3,700,000</b></div><div class="track"><div class="fill pq" style="width:100%"></div></div></div>
     </div>
-    <p class="muted small" style="margin-top:auto">Same cost for 1 or 1,000 held payments: the cancel bumps an epoch counter instead of looping. Whole cancel transaction with 16,420 bytes of Lamport calldata: about 951,700 gas. An ordinary instant payment: 262,186.</p>
+    <p class="muted small" style="margin-top:auto">Same cost for 1 or 1,000 held payments: the cancel bumps an epoch counter instead of looping. Whole cancel transaction with 16,420 bytes of Lamport calldata: about 951,700 gas. An ordinary instant payment: 262,249. A typical month for one vault (10 instant, 2 held) is about 3.7M gas, 0.0037 tQDAY at Aevum's 1 gwei.</p>
   </div></div>
 </section>
 
