@@ -1,6 +1,6 @@
 # Holdfast
 
-A savings vault for tUSD8 on Aevum where **a stolen key can propose a payment but cannot finish it**. Payments to unverified payees wait in an undo window, and a guardian holding a hash-based (Lamport) key, which a quantum computer can't forge, can cancel everything with one tap. Bills to known, bonded payees still go through instantly.
+A tUSD8 vault on Aevum for businesses that pay suppliers in stablecoins, where **a stolen key, or a bill-pay assistant fooled by a fake invoice, can propose a payment but cannot finish it**. Payments to unverified payees wait in an undo window, and a guardian holding a hash-based (Lamport) key, which a quantum computer can't forge, can cancel everything with one tap. Bills to known, bonded suppliers still go through instantly.
 
 Built for the Aevum Builder Challenge #1.
 

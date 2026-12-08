@@ -1,6 +1,6 @@
 # Holdfast validation kit
 
-**Status: no interviews done yet.** The README makes no validation claim. "Who would pay for this" stays marked as untested assumptions until real results are in this folder. Do not change it before then.
+**Status: no interviews done yet.** The README makes no validation claim. The README's "Who it's for, and who pays" section keeps saying "No interviews yet" until real results are in this folder. Do not change it before then.
 
 Goal: talk to 5 to 10 real people in the next 24 hours and write down what they actually said, including every "no".
 

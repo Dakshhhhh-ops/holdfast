@@ -7,7 +7,7 @@ for (const f of ['.env', '../.env']) try { process.loadEnvFile(new URL(f, import
 export const env = process.env
 const json = p => JSON.parse(readFileSync(new URL(p, import.meta.url)))
 export const dep = env.DEPLOYMENTS ? JSON.parse(readFileSync(env.DEPLOYMENTS)) : json('../app/src/deployments.json') // DEPLOYMENTS: e.g. a local anvil file
-export const abi = name => { const j = json(`../app/src/abi/${name}.json`); return j.abi ?? j } // read at runtime: other agents update these
+export const abi = name => { const j = json(`../app/src/abi/${name}.json`); return j.abi ?? j } // read at runtime, so ABIs regenerated after a contract change are picked up
 const RPC = env.RPC_URL || dep.rpc || 'https://rpc-test.qday.info'
 export const chain = defineChain({ id: Number(env.CHAIN_ID || dep.chainId || 44005), name: 'QDay Aevum Testnet', nativeCurrency: { name: 'tQDAY', symbol: 'tQDAY', decimals: 18 }, rpcUrls: { default: { http: [RPC] } } })
 export const pub = createPublicClient({ chain, transport: http(RPC) })
