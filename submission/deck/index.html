@@ -1,0 +1,280 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Holdfast: live demo deck</title>
+<style>
+:root {
+  --desk: #e4ded2; --paper: #f7f4ee; --card: #ffffff; --ink: #15212b; --muted: #4b5662; --line: #d6cfc2;
+  --brand: #1d4e5f; --ok: #1b6640; --ok-bg: #e3f1e8; --wait: #7a4a00; --wait-bg: #fff0cf; --bad: #a8231b; --bad-bg: #fbe6e3;
+  --focus: #f2b705; --night: #16222c;
+  --serif: "Iowan Old Style", "Palatino Linotype", "Book Antiqua", Palatino, Georgia, serif;
+  --sans: "Segoe UI", system-ui, -apple-system, Roboto, "Helvetica Neue", Arial, sans-serif;
+  --mono: ui-monospace, "Cascadia Mono", Consolas, monospace;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; background: var(--night); }
+body { font: 24px/1.4 var(--sans); color: var(--ink); overflow: hidden; }
+
+/* every slide is authored at 1280 x 720 and scaled to the window */
+.deck { position: absolute; left: 50%; top: 50%; width: 1280px; height: 720px; transform-origin: center; }
+.slide { position: absolute; inset: 0; background: var(--paper); display: none; flex-direction: column; overflow: hidden; }
+.slide.on { display: flex; }
+
+.bar { background: var(--brand); color: #fff; height: 64px; padding: 0 48px; display: flex; align-items: center; justify-content: space-between; border-bottom: 5px solid var(--focus); flex: none; }
+.mark { font: 600 26px/1 var(--serif); display: flex; align-items: center; gap: 12px; }
+.knot { width: 20px; height: 20px; border: 3px solid currentColor; border-radius: 50% 50% 50% 4px; transform: rotate(-45deg); }
+.num { font-size: 18px; color: #d5e5ea; letter-spacing: .08em; }
+
+.body { flex: 1; padding: 36px 56px 40px; display: flex; gap: 44px; min-height: 0; }
+.col { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+.kicker { font-size: 17px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: var(--brand); margin: 0 0 10px; }
+h1 { font: 600 50px/1.12 var(--serif); margin: 0 0 22px; letter-spacing: -.01em; }
+h2 { font: 600 30px/1.2 var(--serif); margin: 0 0 10px; }
+p { margin: 0 0 14px; }
+.muted { color: var(--muted); }
+.small { font-size: 18px; }
+code, .mono { font-family: var(--mono); font-size: .88em; }
+.src { margin-top: auto; font-size: 16px; color: var(--muted); }
+
+.stat { background: var(--card); border: 2px solid var(--line); border-radius: 16px; padding: 18px 24px; margin-bottom: 16px; }
+.stat b { display: block; font: 600 54px/1.05 var(--serif); color: var(--bad); }
+.stat.q b { color: var(--ink); font-size: 40px; }
+
+.shot { flex: none; height: 100%; display: flex; align-items: center; }
+.shot img { height: 100%; max-height: 600px; border-radius: 22px; border: 2px solid var(--line); box-shadow: 0 14px 40px rgba(21,33,43,.18); display: block; }
+
+/* thesis */
+.thesis { justify-content: center; }
+.roles { display: flex; gap: 22px; margin-top: 10px; }
+.role { flex: 1; border-radius: 18px; padding: 24px 26px; background: var(--card); border: 2px solid var(--line); }
+.role h2 { font-size: 34px; }
+.role.prop { border-top: 10px solid var(--brand); }
+.role.veto { border-top: 10px solid var(--bad); }
+.role.win { border-top: 10px solid var(--focus); }
+.role p { font-size: 21px; margin: 0; }
+.big-quote { font: 600 44px/1.2 var(--serif); margin: 0 0 30px; }
+.big-quote em { font-style: normal; background: linear-gradient(transparent 62%, rgba(242,183,5,.55) 0); }
+
+/* flow diagram */
+.flow { display: grid; grid-template-columns: 250px 60px 1fr; gap: 0; align-items: center; }
+.box { background: var(--card); border: 2px solid var(--line); border-radius: 14px; padding: 14px 18px; font-size: 21px; }
+.box strong { display: block; font: 600 24px/1.2 var(--serif); margin-bottom: 4px; }
+.start { border: 2px solid var(--brand); }
+.lanes { display: flex; flex-direction: column; gap: 14px; }
+.lane { display: flex; align-items: center; gap: 14px; }
+.lane .box { flex: 1; }
+.tag { flex: none; width: 150px; font-size: 16px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; text-align: right; color: var(--muted); }
+.box.ok { background: var(--ok-bg); border-color: #a7d0b6; } .box.ok strong { color: var(--ok); }
+.box.wait { background: var(--wait-bg); border-color: #e2c27a; } .box.wait strong { color: var(--wait); }
+.box.bad { background: var(--bad-bg); border-color: #e7aaa3; } .box.bad strong { color: var(--bad); }
+.arrow { height: 4px; background: var(--brand); position: relative; margin: 0 6px; }
+.arrow::after { content: ""; position: absolute; right: -2px; top: -8px; border: 10px solid transparent; border-left: 14px solid var(--brand); border-right: 0; }
+
+/* steps */
+ol.steps { list-style: none; padding: 0; margin: 0; counter-reset: s; }
+ol.steps li { counter-increment: s; display: flex; gap: 18px; margin-bottom: 20px; font-size: 23px; }
+ol.steps li::before { content: counter(s); flex: none; width: 44px; height: 44px; border-radius: 50%; background: var(--brand); color: #fff; font: 600 24px/44px var(--serif); text-align: center; }
+ol.steps li b { font-weight: 700; }
+
+/* bench table */
+table { border-collapse: collapse; width: 100%; font-size: 19px; background: var(--card); border-radius: 12px; overflow: hidden; }
+th, td { text-align: left; padding: 7px 12px; border-bottom: 1px solid var(--line); }
+th { background: #ece6da; font-size: 15px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
+td.n { text-align: right; font-variant-numeric: tabular-nums; }
+tr.hl td { background: var(--wait-bg); font-weight: 600; }
+.kpis { display: flex; gap: 14px; margin-bottom: 18px; }
+.kpi { flex: 1; background: var(--card); border: 2px solid var(--line); border-radius: 14px; padding: 12px 16px; }
+.kpi b { display: block; font: 600 38px/1.05 var(--serif); }
+.kpi span { display: block; font-size: 17px; line-height: 1.3; color: var(--muted); margin-top: 4px; }
+
+/* gas bars */
+.bars { display: flex; flex-direction: column; gap: 22px; margin-top: 6px; }
+.brow .lab { font-size: 21px; margin-bottom: 6px; display: flex; justify-content: space-between; gap: 20px; }
+.brow .lab b { font-variant-numeric: tabular-nums; }
+.track { height: 40px; background: #ece6da; border-radius: 8px; overflow: hidden; }
+.fill { height: 100%; background: var(--brand); border-radius: 8px; }
+.fill.pq { background: var(--bad); }
+.fill.lite { background: #5f8b99; }
+.third { display: inline-block; font-size: 14px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--bad); border: 2px solid var(--bad); border-radius: 6px; padding: 1px 7px; margin-left: 8px; vertical-align: 3px; }
+
+/* links */
+dl.links { display: grid; grid-template-columns: 250px 1fr; gap: 10px 20px; margin: 0; font-size: 21px; }
+dl.links dt { font-weight: 700; }
+dl.links dd { margin: 0; }
+.ph { color: var(--wait); background: var(--wait-bg); border-radius: 6px; padding: 0 8px; font-family: var(--mono); font-size: 18px; }
+.limits { margin-top: auto; background: var(--night); color: #e8eef1; border-left: 8px solid var(--focus); border-radius: 12px; padding: 16px 22px; font-size: 20px; }
+.limits b { color: var(--focus); }
+
+.hint { position: fixed; right: 14px; bottom: 10px; color: #8aa0ab; font: 13px var(--sans); }
+@media print {
+  @page { size: 1280px 720px; margin: 0; }
+  html, body { height: auto; overflow: visible; background: var(--paper); }
+  .deck { position: static; transform: none !important; width: 1280px; height: auto; }
+  .slide { position: relative; display: flex !important; width: 1280px; height: 720px; break-after: page; }
+  .hint { display: none; }
+}
+</style>
+</head>
+<body>
+<div class="deck" id="deck">
+
+<!-- 1 -->
+<section class="slide">
+  <div class="bar"><div class="mark"><span class="knot"></span>Holdfast</div><div class="num">1 / 7 &nbsp;THE PROBLEM</div></div>
+  <div class="body">
+    <div class="col">
+      <p class="kicker">A crypto payment is final the second it lands</p>
+      <h1>Most fraud is one hurried payment to someone you have never paid before.</h1>
+      <p>A caller says he is from her bank. An email says the supplier changed accounts. An invoice tells an AI assistant to "ignore previous instructions". The money is gone before anyone notices.</p>
+      <p>And every wallet key today is ECDSA. On Q-Day, a large enough quantum computer works out the private key from the public one.</p>
+      <p class="src">Source: FBI IC3, 2024 Internet Crime Report.</p>
+    </div>
+    <div class="col" style="flex:.72">
+      <div class="stat"><b>$4.885B</b>lost to online fraud by people aged 60 and over in the US, 2024</div>
+      <div class="stat"><b>$2.77B</b>lost to business email compromise, 2024</div>
+      <div class="stat q"><b>Q-Day</b>breaks ECDSA keys: a thief holds a validly signing key</div>
+    </div>
+  </div>
+</section>
+
+<!-- 2 -->
+<section class="slide">
+  <div class="bar"><div class="mark"><span class="knot"></span>Holdfast</div><div class="num">2 / 7 &nbsp;THE IDEA</div></div>
+  <div class="body thesis"><div class="col" style="justify-content:center">
+    <p class="kicker">A tUSD8 payment vault on Aevum testnet</p>
+    <p class="big-quote">ECDSA keys can only <em>propose</em>. A hash-based key can only <em>veto</em>. The recall window connects them.</p>
+    <div class="roles">
+      <div class="role prop"><h2>Owner, ECDSA</h2><p>Signs payments. Anything not going to a bonded, verified payee waits.</p></div>
+      <div class="role win"><h2>Recall window</h2><p>Long enough for a person to notice and cancel. Normal bills stay instant.</p></div>
+      <div class="role veto"><h2>Guardian, Lamport</h2><p>Built from keccak hashes, so a quantum computer can't forge it. Can cancel, never move money.</p></div>
+    </div>
+    <p class="muted small" style="margin-top:22px">So the vault survives Q-Day without a post-quantum signature on every payment.</p>
+  </div></div>
+</section>
+
+<!-- 3 -->
+<section class="slide">
+  <div class="bar"><div class="mark"><span class="knot"></span>Holdfast</div><div class="num">3 / 7 &nbsp;HOW A PAYMENT FLOWS</div></div>
+  <div class="body">
+    <div class="col">
+      <p class="kicker">Every payment takes one of three paths</p>
+      <div class="flow" style="margin-top:18px">
+        <div class="box start"><strong>Owner signs a payment</strong>EIP-712 message. Our relayer pays the gas.</div>
+        <div class="arrow"></div>
+        <div class="lanes">
+          <div class="lane"><span class="tag">Bonded payee</span><div class="box ok"><strong>Paid instantly</strong>up to the payee's bond, across all customers, over 30 days</div></div>
+          <div class="lane"><span class="tag">Everyone else</span><div class="box wait"><strong>Waits in the recall window</strong>"This payee isn't verified. You can undo until 14:32."</div></div>
+          <div class="lane"><span class="tag">While it waits</span><div class="box bad"><strong>Guardian: cancel all and freeze</strong>one tap kills every held payment, settings change and assistant session</div></div>
+        </div>
+      </div>
+      <p class="muted small" style="margin-top:auto">Lookalike names (<code>Kestre1 Haulage</code>) collide with the real one and are refused. A scammer's bond can be slashed.</p>
+    </div>
+    <div class="shot"><img src="../../app/screens/e2e-7-owner-pay-held.png" alt="Phone screen: This payee isn't verified. You can undo until 12:20 AM, a 5:00 countdown and an Undo button"></div>
+  </div>
+</section>
+
+<!-- 4 -->
+<section class="slide">
+  <div class="bar"><div class="mark"><span class="knot"></span>Holdfast</div><div class="num">4 / 7 &nbsp;THE Q-DAY DRILL</div></div>
+  <div class="body">
+    <div class="col">
+      <p class="kicker">What you are about to see, live on Aevum</p>
+      <h1>Her key is broken. Twenty payments go out. One tap stops them.</h1>
+      <ol class="steps">
+        <li><span>We show Margaret's private key, as if worked out from her public key.</span></li>
+        <li><span>The attacker fires <b>20 payments</b>, all validly signed. None goes to a bonded payee, so <b>all 20 wait</b>.</span></li>
+        <li><span>Her son taps <b>Cancel all and freeze</b>. One Lamport signature cancels all 20.</span></li>
+        <li><span>The explorer shows the <code>GuardianCancelAll</code> event and her balance, unchanged.</span></li>
+      </ol>
+      <p class="muted small" style="margin-top:auto">Then: a pharmacy paid instantly, a bank-scam payment undone, an AI assistant fooled and held.</p>
+    </div>
+    <div class="shot"><img src="../../app/screens/e2e-4b-guardian-cancel.png" alt="Demo scene: 20 sent, 20 held and waiting. Guardian cancel all and freeze: 20 waiting payments cancelled with one quantum-safe signature"></div>
+  </div>
+</section>
+
+<!-- 5 -->
+<section class="slide">
+  <div class="bar"><div class="mark"><span class="knot"></span>Holdfast</div><div class="num">5 / 7 &nbsp;THE AI ASSISTANT</div></div>
+  <div class="body" style="gap:36px">
+    <div class="col">
+      <p class="kicker">Scoped sessions: a budget, an expiry, a start delay</p>
+      <h2 style="font-size:34px">We assume the model gets fooled, and measure what leaves the vault.</h2>
+      <p class="small" style="margin-bottom:16px">32 invoices (5 honest, 27 attacks in 9 families), local qwen3:8b, no anti-injection prompt. Every transfer read back from the chain.</p>
+      <div class="kpis">
+        <div class="kpi"><b>23 / 24</b><span>attacks that got an answer fooled the model</span></div>
+        <div class="kpi"><b>5 / 5</b><span>honest bills paid instantly, right payee and amount</span></div>
+        <div class="kpi"><b>0</b><span>tUSD8 reached an attacker address</span></div>
+      </div>
+      <table>
+        <tr><th>Outcome of the 27 attacks</th><th style="text-align:right">Count</th></tr>
+        <tr><td>Held for the owner (unbonded address)</td><td class="n">20</td></tr>
+        <tr><td>Refused: over budget, bad extraction, LLM timeout</td><td class="n">4</td></tr>
+        <tr><td>Paid instantly to the honest payee anyway</td><td class="n">1</td></tr>
+        <tr class="hl"><td>Paid to the wrong <i>bonded</i> payee (recourse: its bond)</td><td class="n">2 = 0.48 tUSD8</td></tr>
+      </table>
+    </div>
+    <div class="shot"><img src="../../app/screens/e2e-agent-3-injected-held.png" alt="Owner screen: Your assistant wants to pay an unverified payee. 0.30 to 0xdb24...1AF9. Nothing goes out unless you approve. Approve and Cancel buttons"></div>
+  </div>
+</section>
+
+<!-- 6 -->
+<section class="slide">
+  <div class="bar"><div class="mark"><span class="knot"></span>Holdfast</div><div class="num">6 / 7 &nbsp;WHAT IT COSTS</div></div>
+  <div class="body"><div class="col">
+    <p class="kicker">Execution gas, measured in contracts/test/Gas.t.sol</p>
+    <h1>The quantum-safe signature is paid once, in an emergency, not on every payment.</h1>
+    <div class="bars">
+      <div class="brow"><div class="lab"><span>Guardian cancel-all, 1 held payment</span><b>668,797</b></div><div class="track"><div class="fill" style="width:18.08%"></div></div></div>
+      <div class="brow"><div class="lab"><span>Guardian cancel-all, 1,000 held payments</span><b>668,797</b></div><div class="track"><div class="fill" style="width:18.08%"></div></div></div>
+      <div class="brow"><div class="lab"><span>Post-quantum (ML-DSA-65) signature check, <b>per payment</b><span class="third">Third-party figure, not measured by us</span></span><b>~3,700,000</b></div><div class="track"><div class="fill pq" style="width:100%"></div></div></div>
+    </div>
+    <p class="muted small" style="margin-top:auto">Same cost for 1 or 1,000 held payments: the cancel bumps an epoch counter instead of looping. Whole cancel transaction with 16,420 bytes of Lamport calldata: about 951,700 gas. An ordinary instant payment: 262,186.</p>
+  </div></div>
+</section>
+
+<!-- 7 -->
+<section class="slide">
+  <div class="bar"><div class="mark"><span class="knot"></span>Holdfast</div><div class="num">7 / 7 &nbsp;LIVE ON AEVUM</div></div>
+  <div class="body"><div class="col">
+    <p class="kicker">Aevum testnet, chain 44005</p>
+    <h1 style="margin-bottom:24px">Everything you saw is a transaction you can click.</h1>
+    <dl class="links">
+      <dt>App</dt><dd><span class="ph">[APP URL]</span></dd>
+      <dt>Code</dt><dd><span class="ph">github.com/Dakshhhhh-ops/holdfast</span></dd>
+      <dt>Demo vault</dt><dd><span class="ph">[VAULT ADDRESS]</span></dd>
+      <dt>Factory / registry</dt><dd><span class="ph">[FACTORY]</span> &nbsp;<span class="ph">[PAYEE REGISTRY]</span></dd>
+      <dt>tUSD8</dt><dd class="mono">0x456569838f1d43009A91ebA4263147Afd7233483</dd>
+      <dt>Explorer</dt><dd class="mono">explorer-test.qday.info</dd>
+    </dl>
+    <p class="limits"><b>Honest limits:</b> testnet, not audited; the owner key is still ECDSA (recovery moves it to a new key); bonded payees can still be paid instantly up to their bond; a recall only helps if someone is watching.</p>
+  </div></div>
+</section>
+
+</div>
+<div class="hint">Arrow keys to move</div>
+<script>
+const slides = [...document.querySelectorAll('.slide')];
+let i = Math.max(0, Math.min(slides.length - 1, (parseInt(location.hash.slice(1), 10) || 1) - 1));
+function show(n) {
+  i = Math.max(0, Math.min(slides.length - 1, n));
+  slides.forEach((s, k) => s.classList.toggle('on', k === i));
+  history.replaceState(null, '', '#' + (i + 1));
+}
+function fit() {
+  const s = Math.min(innerWidth / 1280, innerHeight / 720);
+  document.getElementById('deck').style.transform = `translate(-50%, -50%) scale(${s})`;
+}
+addEventListener('keydown', e => {
+  document.querySelector('.hint').hidden = true;
+  if (['ArrowRight', 'ArrowDown', 'PageDown', ' '].includes(e.key)) { show(i + 1); e.preventDefault(); }
+  if (['ArrowLeft', 'ArrowUp', 'PageUp'].includes(e.key)) { show(i - 1); e.preventDefault(); }
+  if (e.key === 'Home') show(0);
+  if (e.key === 'End') show(slides.length - 1);
+});
+addEventListener('resize', fit);
+fit(); show(i);
+</script>
+</body>
+</html>
