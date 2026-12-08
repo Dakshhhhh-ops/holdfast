@@ -1,11 +1,11 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { isAddress, isHex } from 'viem'
 import {
   ready, payees, usePoll, useNow, vaultBalance, heldPayments, checkPayee, pay, undo, rescue, readVault,
   fmt, toUnits, clock, left, short, nameOf, why, ownerAddress, setOwnerKey, ownerKey, chainNow,
   agentKey, session, grantSession, revokeSession, approveHeld, demoRecoveryCode, recoveryIndex, storeKey,
 } from './lib'
-import { HeldList, NotConnected, Status } from './parts'
+import { HeldList, InvoiceSource, NotConnected, Status } from './parts'
 
 export default function Owner() {
   const [view, setView] = useState({ step: 'home' })
@@ -151,8 +151,8 @@ function UndoButton({ id, big, onDone }) {
   </>
 }
 
-// An assistant payment to a payee that isn't verified: it never goes out on its own. Once approved it still
-// waits the normal undo time, so a stolen key can't approve its way past the hold.
+// An assistant payment to a payee outside its list (or not verified): it never goes out on its own. Once approved it
+// still waits the normal undo time, so a stolen key can't approve its way past the hold.
 function AssistantAsks({ p, releaseAt, onApproved, onDone }) {
   const now = useNow()
   const [busy, setBusy] = useState(false)
@@ -161,6 +161,9 @@ function AssistantAsks({ p, releaseAt, onApproved, onDone }) {
     setBusy(true); setMsg(null)
     try { done(await fn(p.id)); onDone() } catch (x) { setMsg({ tone: 'bad', text: `That didn't work: ${why(x)}` }) } finally { setBusy(false) }
   }
+  const card = useRef(null)
+  // Bring the decision on screen; html scroll-padding keeps its buttons clear of the sticky proof bar
+  useEffect(() => { card.current?.scrollIntoView({ block: 'nearest' }) }, [])
   const who = nameOf(p.to) || <span className="mono">{short(p.to)}</span>
   if (releaseAt) return (
     <div className="card wait" role="status" aria-live="polite">
@@ -171,19 +174,25 @@ function AssistantAsks({ p, releaseAt, onApproved, onDone }) {
     </div>
   )
   return (
-    <div className="card wait" role="alert">
-      <p className="big">Your assistant wants to pay an unverified payee.</p>
+    <div className="card wait" role="alert" ref={card}>
+      <p className="big">Your assistant wants to pay someone it may not pay on its own.</p>
       <p><strong>{fmt(p.amount)}</strong> to {who}. Nothing goes out unless you approve.</p>
       <button className="primary" disabled={busy} onClick={() => go(approveHeld, onApproved)}>Approve</button>
       <button className="danger" disabled={busy} onClick={() => go(undo, () => setMsg({ tone: 'ok', text: 'Cancelled. The money stayed with you.' }))}>Cancel</button>
       <Status msg={msg} />
+      {/* the invoice can be long: keep both choices above it so neither ends up behind the proof bar */}
+      <InvoiceSource id={p.id} />
     </div>
   )
 }
 
+// Payees the assistant may pay at once unless the owner changes it (same default as agent/grant-session.mjs)
+const DEFAULT_SCOPE = ['Kestrel Pharmacy', 'Kestrel Haulage']
+
 function Assistant() {
   const now = useNow()
   const [key, setKey] = useState(agentKey())
+  const [scope, setScope] = useState(() => payees.filter(p => DEFAULT_SCOPE.includes(p.name)).map(p => p.address))
   const [s, , reload] = usePoll(() => isAddress(key) ? session(key) : Promise.resolve(null), 5000)
   const [budget, setBudget] = useState('1.00')
   const [hours, setHours] = useState('24')
@@ -193,7 +202,7 @@ function Assistant() {
     setBusy(true); setMsg(null)
     try { await fn(); setMsg({ tone: 'ok', text: done }); reload() } catch (x) { setMsg({ tone: 'bad', text: `That didn't work: ${why(x)}` }) } finally { setBusy(false) }
   }
-  const grant = () => grantSession(key, toUnits(budget), Math.floor(chainNow() / 1000 + Number(hours) * 3600))
+  const grant = () => grantSession(key, toUnits(budget), Math.floor(chainNow() / 1000 + Number(hours) * 3600), scope)
   return (
     <div className="card calm" aria-labelledby="h-asst">
       <h2 id="h-asst">Your assistant</h2>
@@ -202,7 +211,7 @@ function Assistant() {
         <p>Until then it can't pay anything. If you didn't set this up, your guardian can cancel it.</p>
         <button className="danger" disabled={busy} onClick={() => go(() => revokeSession(key), 'Stopped. Your assistant can no longer pay.')}>Stop my assistant</button>
       </> : s?.active ? <>
-        <p>It can pay bills for you. Verified payees are paid at once; anyone else waits for your OK.</p>
+        <p>It can pay bills for you. The payees you picked are paid at once; anyone else waits for your OK.</p>
         <p className="big">{fmt(s.left)} left to spend</p>
         <p>Allowed until {new Date(s.expiry * 1000).toLocaleString([], { weekday: 'short', hour: 'numeric', minute: '2-digit' })}</p>
         <button className="danger" disabled={busy} onClick={() => go(() => revokeSession(key), 'Stopped. Your assistant can no longer pay.')}>Stop my assistant</button>
@@ -219,6 +228,17 @@ function Assistant() {
         <label className="field">For how many hours?
           <input inputMode="numeric" value={hours} onChange={e => setHours(e.target.value.replace(/[^0-9]/g, ''))} />
         </label>
+        <fieldset>
+          <legend>Who may it pay right away?</legend>
+          {payees.map(p => (
+            <label key={p.address} className="choice">
+              <input type="checkbox" checked={scope.includes(p.address)}
+                onChange={e => setScope(s => e.target.checked ? [...s, p.address] : s.filter(a => a !== p.address))} />
+              <span>{p.name}</span>
+            </label>
+          ))}
+          <p className="hint">Anyone else, even a verified payee, waits for your OK.</p>
+        </fieldset>
         <button className="primary" disabled={busy || !isAddress(key) || !(Number(budget) > 0) || !(Number(hours) > 0)}
           onClick={() => go(grant, 'Done. Your assistant can start after the safety wait.')}>Let my assistant pay bills</button>
       </>}

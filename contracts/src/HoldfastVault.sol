@@ -25,6 +25,15 @@ contract HoldfastVault is EIP712, ReentrancyGuard {
         uint256 deadline;
     }
 
+    /// Signed by an agent session key. invoiceHash = keccak256 of the exact invoice text the agent read.
+    struct SessionPay {
+        address to;
+        uint256 amount;
+        uint256 nonce;
+        uint256 deadline;
+        bytes32 invoiceHash;
+    }
+
     struct Settings {
         uint256 instantCap;
         uint256 recallWindow;
@@ -57,6 +66,7 @@ contract HoldfastVault is EIP712, ReentrancyGuard {
         uint256 epoch;
         bool active;
         uint256 start; // usable from here: a grant waits out recallWindow so the guardian can cancel a thief's grant
+        uint256 grant; // which grant this is: _sessionPayees entries from older grants don't count
     }
 
     struct PendingSettings {
@@ -82,14 +92,15 @@ contract HoldfastVault is EIP712, ReentrancyGuard {
     bytes32 public constant UNFREEZE_TYPEHASH = keccak256("Unfreeze(uint256 nonce,uint256 deadline)");
     bytes32 public constant RESCUE_TYPEHASH = keccak256("Rescue(uint256 nonce,uint256 deadline)");
     bytes32 public constant GRANT_SESSION_TYPEHASH =
-        keccak256("GrantSession(address key,uint256 budget,uint256 expiry,uint256 nonce,uint256 deadline)");
+        keccak256("GrantSession(address key,uint256 budget,uint256 expiry,address[] payees,uint256 nonce,uint256 deadline)");
     bytes32 public constant REVOKE_SESSION_TYPEHASH =
         keccak256("RevokeSession(address key,uint256 nonce,uint256 deadline)");
     bytes32 public constant SESSION_PAY_TYPEHASH =
-        keccak256("SessionPay(address to,uint256 amount,uint256 nonce,uint256 deadline)");
+        keccak256("SessionPay(address to,uint256 amount,uint256 nonce,uint256 deadline,bytes32 invoiceHash)");
     bytes32 public constant APPROVE_TYPEHASH = keccak256("Approve(uint256 id,uint256 nonce)");
     uint256 public constant PERIOD = 30 days;
     uint256 public constant MAX_WINDOW = 90 days; // unbounded windows overflow releaseAt/eta and brick the vault
+    uint256 public constant MAX_SESSION_PAYEES = 16;
 
     address public owner; // replaced only by recoverOwner + executeRecovery
     IERC20 public immutable token;
@@ -116,6 +127,9 @@ contract HoldfastVault is EIP712, ReentrancyGuard {
     mapping(address => Session) internal _sessions;
     mapping(address => mapping(uint256 => bool)) public sessionNonceUsed; // per key, apart from owner nonces
     PendingRecovery internal _recovery;
+    mapping(address => mapping(address => uint256)) internal _sessionPayees; // key => payee => grant that listed it
+    uint256 internal _grants;
+    mapping(bytes32 => bool) public invoiceSeen; // invoiceHash of every agent payment, paid or held: no bill twice
 
     event Deposited(address indexed from, uint256 amount);
     event PaidInstant(address indexed to, uint256 amount);
@@ -131,9 +145,9 @@ contract HoldfastVault is EIP712, ReentrancyGuard {
     event Rescued(address indexed to, uint256 amount);
     event SessionGranted(address indexed key, uint256 budget, uint256 expiry);
     event SessionRevoked(address indexed key);
-    event AgentPaid(address indexed key, address indexed to, uint256 amount);
+    event AgentPaid(address indexed key, address indexed to, uint256 amount, bytes32 invoiceHash);
     event Approved(uint256 indexed id, uint256 releaseAt);
-    event AgentHeld(uint256 indexed id, address indexed key, address indexed to, uint256 amount);
+    event AgentHeld(uint256 indexed id, address indexed key, address indexed to, uint256 amount, bytes32 invoiceHash);
     event RecoveryQueued(address indexed newOwner, uint256 eta);
     event OwnerRecovered(address indexed newOwner);
 
@@ -154,6 +168,7 @@ contract HoldfastVault is EIP712, ReentrancyGuard {
     error OverBudget();
     error NeedsApproval();
     error BadRecovery();
+    error DuplicateInvoice();
 
     constructor(
         address owner_,
@@ -185,7 +200,7 @@ contract HoldfastVault is EIP712, ReentrancyGuard {
 
     function execute(Pay calldata p, bytes calldata sig) external nonReentrant returns (uint256 id) {
         _auth(keccak256(abi.encode(PAY_TYPEHASH, p.to, p.amount, p.nonce, p.deadline)), p.nonce, p.deadline, sig);
-        if (_tryInstant(p.to, p.amount)) {
+        if (_tryInstant(p.to, p.amount, true)) {
             emit PaidInstant(p.to, p.amount);
             return 0;
         }
@@ -196,20 +211,35 @@ contract HoldfastVault is EIP712, ReentrancyGuard {
 
     // ---- agent sessions ----
 
-    /// Owner grants `key` a budget until `expiry`. Granting loosens the vault, so the session only starts after
-    /// recallWindow; a guardianCancelAll in that wait kills it (epoch).
+    /// Owner grants `key` a budget until `expiry`. Only `payees` (least privilege, at most 16) can be paid instantly;
+    /// any other payee, bonded or not, waits for the owner's approval. Granting loosens the vault, so the session only
+    /// starts after recallWindow; a guardianCancelAll in that wait kills it (epoch).
     function grantSession(
         address key,
         uint256 budget,
         uint256 expiry,
+        address[] calldata payees,
         uint256 nonce,
         uint256 deadline,
         bytes calldata sig
     ) external {
-        _auth(keccak256(abi.encode(GRANT_SESSION_TYPEHASH, key, budget, expiry, nonce, deadline)), nonce, deadline, sig);
+        _auth(
+            keccak256(
+                abi.encode(GRANT_SESSION_TYPEHASH, key, budget, expiry, keccak256(abi.encodePacked(payees)), nonce, deadline)
+            ),
+            nonce,
+            deadline,
+            sig
+        );
         if (frozen) revert Frozen();
-        if (key == address(0) || key == owner || expiry <= block.timestamp) revert BadParams();
-        _sessions[key] = Session(budget, 0, expiry, cancelEpoch, true, block.timestamp + recallWindow);
+        if (key == address(0) || key == owner || expiry <= block.timestamp || payees.length > MAX_SESSION_PAYEES) {
+            revert BadParams();
+        }
+        uint256 g = ++_grants;
+        for (uint256 i; i < payees.length; ++i) {
+            _sessionPayees[key][payees[i]] = g;
+        }
+        _sessions[key] = Session(budget, 0, expiry, cancelEpoch, true, block.timestamp + recallWindow, g);
         emit SessionGranted(key, budget, expiry);
     }
 
@@ -219,13 +249,17 @@ contract HoldfastVault is EIP712, ReentrancyGuard {
         emit SessionRevoked(key);
     }
 
-    /// Signed by the session key. Instant lane as for the owner; otherwise held with needsApproval (never auto-releases).
-    /// Held payments count against the budget too, so a hijacked agent can't flood the owner's approval queue.
-    function executeSession(Pay calldata p, bytes calldata sig) external nonReentrant returns (uint256 id) {
+    /// Signed by the session key. Instant lane only for the session's own payees (and as for the owner: bonded, within
+    /// capacity and instantCap); otherwise held with needsApproval (never auto-releases). Held payments count against
+    /// the budget too, so a hijacked agent can't flood the owner's approval queue. Each invoiceHash pays once per vault.
+    function executeSession(SessionPay calldata p, bytes calldata sig) external nonReentrant returns (uint256 id) {
         if (frozen) revert Frozen();
         if (block.timestamp > p.deadline) revert Expired();
         (address key, ECDSA.RecoverError err,) = ECDSA.tryRecover(
-            _hashTypedDataV4(keccak256(abi.encode(SESSION_PAY_TYPEHASH, p.to, p.amount, p.nonce, p.deadline))), sig
+            _hashTypedDataV4(
+                keccak256(abi.encode(SESSION_PAY_TYPEHASH, p.to, p.amount, p.nonce, p.deadline, p.invoiceHash))
+            ),
+            sig
         );
         if (err != ECDSA.RecoverError.NoError) revert BadSignature();
         Session storage s = _sessions[key];
@@ -236,14 +270,16 @@ contract HoldfastVault is EIP712, ReentrancyGuard {
         if (s.spent + p.amount > s.budget) revert OverBudget();
         if (sessionNonceUsed[key][p.nonce]) revert NonceUsed();
         sessionNonceUsed[key][p.nonce] = true;
+        if (invoiceSeen[p.invoiceHash]) revert DuplicateInvoice();
+        invoiceSeen[p.invoiceHash] = true;
         s.spent += p.amount;
 
-        if (_tryInstant(p.to, p.amount)) {
-            emit AgentPaid(key, p.to, p.amount);
+        if (_tryInstant(p.to, p.amount, _sessionPayees[key][p.to] == s.grant)) {
+            emit AgentPaid(key, p.to, p.amount, p.invoiceHash);
             return 0;
         }
         id = _hold(p.to, p.amount, 0, true);
-        emit AgentHeld(id, key, p.to, p.amount);
+        emit AgentHeld(id, key, p.to, p.amount, p.invoiceHash);
     }
 
     /// Owner approves an agent-held payment. It then waits the normal recallWindow (guardian can still cancel),
@@ -411,6 +447,11 @@ contract HoldfastVault is EIP712, ReentrancyGuard {
         );
     }
 
+    /// Whether the session `key` may pay `payee` instantly (it was in the grant's payee list).
+    function sessionPayee(address key, address payee) external view returns (bool) {
+        return _sessions[key].grant != 0 && _sessionPayees[key][payee] == _sessions[key].grant;
+    }
+
     function pendingIds() external view returns (uint256[] memory) {
         return _activeIds[cancelEpoch];
     }
@@ -469,14 +510,15 @@ contract HoldfastVault is EIP712, ReentrancyGuard {
         if (err != ECDSA.RecoverError.NoError || signer != owner) revert BadSignature();
     }
 
-    /// Instant lane: bonded payee within capacity and the owner's monthly instantCap (owner and sessions share it).
-    function _tryInstant(address to, uint256 amount) internal returns (bool) {
+    /// Instant lane: `allowed` (sessions: payee in its list), bonded payee within capacity and the owner's monthly
+    /// instantCap (owner and sessions share it). The checks before that run either way.
+    function _tryInstant(address to, uint256 amount, bool allowed) internal returns (bool) {
         if (frozen) revert Frozen();
         if (to == address(0) || amount == 0) revert BadParams();
         if (token.balanceOf(address(this)) < held + amount) revert Insufficient();
         uint256 period = block.timestamp / PERIOD;
         uint256 spent = period == spentPeriod ? spentInPeriod : 0;
-        if (spent + amount > instantCap || !registry.vaults(address(this)) || !registry.isInstantEligible(to, amount)) {
+        if (!allowed || spent + amount > instantCap || !registry.vaults(address(this)) || !registry.isInstantEligible(to, amount)) {
             return false;
         }
         (spentPeriod, spentInPeriod) = (period, spent + amount);

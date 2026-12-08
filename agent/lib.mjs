@@ -15,6 +15,12 @@ export const explorerUrl = hash => `${(dep.explorer || 'https://explorer-test.qd
 export const domain = () => ({ name: 'Holdfast', version: '1', chainId: chain.id, verifyingContract: dep.vault })
 export const randomNonce = () => BigInt('0x' + randomBytes(32).toString('hex'))
 export const deadline = () => BigInt(Math.floor(Date.now() / 1000) + 3600)
+const fields = list => list.map(s => ({ type: s.split(' ')[0], name: s.split(' ')[1] }))
+// EIP-712 types, field for field as in HoldfastVault.sol (lib.test.mjs checks them against the contract source)
+export const types = {
+  SessionPay: fields(['address to', 'uint256 amount', 'uint256 nonce', 'uint256 deadline', 'bytes32 invoiceHash']),
+  GrantSession: fields(['address key', 'uint256 budget', 'uint256 expiry', 'address[] payees', 'uint256 nonce', 'uint256 deadline']),
+}
 
 // Direct from `account` if it has gas, else through the relayer. `gas` fixed = send even if it will revert.
 export async function submit(account, to, data, gas) {

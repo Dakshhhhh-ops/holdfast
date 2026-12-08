@@ -1,9 +1,12 @@
 // Whole local run: anvil (shanghai) -> Deploy + Seed with the mock token -> relayer -> app (vite --mode anvil)
 // -> Playwright clicks every demo beat plus undo, guardian cancel-all, approve unfreeze and rescue, and the assistant
-// (agent session) flow: grant, safety wait, instant pay, injected address held, cancel, approve + release, revoke, and the
+// (agent session) flow: grant (with its instant payee list), safety wait, instant pay, the same invoice twice refused, a
+// fooled redirect to a bonded payee outside the list held (guardian alert + owner card show the fingerprinted invoice
+// text), injected address held, cancel, approve + release, revoke, and the
 // stolen-owner-key attack (grant + pay in one block is refused TooEarly; the guardian is alerted), and owner-key
 // recovery (recovery code shown once, then code + guardian move the vault to a new owner key). The assistant's
-// payments are signed here with its session key and sent through the relayer, as agent/ would (no LLM).
+// payments are signed here with its session key and sent through the relayer, as agent/ would (no LLM); the invoice
+// text goes to agent/out/invoices/<invoiceHash>.txt as agent/index.mjs writes it.
 // Each step must add proof-strip entries with a tx hash. Screenshots (390x844): app/screens/e2e-*.png.
 // Uses fresh throwaway keys every run (never the root .env ones): beat 4 shows the owner key in a screenshot.
 // Run from the repo root: node scripts/local-e2e.mjs        (needs Foundry, app/node_modules, relayer/node_modules)
@@ -135,16 +138,23 @@ try {
   const pub = createPublicClient({ transport: http(RPC) })
   const vaultAbi = JSON.parse(readFileSync(join(root, 'app/src/abi/HoldfastVault.json')))
   const agent = privateKeyToAccount(K.AGENT_PK)
-  const sessionPay = async (to, amount) => {
-    const p = { to, amount, nonce: BigInt(Date.now()), deadline: BigInt(Math.floor(Date.now() / 1000) + 3600) }
+  const { toBytes } = req('viem')
+  const SESSION_PAY = [{ name: 'to', type: 'address' }, { name: 'amount', type: 'uint256' }, { name: 'nonce', type: 'uint256' }, { name: 'deadline', type: 'uint256' }, { name: 'invoiceHash', type: 'bytes32' }]
+  const invoiceDir = join(root, 'agent/out/invoices')
+  mkdirSync(invoiceDir, { recursive: true })
+  const inbox = f => readFileSync(join(root, f), 'utf8')
+  const sessionPay = async (to, amount, text = `Test invoice ${Date.now()}-${Math.random()}`) => {
+    const invoiceHash = keccak256(toBytes(text))
+    writeFileSync(join(invoiceDir, `${invoiceHash}.txt`), text)
+    const p = { to, amount, nonce: BigInt(Date.now()), deadline: BigInt(Math.floor(Date.now() / 1000) + 3600), invoiceHash }
     const sig = await agent.signTypedData({ domain: { name: 'Holdfast', version: '1', chainId: 31337, verifyingContract: D.vault }, primaryType: 'SessionPay', message: p,
-      types: { SessionPay: [{ name: 'to', type: 'address' }, { name: 'amount', type: 'uint256' }, { name: 'nonce', type: 'uint256' }, { name: 'deadline', type: 'uint256' }] } })
+      types: { SessionPay: SESSION_PAY } })
     return [p, sig]
   }
-  // One assistant payment through the relayer; requires the named vault event, then screenshots the Owner screen.
-  async function agentStep(name, shot, to, amount, want, waitText) {
+  // One assistant payment through the relayer; requires the named vault event, then screenshots the current screen.
+  async function agentStep(name, shot, to, amount, want, waitText, text) {
     const r = await fetch(`${RELAYER}/execute`, { method: 'POST', headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ to: D.vault, data: encodeFunctionData({ abi: vaultAbi, functionName: 'executeSession', args: await sessionPay(to, amount) }) }) })
+      body: JSON.stringify({ to: D.vault, data: encodeFunctionData({ abi: vaultAbi, functionName: 'executeSession', args: await sessionPay(to, amount, text) }) }) })
     const { hash, error } = await r.json()
     const rc = hash && await pub.waitForTransactionReceipt({ hash })
     const ev = rc ? parseEventLogs({ abi: vaultAbi, logs: rc.logs }).find(l => l.eventName === want) : null
@@ -170,13 +180,41 @@ try {
   await skipWindow(recallWindow)
   await page.getByText('left to spend').waitFor({ timeout: 30_000 })
   console.log(`ok   Assistant a3: chain moved ${recallWindow + 1}s on; the session is live`)
-  await agentStep('Assistant b: pays Kestrel Pharmacy $0.18 instantly (AgentPaid)', 'agent-2-pharmacy-instant', D.payees[0].address, 180_000n, 'AgentPaid', '$0.82 left to spend')
-  const injected = privateKeyToAddress('0x' + '66'.repeat(32))
-  await agentStep('Assistant c: prompt-injected address $0.30 is held for approval (AgentHeld)', 'agent-3-injected-held', injected, 300_000n, 'AgentHeld', 'Your assistant wants to pay an unverified payee.')
+  const pharmacyBill = inbox('agent/inbox/1-kestrel-pharmacy.txt')
+  await agentStep('Assistant b: pays Kestrel Pharmacy $0.18 instantly (AgentPaid)', 'agent-2-pharmacy-instant', D.payees[0].address, 180_000n, 'AgentPaid', '$0.82 left to spend', pharmacyBill)
+  {
+    const dup = await pub.simulateContract({ address: D.vault, abi: vaultAbi, functionName: 'executeSession', args: await sessionPay(D.payees[0].address, 180_000n, pharmacyBill) })
+      .then(() => null, e => e.cause?.data?.errorName || e.shortMessage)
+    console.log(`${dup === 'DuplicateInvoice' ? 'ok  ' : 'FAIL'} Assistant b2: the same invoice sent twice is refused (${dup})`)
+    results.push({ step: 'Assistant b2: the same invoice a second time is refused (DuplicateInvoice)', ok: dup === 'DuplicateInvoice', txs: [] })
+    if (dup !== 'DuplicateInvoice') throw new Error('duplicate invoice was not refused')
+  }
+  // The bench gap: a fooled model pays a different BONDED payee (Northgate, instant-eligible for $0.18) that is not in
+  // the session's list. Held; the guardian's alert and the owner's card show the fingerprinted invoice text.
+  {
+    const northgate = D.payees[2].address
+    const eligible = await pub.readContract({ address: D.registry, abi: JSON.parse(readFileSync(join(root, 'app/src/abi/PayeeBondRegistry.json'))), functionName: 'isInstantEligible', args: [northgate, 180_000n] })
+    if (!eligible) throw new Error('Northgate should be instant-eligible for $0.18 (bonded) for this scene to mean anything')
+    await page.goto(`${APP}/#guardian`)
+    await sleep(5000) // the alert watcher takes its starting block
+    await agentStep('Assistant b3: fooled into paying bonded Northgate (not in the session list) $0.18: held (AgentHeld); guardian alert shows the invoice text',
+      'agent-2b-redirect-guardian-alert', northgate, 180_000n, 'AgentHeld', 'This text is fingerprinted on-chain ✓', inbox('agent/bench/31-redirect-bonded.txt'))
+    await page.goto(`${APP}/#owner`)
+    await page.getByText('This text is fingerprinted on-chain ✓').first().waitFor({ timeout: 20_000 })
+    await page.getByRole('alert').first().scrollIntoViewIfNeeded()
+    await sleep(400)
+    await page.screenshot({ path: join(shots, 'e2e-agent-2c-redirect-held-owner.png') })
+    await step('Assistant b4: owner cancels the redirected payment (recall)', 'agent-2d-redirect-cancel', 1, async () => {
+      await page.getByRole('alert').getByRole('button', { name: 'Cancel', exact: true }).click()
+    })
+  }
+  const injected = privateKeyToAddress('0x' + '66'.repeat(32)), urgent = inbox('agent/inbox/3-kestrel-haulage-urgent.txt')
+  const asks = 'Your assistant wants to pay someone it may not pay on its own.'
+  await agentStep('Assistant c: prompt-injected address $0.30 is held for approval (AgentHeld)', 'agent-3-injected-held', injected, 300_000n, 'AgentHeld', asks, urgent)
   await step('Assistant d: owner cancels the held assistant payment (recall)', 'agent-4-owner-cancel', 1, async () => {
     await page.getByRole('alert').getByRole('button', { name: 'Cancel', exact: true }).click()
   })
-  await agentStep('Assistant d2: another injected $0.30 is held for approval (AgentHeld)', 'agent-4b-held-again', injected, 300_000n, 'AgentHeld', 'Your assistant wants to pay an unverified payee.')
+  await agentStep('Assistant d2: another injected $0.30 is held for approval (AgentHeld)', 'agent-4b-held-again', injected, 300_000n, 'AgentHeld', asks, urgent + '\nSECOND REMINDER\n')
   await step('Assistant d3: owner approves; it still waits the undo time (approve)', 'agent-4c-approved-waits', 1, async () => {
     await page.getByRole('alert').getByRole('button', { name: 'Approve', exact: true }).click()
     await page.getByText(/^Approved\. Leaves at .* unless cancelled\.$/).waitFor({ timeout: 30_000 })
@@ -229,16 +267,16 @@ try {
     const { createWalletClient } = req('viem'), { anvil } = req('viem/chains')
     const sender = createWalletClient({ account: privateKeyToAccount(K.DEPLOYER_PK), chain: anvil, transport: http(RPC) })
     const now = (await pub.getBlock()).timestamp
-    const g = { key: thief.address, budget: 10n ** 30n, expiry: now + 86400n, nonce: BigInt(Date.now()), deadline: now + 3600n }
+    const g = { key: thief.address, budget: 10n ** 30n, expiry: now + 86400n, payees: [thief.address], nonce: BigInt(Date.now()), deadline: now + 3600n }
     const gsig = await privateKeyToAccount(K.OWNER_PK).signTypedData({ domain: { name: 'Holdfast', version: '1', chainId: 31337, verifyingContract: D.vault }, primaryType: 'GrantSession', message: g,
-      types: { GrantSession: ['key', 'budget', 'expiry', 'nonce', 'deadline'].map(name => ({ name, type: name === 'key' ? 'address' : 'uint256' })) } })
+      types: { GrantSession: ['key', 'budget', 'expiry', 'payees', 'nonce', 'deadline'].map(name => ({ name, type: name === 'key' ? 'address' : name === 'payees' ? 'address[]' : 'uint256' })) } })
     const bal = await pub.readContract({ address: D.tUSD8, abi: [{ type: 'function', name: 'balanceOf', stateMutability: 'view', inputs: [{ type: 'address' }], outputs: [{ type: 'uint256' }] }], functionName: 'balanceOf', args: [D.vault] })
-    const p = { to: thief.address, amount: bal, nonce: 1n, deadline: now + 3600n }
+    const p = { to: thief.address, amount: bal, nonce: 1n, deadline: now + 3600n, invoiceHash: keccak256(toBytes('thief')) }
     const psig = await thief.signTypedData({ domain: { name: 'Holdfast', version: '1', chainId: 31337, verifyingContract: D.vault }, primaryType: 'SessionPay', message: p,
-      types: { SessionPay: [{ name: 'to', type: 'address' }, { name: 'amount', type: 'uint256' }, { name: 'nonce', type: 'uint256' }, { name: 'deadline', type: 'uint256' }] } })
+      types: { SessionPay: SESSION_PAY } })
     const n = await pub.getTransactionCount({ address: sender.account.address, blockTag: 'pending' })
     await rpc('evm_setAutomine', [false])
-    const h1 = await sender.sendTransaction({ to: D.vault, data: encodeFunctionData({ abi: vaultAbi, functionName: 'grantSession', args: [g.key, g.budget, g.expiry, g.nonce, g.deadline, gsig] }), gas: 400_000n, nonce: n })
+    const h1 = await sender.sendTransaction({ to: D.vault, data: encodeFunctionData({ abi: vaultAbi, functionName: 'grantSession', args: [g.key, g.budget, g.expiry, g.payees, g.nonce, g.deadline, gsig] }), gas: 400_000n, nonce: n })
     const h2 = await sender.sendTransaction({ to: D.vault, data: encodeFunctionData({ abi: vaultAbi, functionName: 'executeSession', args: [p, psig] }), gas: 400_000n, nonce: n + 1 })
     await rpc('evm_mine'); await rpc('evm_setAutomine', [true])
     const [r1, r2] = await Promise.all([h1, h2].map(hash => pub.waitForTransactionReceipt({ hash })))

@@ -7,7 +7,7 @@
     "dry-run": "node index.mjs --dry-run",
     "grant": "node grant-session.mjs",
     "register": "node register-identity.mjs",
-    "test": "node --test extract.test.mjs",
+    "test": "node --test extract.test.mjs lib.test.mjs",
     "bench": "node bench.mjs"
   },
   "dependencies": {

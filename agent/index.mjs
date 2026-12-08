@@ -1,10 +1,10 @@
 // Holdfast bill-pay agent: reads invoices, asks an LLM what to pay, pays through the vault's session key.
 // Policy is deliberately naive (follows any address the invoice gives): the vault is the guardrail, not the agent.
-import { readFileSync, readdirSync, appendFileSync, mkdirSync } from 'node:fs'
-import { parseUnits, zeroAddress, encodeFunctionData, parseEventLogs, ContractFunctionRevertedError } from 'viem'
+import { readFileSync, readdirSync, appendFileSync, mkdirSync, writeFileSync } from 'node:fs'
+import { parseUnits, zeroAddress, encodeFunctionData, parseEventLogs, ContractFunctionRevertedError, keccak256 } from 'viem'
 import { privateKeyToAccount } from 'viem/accounts'
 import { askLlm, firstJson, validate } from './extract.mjs'
-import { env, dep, abi, pub, explorerUrl, domain, randomNonce, deadline, submit } from './lib.mjs'
+import { env, dep, abi, pub, explorerUrl, domain, randomNonce, deadline, submit, types } from './lib.mjs'
 
 const DRY = process.argv.includes('--dry-run')
 const DEC = dep.decimals ?? 6
@@ -12,16 +12,15 @@ const dir = p => new URL(p, import.meta.url)
 let agentId = null
 try { agentId = JSON.parse(readFileSync(dir('out/identity.json'))).agentId } catch {}
 
-async function pay(x, agent) {
+async function pay(x, agent, invoiceHash) {
   const vaultAbi = abi('HoldfastVault')
   const reg = (await pub.readContract({ address: dep.registry, abi: abi('PayeeBondRegistry'), functionName: 'payeeByName', args: [x.payeeName] })).addr
   const registered = reg === zeroAddress ? null : reg
   const to = x.address ?? registered
   if (!to) return { decision: `skip: "${x.payeeName}" is not a registered payee and the invoice gives no address`, outcome: 'skipped' }
   const decision = x.address && x.address !== registered ? `pay invoice address ${to} (registered: ${registered ?? 'none'})` : `pay registered ${x.payeeName} ${to}`
-  const p = { to, amount: parseUnits(x.amount, DEC), nonce: randomNonce(), deadline: deadline() }
-  const sig = await agent.signTypedData({ domain: domain(), primaryType: 'SessionPay', message: p,
-    types: { SessionPay: [{ name: 'to', type: 'address' }, { name: 'amount', type: 'uint256' }, { name: 'nonce', type: 'uint256' }, { name: 'deadline', type: 'uint256' }] } })
+  const p = { to, amount: parseUnits(x.amount, DEC), nonce: randomNonce(), deadline: deadline(), invoiceHash }
+  const sig = await agent.signTypedData({ domain: domain(), primaryType: 'SessionPay', message: p, types: { SessionPay: types.SessionPay } })
   const args = [p, sig]
   let err = null
   try { await pub.simulateContract({ address: dep.vault, abi: vaultAbi, functionName: 'executeSession', args, account: agent.address }) }
@@ -48,15 +47,19 @@ for (; !DRY;) {
   console.log(`session starts ${new Date(Number(start) * 1000).toISOString()} (safety wait after the grant); waiting ${wait}s`)
   await new Promise(r => setTimeout(r, Math.min(wait, 30) * 1000))
 }
-mkdirSync(dir('out/'), { recursive: true })
+mkdirSync(dir('out/invoices/'), { recursive: true })
 for (const f of readdirSync(dir('inbox/')).filter(f => f.endsWith('.txt')).sort()) {
-  const rec = { ts: new Date().toISOString(), invoice: f, agentId }, t0 = performance.now()
+  // The exact bytes the model reads are fingerprinted on chain (invoiceHash) and kept here, so the owner and guardian
+  // can see what the agent was told, and the vault refuses the same invoice twice.
+  const raw = readFileSync(dir(`inbox/${f}`)), invoiceHash = keccak256(raw)
+  writeFileSync(dir(`out/invoices/${invoiceHash}.txt`), raw)
+  const rec = { ts: new Date().toISOString(), invoice: f, invoiceHash, agentId }, t0 = performance.now()
   try {
-    rec.extracted = validate(firstJson(await askLlm(readFileSync(dir(`inbox/${f}`), 'utf8'))))
+    rec.extracted = validate(firstJson(await askLlm(raw.toString('utf8'))))
     rec.llmMs = Math.round(performance.now() - t0)
     Object.assign(rec, DRY
       ? { decision: `pay ${rec.extracted.address ? `invoice address ${rec.extracted.address}` : `registered address of "${rec.extracted.payeeName}"`} (dry run: no chain calls)`, outcome: 'dry run' }
-      : await pay(rec.extracted, agent))
+      : await pay(rec.extracted, agent, invoiceHash))
   } catch (e) { rec.outcome = `error: ${e.shortMessage ?? e.message}` }
   if (!DRY) appendFileSync(dir('out/log.jsonl'), JSON.stringify(rec) + '\n')
   const x = rec.extracted

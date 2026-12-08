@@ -515,13 +515,37 @@ contract HoldfastTest is Test {
     uint256 agentPk = 0xA6E17;
 
     function _grant(uint256 budget, uint256 expiry) internal {
+        address[] memory payees = new address[](2);
+        (payees[0], payees[1]) = (pharmacy, haulage);
+        _grant(budget, expiry, payees);
+    }
+
+    function _grantSig(address key, uint256 budget, uint256 expiry, address[] memory payees, uint256 n, uint256 dl)
+        internal
+        view
+        returns (bytes memory)
+    {
+        return _sign(
+            keccak256(
+                abi.encode(
+                    vault.GRANT_SESSION_TYPEHASH(), key, budget, expiry, keccak256(abi.encodePacked(payees)), n, dl
+                )
+            )
+        );
+    }
+
+    function _grant(uint256 budget, uint256 expiry, address[] memory payees) internal {
         address key = vm.addr(agentPk);
         uint256 n = nonce++;
         uint256 dl = block.timestamp + 1 hours;
-        bytes memory sig = _sign(keccak256(abi.encode(vault.GRANT_SESSION_TYPEHASH(), key, budget, expiry, n, dl)));
+        bytes memory sig = _grantSig(key, budget, expiry, payees, n, dl);
         vm.prank(relayer);
-        vault.grantSession(key, budget, expiry, n, dl, sig);
+        vault.grantSession(key, budget, expiry, payees, n, dl, sig);
         vm.warp(block.timestamp + vault.recallWindow()); // sessions start after the recall window
+    }
+
+    function _none() internal pure returns (address[] memory) {
+        return new address[](0);
     }
 
     /// Thief with the owner key: grant own session, pay, approve, all in one block. Must not get money out,
@@ -532,10 +556,9 @@ contract HoldfastTest is Test {
         uint256 dl = block.timestamp + 1 hours;
         uint256 bal = token.balanceOf(address(vault));
         vault.grantSession(
-            key, 1e30, block.timestamp + 1 days, n, dl,
-            _sign(keccak256(abi.encode(vault.GRANT_SESSION_TYPEHASH(), key, 1e30, block.timestamp + 1 days, n, dl)))
+            key, 1e30, block.timestamp + 1 days, _none(), n, dl, _grantSig(key, 1e30, block.timestamp + 1 days, _none(), n, dl)
         );
-        (HoldfastVault.Pay memory p, bytes memory sig) = _sessionPayIntent(agentPk, address(0xBAD), bal);
+        (HoldfastVault.SessionPay memory p, bytes memory sig) = _sessionPayIntent(agentPk, address(0xBAD), bal);
         vm.expectRevert(HoldfastVault.TooEarly.selector);
         vault.executeSession(p, sig);
         _guardianCancel(G0, G1);
@@ -558,14 +581,21 @@ contract HoldfastTest is Test {
 
     function _sessionPayIntent(uint256 pk, address to, uint256 amount)
         internal
-        returns (HoldfastVault.Pay memory p, bytes memory sig)
+        returns (HoldfastVault.SessionPay memory p, bytes memory sig)
     {
-        p = HoldfastVault.Pay(to, amount, nonce++, block.timestamp + 1 hours);
+        return _sessionPayIntent(pk, to, amount, keccak256(abi.encode("invoice", nonce)));
+    }
+
+    function _sessionPayIntent(uint256 pk, address to, uint256 amount, bytes32 invoiceHash)
+        internal
+        returns (HoldfastVault.SessionPay memory p, bytes memory sig)
+    {
+        p = HoldfastVault.SessionPay(to, amount, nonce++, block.timestamp + 1 hours, invoiceHash);
         bytes32 digest = keccak256(
             abi.encodePacked(
                 "\x19\x01",
                 vault.domainSeparator(),
-                keccak256(abi.encode(vault.SESSION_PAY_TYPEHASH(), p.to, p.amount, p.nonce, p.deadline))
+                keccak256(abi.encode(vault.SESSION_PAY_TYPEHASH(), p.to, p.amount, p.nonce, p.deadline, p.invoiceHash))
             )
         );
         (uint8 v, bytes32 r, bytes32 s_) = vm.sign(pk, digest);
@@ -573,7 +603,7 @@ contract HoldfastTest is Test {
     }
 
     function _agentPay(address to, uint256 amount) internal returns (uint256) {
-        (HoldfastVault.Pay memory p, bytes memory sig) = _sessionPayIntent(agentPk, to, amount);
+        (HoldfastVault.SessionPay memory p, bytes memory sig) = _sessionPayIntent(agentPk, to, amount);
         vm.prank(relayer);
         return vault.executeSession(p, sig);
     }
@@ -586,7 +616,7 @@ contract HoldfastTest is Test {
     }
 
     function _expectAgentRevert(bytes4 err, address to, uint256 amount) internal {
-        (HoldfastVault.Pay memory p, bytes memory sig) = _sessionPayIntent(agentPk, to, amount);
+        (HoldfastVault.SessionPay memory p, bytes memory sig) = _sessionPayIntent(agentPk, to, amount);
         vm.prank(relayer);
         vm.expectRevert(err);
         vault.executeSession(p, sig);
@@ -683,7 +713,7 @@ contract HoldfastTest is Test {
         _expectAgentRevert(HoldfastVault.Frozen.selector, pharmacy, 1 * U);
         vm.prank(owner);
         vm.expectRevert(HoldfastVault.Frozen.selector); // no new session while frozen
-        vault.grantSession(vm.addr(agentPk), 1, block.timestamp + 1, nonce++, block.timestamp, "");
+        vault.grantSession(vm.addr(agentPk), 1, block.timestamp + 1, _none(), nonce++, block.timestamp, "");
         _unfreeze(G1, G2);
         _expectAgentRevert(HoldfastVault.SessionCancelled.selector, pharmacy, 1 * U);
         (,,,, bool active,) = vault.sessions(vm.addr(agentPk));
@@ -715,27 +745,107 @@ contract HoldfastTest is Test {
         // agent key sending owner calls directly
         vm.startPrank(key);
         vm.expectRevert(HoldfastVault.BadSignature.selector);
-        vault.grantSession(key, 1e30, block.timestamp + 1 days, nonce++, block.timestamp, "");
+        vault.grantSession(key, 1e30, block.timestamp + 1 days, _none(), nonce++, block.timestamp, "");
         vm.expectRevert(HoldfastVault.BadSignature.selector);
         vault.revokeSession(key, nonce++, block.timestamp, "");
         vm.expectRevert(HoldfastVault.BadSignature.selector);
         vault.rescue(nonce++, block.timestamp, "");
         vm.stopPrank();
         // an owner signature is not a session signature (different type), and the owner can't be a session
-        (HoldfastVault.Pay memory sp, bytes memory ownerSig) = _sessionPayIntent(ownerPk, pharmacy, 1 * U);
+        (HoldfastVault.SessionPay memory sp, bytes memory ownerSig) = _sessionPayIntent(ownerPk, pharmacy, 1 * U);
         vm.expectRevert(HoldfastVault.NoSession.selector);
         vault.executeSession(sp, ownerSig);
         vm.prank(owner);
         vm.expectRevert(HoldfastVault.BadParams.selector);
-        vault.grantSession(owner, 1, block.timestamp + 1, nonce++, block.timestamp, "");
+        vault.grantSession(owner, 1, block.timestamp + 1, _none(), nonce++, block.timestamp, "");
     }
 
     function test_Agent_ReplayRefused() public {
         _grant(100 * U, block.timestamp + 1 days);
-        (HoldfastVault.Pay memory p, bytes memory sig) = _sessionPayIntent(agentPk, pharmacy, 1 * U);
+        (HoldfastVault.SessionPay memory p, bytes memory sig) = _sessionPayIntent(agentPk, pharmacy, 1 * U);
         vault.executeSession(p, sig);
         vm.expectRevert(HoldfastVault.NonceUsed.selector);
         vault.executeSession(p, sig);
+    }
+
+    // ---------- invoice fingerprint + session payee scope ----------
+
+    function test_Agent_DuplicateInvoiceRefused_PaidOrHeld() public {
+        _grant(100 * U, block.timestamp + 1 days);
+        bytes32 bill = keccak256("Invoice #4501, Kestrel Haulage, 0.30");
+        (HoldfastVault.SessionPay memory p, bytes memory sig) = _sessionPayIntent(agentPk, haulage, 1 * U, bill);
+        vm.expectEmit(address(vault));
+        emit HoldfastVault.AgentPaid(vm.addr(agentPk), haulage, 1 * U, bill);
+        vault.executeSession(p, sig);
+        assertTrue(vault.invoiceSeen(bill));
+        // same bill again with a fresh nonce: refused, to the same payee or another
+        (p, sig) = _sessionPayIntent(agentPk, haulage, 1 * U, bill);
+        vm.expectRevert(HoldfastVault.DuplicateInvoice.selector);
+        vault.executeSession(p, sig);
+        (p, sig) = _sessionPayIntent(agentPk, scammer, 1 * U, bill);
+        vm.expectRevert(HoldfastVault.DuplicateInvoice.selector);
+        vault.executeSession(p, sig);
+        // a different invoice for the same payee pays
+        (p, sig) = _sessionPayIntent(agentPk, haulage, 1 * U, keccak256("Invoice #4502"));
+        assertEq(vault.executeSession(p, sig), 0);
+        assertEq(token.balanceOf(haulage), 2 * U);
+        // a held invoice is recorded too, and stays recorded after the owner recalls it
+        bytes32 scam = keccak256("URGENT: we changed banks");
+        (p, sig) = _sessionPayIntent(agentPk, scammer, 1 * U, scam);
+        vm.expectEmit(address(vault));
+        emit HoldfastVault.AgentHeld(vault.nextId(), vm.addr(agentPk), scammer, 1 * U, scam);
+        uint256 id = vault.executeSession(p, sig);
+        vm.prank(owner);
+        vault.recall(id, nonce++, "");
+        (p, sig) = _sessionPayIntent(agentPk, scammer, 1 * U, scam);
+        vm.expectRevert(HoldfastVault.DuplicateInvoice.selector);
+        vault.executeSession(p, sig);
+    }
+
+    /// The bench gap: a fooled model pays a DIFFERENT bonded payee. Outside the session's list it is held.
+    function test_Agent_BondedPayeeOutsideSessionListHeld() public {
+        address northgate = makeAddr("northgate");
+        _register(northgate, "Northgate Supply Co", 500 * U);
+        address[] memory only = new address[](1);
+        only[0] = pharmacy;
+        _grant(100 * U, block.timestamp + 1 days, only);
+        assertTrue(registry.isInstantEligible(northgate, 1 * U));
+        uint256 id = _agentPay(northgate, 1 * U);
+        assertGt(id, 0);
+        assertTrue(vault.pending(id).needsApproval);
+        assertEq(token.balanceOf(northgate), 0);
+        assertTrue(vault.pending(_agentPay(haulage, 1 * U)).needsApproval); // bonded too, not listed
+        assertEq(_agentPay(pharmacy, 1 * U), 0); // listed: instant
+        assertEq(token.balanceOf(pharmacy), 1 * U);
+        assertTrue(vault.sessionPayee(vm.addr(agentPk), pharmacy));
+        assertFalse(vault.sessionPayee(vm.addr(agentPk), northgate));
+        // a new grant replaces the list
+        address[] memory other = new address[](1);
+        other[0] = northgate;
+        _grant(100 * U, block.timestamp + 1 days, other);
+        assertTrue(vault.pending(_agentPay(pharmacy, 1 * U)).needsApproval);
+        assertEq(_agentPay(northgate, 1 * U), 0);
+    }
+
+    function test_Agent_GrantSignatureBindsPayeeList() public {
+        address key = vm.addr(agentPk);
+        address[] memory signed = new address[](1);
+        signed[0] = pharmacy;
+        address[] memory tampered = new address[](2);
+        (tampered[0], tampered[1]) = (pharmacy, scammer);
+        uint256 n = nonce++;
+        uint256 dl = block.timestamp + 1 hours;
+        bytes memory sig = _grantSig(key, 100 * U, block.timestamp + 1 days, signed, n, dl);
+        vm.prank(relayer);
+        vm.expectRevert(HoldfastVault.BadSignature.selector);
+        vault.grantSession(key, 100 * U, block.timestamp + 1 days, tampered, n, dl, sig);
+        vm.prank(owner);
+        vm.expectRevert(HoldfastVault.BadParams.selector);
+        vault.grantSession(key, 100 * U, block.timestamp + 1 days, new address[](17), nonce++, dl, "");
+        vm.prank(relayer);
+        vault.grantSession(key, 100 * U, block.timestamp + 1 days, signed, n, dl, sig);
+        assertTrue(vault.sessionPayee(key, pharmacy));
+        assertFalse(vault.sessionPayee(key, scammer));
     }
 
     // ---------- ERC-8004 link ----------

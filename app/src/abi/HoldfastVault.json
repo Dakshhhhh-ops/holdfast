@@ -73,6 +73,19 @@
  },
  {
   "type": "function",
+  "name": "MAX_SESSION_PAYEES",
+  "inputs": [],
+  "outputs": [
+   {
+    "name": "",
+    "type": "uint256",
+    "internalType": "uint256"
+   }
+  ],
+  "stateMutability": "view"
+ },
+ {
+  "type": "function",
   "name": "MAX_WINDOW",
   "inputs": [],
   "outputs": [
@@ -353,7 +366,7 @@
    {
     "name": "p",
     "type": "tuple",
-    "internalType": "struct HoldfastVault.Pay",
+    "internalType": "struct HoldfastVault.SessionPay",
     "components": [
      {
       "name": "to",
@@ -374,6 +387,11 @@
       "name": "deadline",
       "type": "uint256",
       "internalType": "uint256"
+     },
+     {
+      "name": "invoiceHash",
+      "type": "bytes32",
+      "internalType": "bytes32"
      }
     ]
    },
@@ -430,6 +448,11 @@
     "name": "expiry",
     "type": "uint256",
     "internalType": "uint256"
+   },
+   {
+    "name": "payees",
+    "type": "address[]",
+    "internalType": "address[]"
    },
    {
     "name": "nonce",
@@ -545,6 +568,25 @@
     "name": "",
     "type": "uint256",
     "internalType": "uint256"
+   }
+  ],
+  "stateMutability": "view"
+ },
+ {
+  "type": "function",
+  "name": "invoiceSeen",
+  "inputs": [
+   {
+    "name": "",
+    "type": "bytes32",
+    "internalType": "bytes32"
+   }
+  ],
+  "outputs": [
+   {
+    "name": "",
+    "type": "bool",
+    "internalType": "bool"
    }
   ],
   "stateMutability": "view"
@@ -965,6 +1007,30 @@
  },
  {
   "type": "function",
+  "name": "sessionPayee",
+  "inputs": [
+   {
+    "name": "key",
+    "type": "address",
+    "internalType": "address"
+   },
+   {
+    "name": "payee",
+    "type": "address",
+    "internalType": "address"
+   }
+  ],
+  "outputs": [
+   {
+    "name": "",
+    "type": "bool",
+    "internalType": "bool"
+   }
+  ],
+  "stateMutability": "view"
+ },
+ {
+  "type": "function",
   "name": "sessions",
   "inputs": [
    {
@@ -1161,6 +1227,12 @@
     "type": "uint256",
     "indexed": false,
     "internalType": "uint256"
+   },
+   {
+    "name": "invoiceHash",
+    "type": "bytes32",
+    "indexed": false,
+    "internalType": "bytes32"
    }
   ],
   "anonymous": false
@@ -1186,6 +1258,12 @@
     "type": "uint256",
     "indexed": false,
     "internalType": "uint256"
+   },
+   {
+    "name": "invoiceHash",
+    "type": "bytes32",
+    "indexed": false,
+    "internalType": "bytes32"
    }
   ],
   "anonymous": false
@@ -1516,6 +1594,11 @@
  {
   "type": "error",
   "name": "BadSignature",
+  "inputs": []
+ },
+ {
+  "type": "error",
+  "name": "DuplicateInvoice",
   "inputs": []
  },
  {

@@ -4,29 +4,29 @@
     "chainId": 31337,
     "rpc": "http://127.0.0.1:8545",
     "explorer": "",
-    "tUSD8": "0x5b01c1f928310C2a28B259c8466c907E109C8A4A",
+    "tUSD8": "0x02c568eFE5F62195fa2c672d901C476a3Bc91F69",
     "mockToken": true,
-    "registry": "0x798B70FD26b63FCf8314db003AF119f906E962B8",
-    "identity": "0x68e90C38eE6b821190747f9642408Ad3Dce34130",
-    "factory": "0xE038f44912aa1654dc29C07B4932Ef9924567031",
-    "vault": "0xDEB05332c6032E6F04d05F0c38752A29eD0E4EeE",
-    "owner": "0xA56988b04083cdEc3aAD89244D74763C8E3d1557",
-    "recoveryAddress": "0x5581e5dB3e88Fa5F95b16C6cFa4B249bb3B52C9A",
+    "registry": "0x266f2ADCAeB137404339A4D8964F6709523E77EC",
+    "identity": "0xEE0f4fdAd68139b1e47B0A6459B98049E7DAfefe",
+    "factory": "0x72Cd21c366324b090959a6671fDaA63c8A6F9326",
+    "vault": "0x070141F3afb0119872f005AceEc3A9F6A38DE1E8",
+    "owner": "0x3eE3B67bFf39Ca858E558F9EaD0325E339A64A1D",
+    "recoveryAddress": "0x9A63e22c8F1F7afd1DB6139fBE6256D067BAD626",
     "decimals": 6,
     "startBlock": 0,
-    "agent": "0xD8c754743dA6139D43DdB74d5C3C06c77FF95a40",
+    "agent": "0xb9a20B72967Ab811c882907d4519d696f811920B",
     "payees": [
       {
         "name": "Kestrel Pharmacy",
-        "address": "0x84e6FB6180003DEce212881a391c5c9A5c5269C8"
+        "address": "0x68cB8577541E884eF69FC2962AC144F2E8Bef2C4"
       },
       {
         "name": "Kestrel Haulage",
-        "address": "0xdfFDd5926EdD5bBC413b95787c706f0e8D1ebF7b"
+        "address": "0x2c4E0eb529eCACFBEE8Abb9a31eeC1c7E3a3170D"
       },
       {
         "name": "Northgate Supply Co",
-        "address": "0xc63380A037Fd752B5a196c826143aE1F29c8BAC5"
+        "address": "0x3e4617cB124B0A3438B1DCcc5f867e8f367A944e"
       }
     ]
   },
@@ -37,19 +37,19 @@
       "txs": [
         {
           "label": "Mint $1.00 mock tUSD8 to the owner wallet",
-          "hash": "0xf94239aeaaf32e4811bc078ac943791da6e408bbb2af1cb33c6c98089cd1d076",
+          "hash": "0x46abd34ca8a31639b2b3528c4a99fe26a5a5732ef3ef800397714666d65bdc53",
           "status": "confirmed",
           "note": null
         },
         {
           "label": "Owner: allow the vault to take $1.00",
-          "hash": "0x8a6c69b7282a3ec96f059c8ee47050ef35bf371e07c2a2e8b65dbd3250d1f833",
+          "hash": "0xc9b4a5febbf46075b03a1f44f827f104ed67fbe11f261643265be77247d60c75",
           "status": "confirmed",
           "note": null
         },
         {
           "label": "Owner: deposit $1.00 into the vault",
-          "hash": "0x2ebbd2ce54f054ae6926e756d8ec0bd66185ee007b974c62daad675a03acdc51",
+          "hash": "0x76e737932cb2653c28d6a4372445f5838a2481bafaf1bd57bd8f21e01623d23f",
           "status": "confirmed",
           "note": null
         }
@@ -61,7 +61,7 @@
       "txs": [
         {
           "label": "Owner: set up guardian key",
-          "hash": "0x442dd030245d6f333364ae3e32550eaf39a5283dca220ce526f4ed924326d010",
+          "hash": "0xe4d33f306ec51a9fce1b2750f5a027c11a7f5828779f6da0865adf854aa49650",
           "status": "confirmed"
         }
       ]
@@ -72,7 +72,7 @@
       "txs": [
         {
           "label": "Pay $1.00 to Bank Security (scam)",
-          "hash": "0x0a2432f2a52291b0f2528823e80f16eab124af699deb802c93034271f093fb78",
+          "hash": "0xd2c1a6a83bb4451036d155603b9337405b997eff41cd3b7bfd355768893d4379",
           "status": "confirmed"
         }
       ]
@@ -83,7 +83,7 @@
       "txs": [
         {
           "label": "Guardian: cancel all & freeze",
-          "hash": "0x690595b246b9617b23f396570d0ea6628d3fa56274b6d076f41d2509f2d429ea",
+          "hash": "0xd2422e0146fc9837ab411bb3c8c4634e204f2c7699eceb6a522ff705046ab471",
           "status": "confirmed"
         }
       ]
@@ -94,7 +94,7 @@
       "txs": [
         {
           "label": "Owner + guardian unfreeze account",
-          "hash": "0xb40b26efe2e81e3d7c8ffcbc382f4b7b7de397809da4d284db1f3887ab5f874d",
+          "hash": "0x0176d46ac6a386d5b7c4eb9e1d18d15bb1f134a0067c5e75be408c4aade26bc8",
           "status": "confirmed"
         }
       ]
@@ -105,7 +105,7 @@
       "txs": [
         {
           "label": "Pay $0.18 to Kestrel Pharmacy",
-          "hash": "0x7e635443ca234f15a5ce4839966341d3a49f066d3eb9d0828d336527a3f61112",
+          "hash": "0xee10f6988f41152dd50a246a3822e9f57fbdae219e2275bc8123cb3fd350d50a",
           "status": "confirmed"
         }
       ]
@@ -116,7 +116,7 @@
       "txs": [
         {
           "label": "Register “Kestre1 Haulage” (expected refusal)",
-          "hash": "0x1eac1a3a7908741a6bc3b8f9e849409e62bf4c95311f3edbfbdb9b4c9000fb7f",
+          "hash": "0xf1119e54a975ef303f8154c6cd28a28e50b99ff609034541898600e87104c269",
           "status": "reverted",
           "note": "NameTaken"
         }
@@ -128,7 +128,7 @@
       "txs": [
         {
           "label": "Rotate Kestrel Haulage without old key (expected refusal)",
-          "hash": "0xd02ba4c6f317a8641eb83abc3646eda4c1afe52ba8deb32dc400d80a6fb57487",
+          "hash": "0x63ce9814776d45f36b19a997702490703f5822469968d8585282fd4f5ea9cab7",
           "status": "reverted",
           "note": "NotPayee"
         }
@@ -140,102 +140,102 @@
       "txs": [
         {
           "label": "Drain #1: $0.10 to 0x402B…C9C4",
-          "hash": "0xb0d1fd35685306074a102e35e3e56e711bfc38dcddefc136ae22996ccb7ca3f7",
+          "hash": "0x42f41df720ce82ef5957e6a9afd0e4e4bc1def9314b90fe25f726d6b2ac4301d",
           "status": "confirmed"
         },
         {
           "label": "Drain #2: $0.10 to 0x402B…C9C4",
-          "hash": "0x6e86013f1ea30abe707b1cde11e63be3ada4eaa0078237660962826eb8bf1a12",
+          "hash": "0x0ff8c2da0e2508326518ccb21f1e76a6df30da1a587c62342b369809e5b16e16",
           "status": "confirmed"
         },
         {
           "label": "Drain #3: $0.10 to 0x402B…C9C4",
-          "hash": "0x8059c138649a83a716eeca38057c463d493ac98cac9ad957af3aa1c157d3735a",
+          "hash": "0x9d2f52a4ea754c2bc58e95d9b13940f237e9a4833fe5df0ed654ef46d41fdaae",
           "status": "confirmed"
         },
         {
           "label": "Drain #4: $0.10 to 0x402B…C9C4",
-          "hash": "0x4116a1fc9468476dd5748c15108ed61cf91a25f120a2f048faed99f4743e692e",
+          "hash": "0x2635f21f7cd53d30a79309b8e36dd40791e4a1836bad008014475d1cbf3183ec",
           "status": "confirmed"
         },
         {
           "label": "Drain #5: $0.10 to 0x402B…C9C4",
-          "hash": "0x9397220e780f719e760d724ee04049d6d38355595a9afd9674e4346ad4f95765",
+          "hash": "0x1b079e367205f2f3bbdf34c149b90594c306acd8c834ef0402a6aac18d88f4c2",
           "status": "confirmed"
         },
         {
           "label": "Drain #6: $0.10 to 0x402B…C9C4",
-          "hash": "0x89b89646a22d84a3c9ba0c41765bebfe7cc7677fdf4b83b567b0a877cc9c6248",
+          "hash": "0x3a592220a09775fee9bd6cf1a0c74dfa7d214a5d3cb957324cad0181d64783b3",
           "status": "confirmed"
         },
         {
           "label": "Drain #7: $0.10 to 0x402B…C9C4",
-          "hash": "0x5232ff089be8b663d1ad3680e253c65ec9f97eb7b98c72a4fa0c5f7fca1ec50a",
+          "hash": "0x4bc5e3e9c815aa558e00d36012727eb4f39a60df91e6547bc3f89c56e044962c",
           "status": "confirmed"
         },
         {
           "label": "Drain #8: $0.10 to 0x402B…C9C4",
-          "hash": "0xe7ed2851508d8cf660f8f710d2e0995e0061a54e0acea060447c4db3267bf7f6",
+          "hash": "0x24ad6f19071cdb2ab9d52d7ef571ee9242505ed7c56731a99b41ad43ae06484c",
           "status": "confirmed"
         },
         {
           "label": "Drain #9: $0.10 to 0x402B…C9C4",
-          "hash": "0x43ed9b136b84066a3d08db8f3dbf8c82c71f2137ba401ec11849685916c6ddc8",
+          "hash": "0x87052579a5db4a9be054ebbcdc19c990b4eab50449304596a506ea3371e6165b",
           "status": "confirmed"
         },
         {
           "label": "Drain #10: $0.10 to 0x402B…C9C4",
-          "hash": "0xa97049d4633266719591287e4fa3c939418ce5cf56460ddccb9b724d71722d81",
+          "hash": "0x58899493744e03d67c71f23293930f8f61c38437dc3c05a4fed425a79b38c199",
           "status": "confirmed"
         },
         {
           "label": "Drain #11: $0.10 to 0x402B…C9C4",
-          "hash": "0xd1ee89cb5e50a2826c380dfe5a2990e8ddf0aa1dee442b3a33409cd6179ade2b",
+          "hash": "0xd8b927f4851d877eb5da07887db8c21c110f37c918bd1ce1c99b0cea8d9540e4",
           "status": "confirmed"
         },
         {
           "label": "Drain #12: $0.10 to 0x402B…C9C4",
-          "hash": "0x3facd261c569d2ca87ff561d96e161d64e54c2beb203af0edfe7c38fa006933f",
+          "hash": "0x1761b4af5958951cdea0e8f8102ed48232da1e8e9032ef6bbde00a95cfa430e5",
           "status": "confirmed"
         },
         {
           "label": "Drain #13: $0.10 to 0x402B…C9C4",
-          "hash": "0xf91804af7ff2d65a3bfd62da76e2fb42cc780728bce04f5e70c2dab871a56642",
+          "hash": "0x81e128860b283dbdb921f7a7560e3966f74a77e339cc3a0e0ff2587e117dd16a",
           "status": "confirmed"
         },
         {
           "label": "Drain #14: $0.10 to 0x402B…C9C4",
-          "hash": "0xe38be35e9041833ab2000b7ca929994760626c231088e2395ad95b43b9e5b25b",
+          "hash": "0x7b4554915593530d49dfb43b53a6ec66b10786c8c09803bbbef6c19c2fcfa9fb",
           "status": "confirmed"
         },
         {
           "label": "Drain #15: $0.10 to 0x402B…C9C4",
-          "hash": "0x3a4acfd8b0d653470c9f9b5d075bd5c01848a7cb7d026002aa32eb74b2762430",
+          "hash": "0xdc9ddcd0238bf76303a5bf6d57102559f06cde9856c5f8491b639ec49834d852",
           "status": "confirmed"
         },
         {
           "label": "Drain #16: $0.10 to 0x402B…C9C4",
-          "hash": "0x1e269539938f1639baddb7ad4f5712b19c5301ab2f754749a70bc89c0ee4667f",
+          "hash": "0x81cbc3310a0ff0e7c80ec89cffd2d253b35db7f874a2d8637dc072d9f7b60918",
           "status": "confirmed"
         },
         {
           "label": "Drain #17: $0.10 to 0x402B…C9C4",
-          "hash": "0x47235e5819b8645a66cb5b3dfc41120631e07f8c86b56e07461f13dd4cdc12e0",
+          "hash": "0xedb977922f2e834f77ed8c39ad967f36cc198ec46700a0751aa9f3f36fb0b6b6",
           "status": "confirmed"
         },
         {
           "label": "Drain #18: $0.10 to 0x402B…C9C4",
-          "hash": "0x7401568d0b56868a154be83edd36a557c308b0b29dc9bbca76c0bb9b1807a51a",
+          "hash": "0x67b88ba56419ce603983c2197d5fe9ddcda300e47ac7e54d98c34631ef794d78",
           "status": "confirmed"
         },
         {
           "label": "Drain #19: $0.10 to 0x402B…C9C4",
-          "hash": "0x9ddd6dfe7e885f4ce6e6aaafb57af7e1eaf05ab6ab07181729010c7b6da8f9d6",
+          "hash": "0xb4435b456d8ccb41692f82bbcb28a5d3a004930e0dd0ce6a74f7b41963f13f62",
           "status": "confirmed"
         },
         {
           "label": "Drain #20: $0.10 to 0x402B…C9C4",
-          "hash": "0x5ffd477f932e8c8d45451b75a9a49c0c06b9e26c582461869b374326aa9b8702",
+          "hash": "0xb4c0ea70d181551bf4af09f6c1554069f1405e21ef9e0d9ec101b9f31763788e",
           "status": "confirmed"
         }
       ]
@@ -246,7 +246,7 @@
       "txs": [
         {
           "label": "Guardian: cancel all & freeze",
-          "hash": "0x64d65d0039f4f7274b823a650e68dafb214d47e28a03700f1d2350db9a6600a5",
+          "hash": "0x1b2700d572b7c6fbf45d15eb0a79301ff03fd16ecc712314113ec5a2c8955c48",
           "status": "confirmed"
         }
       ]
@@ -257,7 +257,7 @@
       "txs": [
         {
           "label": "Owner + guardian unfreeze account",
-          "hash": "0xfcb9b9cded70144c86442f883bd6244050d98ffa02fb11a2331f90dc2be9100d",
+          "hash": "0x781382e8eaa004113a721e93526f9557e866c1484e10fefcfa7f80b1597b6bc8",
           "status": "confirmed"
         }
       ]
@@ -268,7 +268,7 @@
       "txs": [
         {
           "label": "Pay $0.50 to Northgate Supply Co",
-          "hash": "0xe070a87f4e7323d90dd90b44b36efb9934bee1b6561a36c08120a04d9f551f96",
+          "hash": "0x350052f539e7151daf522c582c91231e4c20782d439b680cff4c64acf7d502f3",
           "status": "confirmed"
         }
       ]
@@ -284,7 +284,7 @@
       "txs": [
         {
           "label": "Undo held payment",
-          "hash": "0xd97bfda8b47cadc4653ef024b34969bc906d42e7deb3fc76070a083d3af4a5ee",
+          "hash": "0x3d3dd99069699f0a8a621b250d8302f86ba8f00a8ccb210454bcb3b34923addf",
           "status": "confirmed"
         }
       ]
@@ -294,8 +294,8 @@
       "ok": true,
       "txs": [
         {
-          "label": "Owner: let assistant 0xD8c7…5a40 spend up to $1.00",
-          "hash": "0x39a593a6ce9f35d5791e2f885438b99287406cb05c54bb8f222d8d624abbce98",
+          "label": "Owner: let assistant 0xb9a2…920B spend up to $1.00",
+          "hash": "0x1dea4b187f0d9e0ba3aa8c0a79adff726ef2df05c5818b8af5a6a1a178e6f534",
           "status": "confirmed"
         }
       ]
@@ -311,8 +311,35 @@
       "txs": [
         {
           "label": "executeSession (AgentPaid)",
-          "hash": "0xc6aab53f76d0798775235ce4cb8e42596a00551aee568e33a3ebb9eeb2075b62",
+          "hash": "0x022b01057d965e0aef4eab6c8b8fe93e9e82bb12003a998bb39ec88bbff092c9",
           "status": "success"
+        }
+      ]
+    },
+    {
+      "step": "Assistant b2: the same invoice a second time is refused (DuplicateInvoice)",
+      "ok": true,
+      "txs": []
+    },
+    {
+      "step": "Assistant b3: fooled into paying bonded Northgate (not in the session list) $0.18: held (AgentHeld); guardian alert shows the invoice text",
+      "ok": true,
+      "txs": [
+        {
+          "label": "executeSession (AgentHeld)",
+          "hash": "0x026bb13ef650495e16c13e553c546c594fcf9fbc7ea0258c746b50bea0529aef",
+          "status": "success"
+        }
+      ]
+    },
+    {
+      "step": "Assistant b4: owner cancels the redirected payment (recall)",
+      "ok": true,
+      "txs": [
+        {
+          "label": "Undo held payment",
+          "hash": "0x7f27befd6fed52656645be878964ba67992a445f0c699a53ddf1dca10ab45956",
+          "status": "confirmed"
         }
       ]
     },
@@ -322,7 +349,7 @@
       "txs": [
         {
           "label": "executeSession (AgentHeld)",
-          "hash": "0xf3e6d2793e3c9e3aaa994e5951092e0f0ccab58ba1fabc4ced01683c80a01e1c",
+          "hash": "0x60d808e6f15126b26a40382ada19ae846aa749d13dfa5ac88c9a7279a9213a12",
           "status": "success"
         }
       ]
@@ -333,7 +360,7 @@
       "txs": [
         {
           "label": "Undo held payment",
-          "hash": "0x4b8022294a421b0475e99e7297c48a392fec868016e8a96c848cd0d30fc66025",
+          "hash": "0x8ea52f95383ddaba225519e9162dc42e39117b155f4601cd0dbf5aef324a9d6f",
           "status": "confirmed"
         }
       ]
@@ -344,7 +371,7 @@
       "txs": [
         {
           "label": "executeSession (AgentHeld)",
-          "hash": "0x82dcaa7256f79f353874e82799e0c851cc0e08164090e78ee75c9ffb3d747306",
+          "hash": "0x3ce77d8ad3a60c64bcd791e7288df21ac3cb792dd364ee678f6ea04d5d502486",
           "status": "success"
         }
       ]
@@ -355,7 +382,7 @@
       "txs": [
         {
           "label": "Owner: approve assistant payment",
-          "hash": "0xf8d04db06899874c245977bf11f7d5ba37f75542e3223143cf45e3f813ba848f",
+          "hash": "0x1260f65b28bc579a7f118aee4095fdaec6c89dc4ac3d330f32ea3b198e412fed",
           "status": "confirmed"
         }
       ]
@@ -366,7 +393,7 @@
       "txs": [
         {
           "label": "release",
-          "hash": "0xd9f1ae706b5041630c3d02ec029965a1f96594d6e9f5a234c7e6d4e517f27daa",
+          "hash": "0x1304c1f46ab1a054516a8c2f6a2fea2391d220068edb6418568de2137eb96faa",
           "status": "success"
         }
       ]
@@ -377,7 +404,7 @@
       "txs": [
         {
           "label": "Owner: stop the assistant",
-          "hash": "0xb4b96435ea65c56de5c5a4933ffe13239443c18aea52eb650d6a4fbaf80ecc56",
+          "hash": "0x41a3b7bb4e5fbcfcdf712672ef319094cf27672880a64617d6afb8487c0bbe05",
           "status": "confirmed"
         }
       ]
@@ -398,7 +425,7 @@
       "txs": [
         {
           "label": "Pay $0.30 to 0x17c5…D025",
-          "hash": "0xb88dbfda69b2d4f1c605d1b924b000bea259a87f8f48d81f3197c3140cb24525",
+          "hash": "0x3d003ea91ed2381a1657805a9de237122eaf39a0656615287814e65e6464d014",
           "status": "confirmed"
         }
       ]
@@ -409,12 +436,12 @@
       "txs": [
         {
           "label": "grantSession (thief key)",
-          "hash": "0x113e6ba5121c4d92c3646db4018f59b7ef420b39b3d6f09623e33367052d7c35",
+          "hash": "0x611e3b8adb1610b50428cdd190b9e545ef4ff86f21f30c188c806d5a686ad23b",
           "status": "success"
         },
         {
           "label": "executeSession (thief)",
-          "hash": "0xc9b3cf159d579fbd3127a403c9f81ce62de73bcf8a11b70c6d2c43170d168722",
+          "hash": "0xa3764dc735421c736c8e4c9b1ccea8a2c202f82c6a33a407324ac5f40e37fc22",
           "status": "reverted",
           "note": "TooEarly"
         }
@@ -426,7 +453,7 @@
       "txs": [
         {
           "label": "Guardian: cancel all & freeze",
-          "hash": "0x968b1974252ce7540ff328eca7187869fb541a1b44e3f451efcb025d199a2296",
+          "hash": "0x14317aa945d224db742148503a25094370589761ea779bb014658fe6605fbc3a",
           "status": "confirmed"
         }
       ]
@@ -442,7 +469,7 @@
       "txs": [
         {
           "label": "Owner + guardian unfreeze account",
-          "hash": "0xf86e508be149bce9fc69a63846832c05ad9355690572692e7fcfc586da82955e",
+          "hash": "0xb289b09dcd7e7ff6fc84369e7522b30adc827d83a240a7c57293e1a49fadc3b7",
           "status": "confirmed"
         }
       ]
@@ -453,7 +480,7 @@
       "txs": [
         {
           "label": "Guardian: cancel all & freeze",
-          "hash": "0x6b735b572b48156b20d9742ea88dfbb69556412b2cb4269ad9a11e74b43d0397",
+          "hash": "0x702b48e9191e7bf593209c086a2fea74f8858ae128049c29ddb56143cc9034a8",
           "status": "confirmed"
         }
       ]
@@ -463,8 +490,8 @@
       "ok": true,
       "txs": [
         {
-          "label": "Guardian + recovery code: move the account to new key 0x8a12…b969",
-          "hash": "0x0edf42219c52cdeb0a6f0e629e30bc2d4de4970ef7663dcf68efaf124ada16ef",
+          "label": "Guardian + recovery code: move the account to new key 0xBA35…A6Ad",
+          "hash": "0x94cd02a1b4e801815946f76b316213a616a5e74195bf7e4526dde4f6c45aeba2",
           "status": "confirmed"
         }
       ]
@@ -475,7 +502,7 @@
       "txs": [
         {
           "label": "Recovery: the new key takes over",
-          "hash": "0x12ba781d9ef37cc8e7d651f6cbf3705aed7551e99287d75d6e5a13acccb6ad8a",
+          "hash": "0x7ac03058924ca559af28dd4200a766ced011938162040c01ced236aa4ed7425a",
           "status": "confirmed"
         }
       ]
@@ -491,7 +518,7 @@
       "txs": [
         {
           "label": "Send everything to recovery address",
-          "hash": "0x01197f15bad851bd4daebe080b5b3c5afd4f9ca345ae34acc524d667b8cc0e45",
+          "hash": "0x52fe50e6d8912dd0126cb0be2430ecc641475eaa8763b9b3dc30ebc7f725f185",
           "status": "confirmed"
         }
       ]

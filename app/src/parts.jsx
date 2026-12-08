@@ -1,4 +1,5 @@
-import { ready, nameOf, short, fmt, clock, left, useNow } from './lib'
+import { useEffect, useState } from 'react'
+import { ready, nameOf, short, fmt, clock, left, useNow, invoiceOf } from './lib'
 
 export function NotConnected() {
   if (ready) return null
@@ -25,6 +26,21 @@ export function HeldList({ items, action, empty = 'Nothing is waiting.' }) {
       ))}
     </ul>
   )
+}
+
+// What the assistant read before an agent payment, checked against the fingerprint (invoiceHash) the vault logged.
+export function InvoiceSource({ id, hash }) {
+  const [inv, setInv] = useState(null)
+  useEffect(() => { let on = true; invoiceOf({ id, hash }).then(v => on && setInv(v), () => {}); return () => { on = false } }, [id, hash])
+  if (!inv) return null
+  return <div className="invoice">
+    <p className="muted">What your assistant read:</p>
+    {inv.text != null ? <pre>{inv.text}</pre> : <p className="muted">(The text is on the assistant's computer, not this phone.)</p>}
+    <p className={`hint ${inv.text == null ? '' : inv.ok ? 'ok' : 'bad'}`}>
+      {inv.text == null ? 'This text is fingerprinted on-chain' : inv.ok ? 'This text is fingerprinted on-chain ✓ It is exactly what the assistant read.' : "This text does NOT match the on-chain fingerprint."}
+      {' '}<span className="mono">{short(inv.hash)}</span>
+    </p>
+  </div>
 }
 
 export function Status({ msg }) {

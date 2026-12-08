@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { isHex } from 'viem'
 import { ready, pub, vaultAlerts, waitingSessions, fmt, clock, nameOf, usePoll, useNow, heldPayments, readVault, guardianCancelAll, guardianUnfreeze, guardianPkHash, guardianSeed, setGuardianSeed, setupGuardian, recoverOwner, finishRecovery, short, why } from './lib'
-import { HeldList, NotConnected, Status } from './parts'
+import { HeldList, InvoiceSource, NotConnected, Status } from './parts'
 
 export default function Guardian() {
   const [held, , reload] = usePoll(heldPayments)
@@ -139,6 +139,7 @@ const SAY = {
 // Watches the vault while this screen is open: an undo window only helps if someone hears about the payment.
 function Alerts() {
   const [text, setText] = useState('')
+  const [invoices, setInvoices] = useState([]) // invoiceHash of each new assistant hold: show what it read
   const [perm, setPerm] = useState(typeof Notification === 'undefined' ? 'unsupported' : Notification.permission)
   const [armed, setArmed] = useState(false)
   const audio = useRef(null), from = useRef(null)
@@ -153,6 +154,7 @@ function Alerts() {
         if (!evs.length) return
         const msg = evs.map(e => SAY[e.eventName](e.args)).join(' ')
         setText(msg)
+        setInvoices(evs.filter(e => e.eventName === 'AgentHeld').map(e => e.args.invoiceHash))
         if (typeof Notification !== 'undefined' && Notification.permission === 'granted') new Notification('Holdfast guardian', { body: msg })
         const ctx = audio.current, o = ctx?.createOscillator()
         if (o) { o.frequency.value = 880; o.connect(ctx.destination); o.start(); o.stop(ctx.currentTime + 0.25) }
@@ -171,5 +173,6 @@ function Alerts() {
     {!armed && <button type="button" className="small" onClick={turnOn}>Turn on alerts (notification and sound)</button>}
     {perm === 'denied' && <p className="hint bad">Notifications are blocked in this browser. Alerts still show here.</p>}
     <p className="big" role="alert" aria-live="assertive">{text}</p>
+    {invoices.map(h => <InvoiceSource key={h} hash={h} />)}
   </div>
 }

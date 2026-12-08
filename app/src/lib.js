@@ -148,7 +148,7 @@ const PAY = { Pay: [{ name: 'to', type: 'address' }, { name: 'amount', type: 'ui
 const RECALL = { Recall: [{ name: 'id', type: 'uint256' }, { name: 'nonce', type: 'uint256' }] }
 const UNFREEZE = { Unfreeze: [{ name: 'nonce', type: 'uint256' }, { name: 'deadline', type: 'uint256' }] }
 const SETTINGS = { Settings: [{ name: 'instantCap', type: 'uint256' }, { name: 'recallWindow', type: 'uint256' }, { name: 'guardianPkHash', type: 'bytes32' }, { name: 'recoveryAddress', type: 'address' }, { name: 'nonce', type: 'uint256' }, { name: 'deadline', type: 'uint256' }] }
-const GRANT = { GrantSession: [{ name: 'key', type: 'address' }, { name: 'budget', type: 'uint256' }, { name: 'expiry', type: 'uint256' }, { name: 'nonce', type: 'uint256' }, { name: 'deadline', type: 'uint256' }] }
+const GRANT = { GrantSession: [{ name: 'key', type: 'address' }, { name: 'budget', type: 'uint256' }, { name: 'expiry', type: 'uint256' }, { name: 'payees', type: 'address[]' }, { name: 'nonce', type: 'uint256' }, { name: 'deadline', type: 'uint256' }] }
 const REVOKE = { RevokeSession: [{ name: 'key', type: 'address' }, { name: 'nonce', type: 'uint256' }, { name: 'deadline', type: 'uint256' }] }
 const APPROVE = { Approve: [{ name: 'id', type: 'uint256' }, { name: 'nonce', type: 'uint256' }] }
 const RESCUE = { Rescue: [{ name: 'nonce', type: 'uint256' }, { name: 'deadline', type: 'uint256' }] }
@@ -209,9 +209,10 @@ export async function vaultAlerts(fromBlock, toBlock) {
   const logs = await pub.getContractEvents({ address: D.vault, abi: vaultAbi, fromBlock, toBlock })
   return logs.filter(l => ALERTS.includes(l.eventName))
 }
-export async function grantSession(key, budget, expiry) {
-  const m = { key, budget, expiry: BigInt(expiry), nonce: freshNonce(), deadline: soon() }
-  const r = await run(`Owner: let assistant ${short(key)} spend up to ${fmt(budget)}`, 'grantSession', [m.key, m.budget, m.expiry, m.nonce, m.deadline], await ownerSign(GRANT, m))
+// `payees`: the only addresses the assistant may pay at once; anyone else waits for the owner's OK.
+export async function grantSession(key, budget, expiry, payees) {
+  const m = { key, budget, expiry: BigInt(expiry), payees, nonce: freshNonce(), deadline: soon() }
+  const r = await run(`Owner: let assistant ${short(key)} spend up to ${fmt(budget)}`, 'grantSession', [m.key, m.budget, m.expiry, m.payees, m.nonce, m.deadline], await ownerSign(GRANT, m))
   localStorage.setItem(storeKey('agentKey'), key)
   return r
 }
@@ -224,6 +225,16 @@ export async function approveHeld(id) {
   const nonce = freshNonce()
   const r = await run('Owner: approve assistant payment', 'approve', [id, nonce], await ownerSign(APPROVE, { id, nonce }))
   return Number(r.events.find(e => e.eventName === 'Approved').args.releaseAt)
+}
+// The text the assistant read before a payment. The agent saves it as agent/out/invoices/<invoiceHash>.txt (vite dev
+// serves it at /agent/invoices/); `ok` = its keccak256 equals the invoiceHash the vault logged. By held id or by hash.
+export async function invoiceOf({ id, hash }) {
+  hash ??= (await pub.getContractEvents({ address: D.vault, abi: vaultAbi, eventName: 'AgentHeld', args: { id }, fromBlock: BigInt(D.startBlock || 0) })).at(-1)?.args.invoiceHash
+  if (!hash) return null
+  const r = await fetch(`/agent/invoices/${hash}.txt`).catch(() => null)
+  if (!r?.ok || /html/.test(r.headers.get('content-type') || '')) return { hash, text: null }
+  const bytes = new Uint8Array(await r.arrayBuffer())
+  return { hash, text: new TextDecoder().decode(bytes), ok: keccak256(bytes) === hash }
 }
 // ERC-8004 link from the registry: { linked, agentId, live }
 export async function agentOf(address) {

@@ -1,0 +1,14 @@
+{
+  "name": "holdfast-drill",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=24" },
+  "scripts": {
+    "setup": "node setup.mjs",
+    "start": "node server.mjs",
+    "test:local": "node local-test.mjs"
+  },
+  "dependencies": {
+    "viem": "^2.58.10"
+  }
+}

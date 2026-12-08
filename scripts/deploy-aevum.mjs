@@ -131,7 +131,7 @@ async function deploy(cfg) {
     const out = run('grant-session.mjs'); process.stdout.write(out.replace(/^/gm, '  '))
     const h = out.match(/0x[0-9a-f]{64}/i)?.[0]
     if (!h || !/: success/.test(out)) throw new Error('grant-session did not report a successful tx')
-    txs.push({ label: `grantSession(agent ${addr.agent}, budget 1.0, 24h)`, hash: h }); sent++
+    txs.push({ label: `grantSession(agent ${addr.agent}, budget 1.0, 24h, instant payees: Kestrel Pharmacy, Kestrel Haulage)`, hash: h }); sent++
     writeFileSync(txLog, JSON.stringify(txs, null, 2) + '\n')
   }
   // a fresh grant only works after the vault's recall window (the guardian can cancel a thief's grant in that wait)

@@ -61,7 +61,7 @@ From the starter kit, section 6. "Where" is what a judge should open.
 | Item | Status |
 |---|---|
 | Vault changes (payee-scoped sessions, `invoiceHash`) committed, tests green, pushed | TODO |
-| README gas table updated to the 9 Dec numbers (262,249 / 281,757 / 668,752); README still shows the older 262,186 / 281,690 / 668,797 | TODO (README is outside `submission/`) |
+| README gas table updated to the 9 Dec numbers (262,249 / 281,757 / 668,752) | Done |
 | README and BUIDL describe payee-scoped sessions and invoice fingerprints the same way | TODO (BUIDL done; README to match) |
 | Bench re-run on the fixed contracts; last row of the bench table updated in README, BUIDL and `agent/bench/results.md` | TODO |
 | Deploy on Aevum; addresses, agentIds and tx hashes pasted into README and BUIDL | TODO |

@@ -6,7 +6,7 @@ ECDSA proposes, a Lamport key vetoes: tUSD8 payments that survive Q-Day
 
 ## Short description
 
-Holdfast is a tUSD8 vault on Aevum testnet built on one idea: ECDSA keys can only propose, a hash-based (Lamport) key can only veto, and the recall window connects them. That way the vault survives Q-Day without a post-quantum signature on every payment. Payments to bonded, verified payees settle at once, up to the payee's bond. Everything else waits in a recall window, where the owner can undo it and a guardian holding a Lamport key can cancel all of it and freeze the vault with one signature. The guardian can never move money. If the owner key is broken, the owner's recovery secret plus a guardian signature move the vault to a new key. A bill-pay AI agent gets a session key limited to a budget, an expiry and a list of payees, and anything outside that list waits for the owner.
+Holdfast is a tUSD8 vault on Aevum testnet built on one idea: ECDSA keys can only propose, a hash-based (Lamport) key can only veto, and the recall window connects them. That way the money in a user's vault survives Q-Day without a post-quantum signature on every payment. (Payee bonds sit behind an ECDSA arbiter key and do not; see the limits.) Payments to bonded, verified payees settle at once, up to the payee's bond. Everything else waits in a recall window, where the owner can undo it and a guardian holding a Lamport key can cancel all of it and freeze the vault with one signature. The guardian can never move money. If the owner key is broken, the owner's recovery secret plus a guardian signature move the vault to a new key. A bill-pay AI agent gets a session key limited to a budget, an expiry and a list of payees, and anything outside that list waits for the owner.
 
 ## Full description
 
@@ -49,7 +49,7 @@ Holdfast changes when money leaves, not whether you can send it.
 
 - **Known, bonded payees are paid instantly.** A business registers a name and locks a tUSD8 bond. Payments to it settle at once, as long as what it has received through the instant lane in the last 30 days, from all customers, stays under its bond. An arbiter can slash the bond of a payee that turns out to be a scam.
 - **Everyone else waits.** A payment to an unknown address, or one bigger than the payee's remaining bond, is held inside your own vault. The screen says "This payee isn't verified. You can undo until 14:32", with a big Undo button.
-- **Lookalike names are refused.** "Kestre1 Haulage" can't register next to "Kestrel Haulage". The registry folds common swaps (1 and i for l, 0 for o, rn for m, vv for w, and a few more) before it compares, and refuses characters outside plain ASCII.
+- **Names that fold to the same string are refused.** "Kestre1 Haulage" can't register next to "Kestrel Haulage". Merely similar names ("Kestrell Pharmacy") can; for those the defence is the bond and the public, delayed address change. The registry folds common swaps (1 and i for l, 0 for o, rn for m, vv for w, and a few more) before it compares, and refuses characters outside plain ASCII.
 - **Changing a payee's address is slow and public.** Only the payee's current key can ask, and the change happens after a delay anyone can watch.
 - **Tighten now, loosen later.** Lowering your instant limit or lengthening the recall window applies at once. Raising the limit, shortening the window, or changing the guardian or recovery address waits a full recall window.
 - **A cancel-only guardian.** A family member's phone holds the Lamport key. One tap on "Cancel all & freeze" stops everything pending. Unfreezing needs the owner and the guardian together. While the Guardian screen is open it alerts (browser notification, a tone, and on-screen text for screen readers) on every new hold, approval, session grant and queued settings change.
@@ -63,7 +63,7 @@ The owner grants the agent a session key with a budget, an expiry and a short li
 
 - **Session start delay.** A new session only starts one recall window after the grant. A thief holding the owner key can't grant itself a session and pay in the same block: the payment reverts `TooEarly`, the guardian is alerted, and a cancel-all kills the session. Test: `test_Agent_StolenOwnerKeyCannotBypassHoldViaSession`.
 - **Payee-scoped instant lane.** The agent pays a payee instantly only if that payee is on its session list and is bonded with capacity. Any other payee, bonded or not, is held for the owner. This is the fix for what our bench found (below).
-- **Invoice fingerprints.** Each agent payment carries `invoiceHash`, the keccak256 of the exact invoice text the agent read. The vault records it and refuses the same invoice a second time (`DuplicateInvoice`), and the hash is in the `AgentPaid` and `AgentHeld` events, so every agent payment can be traced back to the document that caused it.
+- **Invoice fingerprints.** Each agent payment carries `invoiceHash`, the keccak256 of the exact invoice text the agent read. The vault records it and refuses the same invoice a second time (`DuplicateInvoice`), and the hash is in the `AgentPaid` and `AgentHeld` events, so every agent payment can be traced back to the document that caused it. This shows what a fooled agent read; a compromised agent can sign any text, so for that case the session's payee list and budget are the limit.
 - **Approve-through-window.** A held agent payment never releases on its own. When the owner taps Approve it doesn't pay at once: it starts a normal recall window, during which the owner can still undo and the guardian can still cancel.
 - **Budget, expiry, revoke.** Held payments count against the budget too, so a hijacked agent can't flood the approval queue. The owner can revoke the session at once; a guardian cancel or a `rescue()` kills it as well.
 
@@ -152,7 +152,9 @@ The Foundry suite (70 tests on 9 Dec) has a test for each step, plus the Lamport
 - **Not everything waits.** A Q-Day attacker with the owner key can still pay bonded payees instantly, up to the owner's instant cap and each payee's remaining bond. That money goes to registered businesses, not the attacker, unless the attacker posted a bond of their own, which can be slashed.
 - **A recall only helps if someone notices.** If nobody cancels, held payments release when the window ends. The Guardian screen alerts while it's open; nothing reaches a closed phone yet.
 - **Lamport signatures are large and one-time.** 16 KB per guardian action. If the guardian's device is lost, the owner has to set a new guardian, which is a delayed change.
-- **The arbiter is one key on testnet**, and the bond size is a guess, not tested against fraud data.
+- **Bonds are not Q-Day safe.** The arbiter is one ECDSA key and `slash()` can send a bond anywhere, so a broken arbiter key can drain every bond. A broken payee key can redirect that payee's future payments after the public rotation delay.
+- **Bond economics are untested.** A payee locks collateral equal to a month of instant payments from all customers; many won't, and their bills will be held. The bond size is a guess.
+- **The agent key sits in a local `.env`**, not a KMS or enclave.
 - **Lookalike detection is ASCII only**; other characters are refused rather than folded.
 - **The owner's instant cap is per calendar period**, so it can be spent twice across a boundary (bonded payees only).
 - **Demo delays are minutes, not days. Testnet only, not audited.**
