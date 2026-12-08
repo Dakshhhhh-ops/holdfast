@@ -1,68 +1,79 @@
 # Submission checklist: Aevum Builder Challenge #1
 
-Deadline: 11 Dec 2026, 08:00 UTC (16:00 HKT). Submissions are final at the deadline.
+Deadline: **11 Dec 2026, 08:00 UTC (16:00 HKT). Late submissions are not accepted.** Judging 12 to 14 Dec, winners 15 Dec 06:00 UTC.
 
-Sources:
-- [O] Official page: https://qday.io/builder-challenge (summarised in `docs/aevum.md`)
-- [A] CompeteHub listing: https://www.competehub.dev/en/competitions/dorahacksqday
-- [K] Aevum starter kit: https://github.com/qday-io/aevum-starter-kit (ERC-8004 and 4337 advice, see `docs/erc8004.md`)
-- [C] DoraHacks page https://dorahacks.io/hackathon/qday (blocks automated fetches; check [C] items by hand)
+Source for every item: the organisers' starter kit, "Aevum Builder Challenge #1 Starter Guide - V2" (sections 5 to 7). Statuses were checked against the repo on 9 Dec 2026; the command or file behind each one is in the "How checked" column. Re-check anything marked TODO on the day.
 
-## Required
+Status key: **done** (checked and true now), **TODO** (ours to do), **blocked** (waiting on something outside the repo, named in the row).
 
-| # | Requirement | Status | Source |
+## Pre-submit checklist (starter kit, section 5)
+
+| # | Item | Status | How checked / what's left |
 |---|---|---|---|
-| 1 | Public GitHub repo with clean, readable code (github.com/Dakshhhhh-ops/holdfast set to public) | TODO | [O] |
-| 2 | Contracts deployed on Aevum testnet; all settlement uses tUSD8 on Aevum | TODO | [O] |
-| 3 | Evidence of QDay infrastructure: our contracts on Aevum, real tUSD8, links to QDay's ERC-8004 Identity Registry `0xF45E7f39Caba1d2055f613970575a7e7069636Be` | TODO | [O], [K] |
-| 4 | Working demo: hosted app URL, prototype, or Docker image | TODO | [O] |
-| 5 | Documentation: problem, architecture, core workflows, technologies (README + `docs/`) | TODO | [O] |
-| 6 | Proof of live execution: tx hashes, explorer links, visible state changes, in README and BUIDL | TODO | [O] |
-| 7 | All core building between 16 Nov and 11 Dec | TODO | [O] |
-| 8 | Solo or team of 2 to 4 formed before the event, all listed on the BUIDL | TODO | [O] |
-| 9 | BUIDL created on DoraHacks and submitted to the qday hackathon before the deadline | TODO | [C] |
-| 10 | If top 5: at least one team member on the Demo Day call for a 3 to 5 minute live demo | TODO | [O] |
+| 1 | Submitted before the deadline ("submit early; portals get slow at the end") | TODO | Paste sheet: `submission/dorahacks-form.md`. Aim for 10 Dec. |
+| 2 | Repo is public and opens in a logged-out browser | done (public); TODO (logged-out check) | `gh repo view Dakshhhhh-ops/holdfast` returns `"visibility":"PUBLIC"`. Open it once in a private window before submitting. |
+| 3 | No private keys, `.env` files or API keys in the repo or commit history | done, re-check after the last push | `git ls-files` lists only `.env.example` files (empty values; `relayer/.env.example` has the placeholder `0x_relayer_private_key_funded_with_tQDAY`). `git log --all --diff-filter=A --name-only` shows no `.env` ever added. `git log --all -p` searched for key-like names with 64-hex values, hard-coded `privateKeyToAccount('0x…')`, mnemonics and the anvil default key: no hits. The only 64-hex "seed" in history is the Lamport test vector in `contracts/test/vectors.json`. The local `.env` and `agent/.env` exist and are ignored (`git check-ignore`). Re-run these after the final commits; uncommitted work by other agents (`render.yaml`, `Dockerfile`, `drill/`) hasn't been checked in history yet. |
+| 4 | README lets a stranger run the project | done, TODO (clean-clone run) | README has a Quickstart (install, `forge test`, `local-e2e`, deploy dry run, deploy) and links `docs/setup.md`. README is 155 lines / 2,424 words. `forge test` passes on the working tree: 70 passed, 0 failed (9 Dec, run with scratch `--out`). Still to do: one run from a fresh clone, plus `node scripts/local-e2e.mjs`, which I didn't run. |
+| 5 | Contract/app deployed on the official testnet (Aevum, chain 44005), not another network | TODO | No `docs/deployment.md` yet, and `app/src/deployments.json` has empty addresses (`chainId: 0`). Run `node scripts/deploy-aevum.mjs` with funded keys. Blocked on faucet funds if the deployer hasn't got 5 tQDAY + 5 tUSD8 (Discord `/faucet`). |
+| 6 | Demo video link works without login | TODO / optional | No video yet. Not required by the deliverables (top 5 present live), but if we add a link it must open in a private window. Plan: `submission/video-plan.md`. |
+| 7 | All team members are listed and registered | TODO | `submission/buidl.md` "Team" is still TODO. Every member needs a DoraHacks account, registration for the hackathon, and a place on the BUIDL. |
 
-No video upload is required by the official page; the finalist round is a live call. A recorded walkthrough is optional, and only worth it if it's ready well before the deadline.
+## Technical deliverables (section 5)
+
+| # | Deliverable | Status | Evidence / what's left |
+|---|---|---|---|
+| 8 | Open source codebase: public GitHub repo with clean, readable code | done | Public repo, MIT `LICENSE` at the root ("MIT License, Copyright (c) 2026 Holdfast contributors"). Uncommitted vault changes (payee-scoped sessions, invoice hash) must be committed and pushed before the deadline. |
+| 9 | Aevum integration: evidence the app uses QDay infrastructure (contracts, ERC-8004, QDay dapps) | TODO (blocked on #5) | Real tUSD8 `0x4565…3483` and QDay's ERC-8004 Identity Registry `0xF45E…36Be` are wired in, but the evidence judges want is our own contract addresses and tx hashes on the Aevum explorer, which come from the deploy. Then fill the README "Proof of live execution" table and the BUIDL "What is live on Aevum" table. |
+| 10 | Live deployment: a functional demo, prototype interface, or a packaged Docker image | TODO | Other agents are adding `.github/workflows/pages.yml` (static app), `render.yaml` (relayer) and `Dockerfile` + `docker-compose.yml` (local chain image). None are committed yet. Need one of: a hosted app URL that works on a phone against Aevum, or the Docker image documented in the README. |
+
+## Documentation and presentation (section 5)
+
+| # | Deliverable | Status | Evidence / what's left |
+|---|---|---|---|
+| 11 | Project documentation: problem, system architecture, core workflows, technologies | done | README (problem, "Why it survives Q-Day", "How it works" with a mermaid flow, bench, limits); `docs/architecture.md` (contracts, EIP-712 messages, sequence diagrams); `docs/setup.md`; `docs/threat-model.md` (limits, roadmap); `docs/erc8004.md`; `docs/aevum.md`. `docs/api.md` is new and uncommitted. |
+| 12 | Video pitch and demo: top 5 give a 3 to 5 minute live demo on a video call | TODO (only if we're top 5) | Run sheet: `submission/live-call.md`; full script `docs/demo-script.md`. Needs a rehearsal on the Aevum deployment. |
+
+## Rules and eligibility (section 7, section 1)
+
+| # | Rule | Status | Evidence |
+|---|---|---|---|
+| 13 | All code developed in the build window (16 Nov to 11 Dec) | done | First commit 8 Dec 2026 22:09 IST; all 19 commits are from 8 to 9 Dec. |
+| 14 | Smart contracts run on Aevum testnet with test tokens only | TODO (blocked on #5) | Deploy script checks the RPC is chain 44005 and uses real tUSD8. MockTUSD8 is only for local runs. |
+| 15 | Solo or a team of 2 to 4 | TODO | Confirm and list the team (#7). |
+| 16 | Commits by the team only, no tool attribution | done | `git log` authors: Dakshhhhh-ops only (19 commits); no `Co-authored-by` trailers; no mention of AI tools in tracked files (`git grep`). |
 
 ## Judging (100 points) and where we cover it
 
-| Criterion | Points | Holdfast evidence | Where judges see it |
+From the starter kit, section 6. "Where" is what a judge should open.
+
+| Criterion | Pts | What they ask for | Where |
 |---|---|---|---|
-| Innovation and originality | 20 | Bond-capped instant lane; cancel-only Lamport guardian with chained one-time keys; O(1) epoch cancel; agent allowed to be fooled because the vault holds its mistakes | BUIDL "What Holdfast does", demo beats 4 and 6 |
-| User experience and presentation | 15 | Phone-first app, large type, one action per screen, plain-language result cards, big Undo, one-button guardian, no gas token | Live call, `app/screens/` |
-| Technical quality and platform integration | 15 | Aevum + real tUSD8, Shanghai EVM, EIP-712, Lamport on chain, 31-slot capacity buffer, QDay ERC-8004 link with checks, forge tests, browser e2e | `docs/architecture.md`, `docs/erc8004.md`, tests |
-| Real-world utility | 15 | Bank-impersonation and "safe account" scams, supplier bank-change fraud, everyday bills still instant, bill-pay agent for small businesses | BUIDL "The problem", beats 1, 2, 6 |
-| Safety, trust and controls | 15 | Recall window, guardian freeze, owner + guardian unfreeze, rescue only to recovery address, delayed loosening, session budget / expiry / revoke, owner approval for unverified agent payees, authorised and rate-limited relayer | `docs/threat-model.md`, beats 1, 4, 6 |
-| A clear, well-structured demo | 10 | 6 beats in ~4:30, each ending on an explorer tx, two screens, 60-second fallback | `docs/demo-script.md` |
-| Documentation | 10 | README, architecture, threat model, ERC-8004 note, chain facts, spec | `docs/` |
+| Innovation and originality | 20 | Novel concept beyond templates; creative, non-trivial use of agents and agentic payments | README "Why it survives Q-Day"; "When the model is fooled" bench; BUIDL "The bill-pay agent and its session" |
+| User experience and presentation | 15 | Intuitive UI, fast onboarding, accessible, clear status and errors on any device; clear pitch | `app/screens/`, live call, plain result cards, guardian alerts with `aria-live` |
+| Technical quality and platform integration | 15 | Smart accounts, scoped sessions, budgets, expiry; well-tested; retries, idempotency, async failures | Sessions with budget, expiry, payee list, start delay; `invoiceHash` refuses duplicate bills; 70 Foundry tests; `local-e2e`; relayer waits for each receipt and refuses calls that fail estimation. Gap: no ERC-4337 smart account (reason in README / `docs/erc8004.md`). |
+| Real-world utility and market potential | 15 | Validated problem, clear audience, willingness to pay, distribution plan, path to mainnet | FBI 2024 figures in README. Gap: no distribution or pricing plan written anywhere (see "Still unmet"). |
+| Safety, trust and controls | 15 | Least-privilege sessions, budget caps, secure key storage, injection protection; audit trails, receipts, easy revoke/approve | Payee-scoped sessions, budget, revoke, approve-through-window, guardian cancel-all, bench result, events with invoice hash, explorer links per tx. Gap: agent key is a plain env var, not KMS or an enclave. |
+| A clear, well-structured demo | 10 | Reliable, reproducible testnet demo with on-chain activity and agent execution; core flow plus failure handling in the time limit | `docs/demo-script.md` (2:55, Q-Day first, 60-second fallback); `submission/live-call.md` |
+| Documentation | 10 | README with setup, architecture diagrams, API references; integrations, assumptions, limits, roadmap | README, `docs/`; API reference in `docs/api.md` (uncommitted) |
 
-## Before submitting
-
-| Item | Status |
-|---|---|
-| BUIDL text filled from `submission/buidl.md`, all TODOs replaced | TODO |
-| Contract addresses and payee/agent agentIds pasted into BUIDL and README | TODO |
-| Tx table filled for all 6 demo steps, each with an explorer link | TODO |
-| Demo URL live and tested on a phone | TODO |
-| Agent run on Aevum: `agent/out/log.jsonl` has all four outcomes with hashes | TODO |
-| `forge test` passes on a clean clone | TODO |
-| `node scripts/local-e2e.mjs` passes | TODO |
-| No secrets in repo (`.env` ignored, relayer, owner and agent keys not committed) | TODO |
-| The owner key shown on screen is a throwaway testnet key | TODO |
-
-## Before the live call (if top 5)
+## Before submitting (our own list)
 
 | Item | Status |
 |---|---|
-| Rehearsed `docs/demo-script.md` end to end on Aevum, timed under 5:00 | TODO |
-| Fresh payee capacity and owner cap after rehearsal (re-seed or short `CAP_WINDOW`) | TODO |
-| Relayer and Ollama running, model warmed with `npm run dry-run` | TODO |
-| Screen share tested with the app and terminal side by side | TODO |
-| 60-second fallback rehearsed once | TODO |
+| Vault changes (payee-scoped sessions, `invoiceHash`) committed, tests green, pushed | TODO |
+| README gas table updated to the 9 Dec numbers (262,249 / 281,757 / 668,752); README still shows the older 262,186 / 281,690 / 668,797 | TODO (README is outside `submission/`) |
+| README and BUIDL describe payee-scoped sessions and invoice fingerprints the same way | TODO (BUIDL done; README to match) |
+| Bench re-run on the fixed contracts; last row of the bench table updated in README, BUIDL and `agent/bench/results.md` | TODO |
+| Deploy on Aevum; addresses, agentIds and tx hashes pasted into README and BUIDL | TODO |
+| Agent run on Aevum: `agent/out/log.jsonl` has paid, held and refused outcomes with hashes | TODO |
+| Hosted app tested on a phone, logged out | TODO |
+| The owner key shown in the Q-Day beat is a throwaway testnet key | TODO (confirm after deploy) |
+| No TODO left in the pasted BUIDL text | TODO |
+| History secret scan re-run after the final push (#3) | TODO |
 
-## Open questions (check on the DoraHacks page by hand)
+## Still unmet (needs a decision, not just time)
 
-- Whether DoraHacks has a video field anyway, despite the official page not asking for one. [C]
-- Exact Demo Day date and time for the finalist call. [O] gives no date.
-- Whether "verified source code" on the explorer is expected. The explorer may not support verification yet (`docs/aevum.md`); link the GitHub source either way.
+- **Live deployment and proof of execution.** Nothing is on Aevum yet. This is the biggest gap: the judging asks for live on-chain activity, and two deliverables depend on it.
+- **Market and distribution.** The utility criterion asks about willingness to pay, a distribution plan and a path to mainnet. We have the problem and the audience, but no paragraph on who pays (for example: payee bond fees, a per-vault fee for families, or bill-pay for small firms) or how it reaches users. One short section in the README and BUIDL would cover it.
+- **Secure key storage for the agent.** The criteria name KMS or enclaves; the agent key sits in `agent/.env`. Either say this plainly in limits (the session caps the damage) or add it to the roadmap.
+- **Team details** for the BUIDL and DoraHacks registration.
