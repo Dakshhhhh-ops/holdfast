@@ -1,0 +1,20 @@
+# Secrets never go into the image: the root .env holds real testnet keys.
+.env
+.env.*
+**/.env
+**/.env.*
+
+.git
+**/node_modules
+**/dist
+agent
+submission
+docs
+app/screens
+
+contracts/lib
+contracts/out
+contracts/cache
+contracts/broadcast
+contracts/deployments*.json
+app/src/deployments.anvil.json

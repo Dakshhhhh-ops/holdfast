@@ -111,26 +111,11 @@ Off chain: a phone-first React app (Owner, Guardian, Registry, and a Demo tab th
 
 **Why not ERC-4337.** Aevum has EntryPoint v0.7 and a bundler at `bundler.qday.info` that answers, but no officially supported bundler and no published paymaster. So we use our own EIP-712 relayer, and the session budget, expiry, payee list and revoke live in the vault.
 
-### What is live on Aevum
+### Aevum deployment status
 
-TODO: fill in after deployment (`node scripts/deploy-aevum.mjs` writes `docs/deployment.md`).
+Not deployed yet: the deployer is waiting on testnet faucet funds. The deploy is one command (`node scripts/deploy-aevum.mjs`), and its `--dry-run` passes on a local anvil. Holdfast is wired to QDay's own contracts on Aevum: tUSD8 `0x456569838f1d43009A91ebA4263147Afd7233483` and the ERC-8004 Identity Registry `0xF45E7f39Caba1d2055f613970575a7e7069636Be`.
 
-- tUSD8: `0x456569838f1d43009A91ebA4263147Afd7233483`
-- ERC-8004 Identity Registry (QDay's): `0xF45E7f39Caba1d2055f613970575a7e7069636Be`
-- PayeeBondRegistry: TODO
-- HoldfastFactory: TODO
-- Demo vault: TODO
-- Demo payee and agent ERC-8004 agentIds: TODO
-
-| Demo step | What happens on chain | Tx |
-|---|---|---|
-| 1. Q-Day, 20 payments with the owner key | All 20 held; one guardian signature cancels all 20 and freezes | TODO |
-| 2. Kestrel Pharmacy, 0.18 | Paid instantly, gas paid by the relayer | TODO |
-| 3. "Bank Security" scam, 1.00 | Held, then undone by the owner | TODO |
-| 4. Bill-pay agent | Pharmacy and Haulage paid (`AgentPaid`); injected invoice `AgentHeld`; over-budget invoice refused | TODO |
-| 5. "Kestre1 Haulage" | Registration reverts `NameTaken`; rotation without the old key reverts | TODO |
-| 6. Northgate, 0.50 against a 0.20 bond | Held, not paid | TODO |
-| 7. Stolen owner key | Grant and pay in one block; the payment reverts `TooEarly` | TODO |
+Every demo step runs today on a local chain: `scripts/local-e2e.mjs` deploys, drives the real app in Chromium and confirms 38 steps with a transaction hash each (`app/screens/e2e-results.json`, screenshots in `app/screens/`). `docker compose up --build` runs the same stack for anyone who wants to try it.
 
 The Foundry suite (70 tests on 9 Dec) has a test for each step, plus the Lamport, recovery and session checks. `scripts/local-e2e.mjs` clicks through the whole app on a local chain and saves a screenshot and tx hash per step (`app/screens/`).
 
@@ -174,13 +159,11 @@ Full list and roadmap: `docs/threat-model.md`.
 
 ## Team
 
-TODO: names, roles, DoraHacks handles
+- **Daksh** (GitHub [Dakshhhhh-ops](https://github.com/Dakshhhhh-ops)): contracts, relayer, app, agent and bench.
 
 ## Links
 
 - Repo: https://github.com/Dakshhhhh-ops/holdfast
-- Live demo: TODO
-- Demo video: TODO (optional)
-- Contract addresses: "What is live on Aevum" above
+- Run it locally: `docker compose up --build`, then http://localhost:8080/#demo (https://github.com/Dakshhhhh-ops/holdfast/blob/main/docs/docker.md)
 - Docs: https://github.com/Dakshhhhh-ops/holdfast/tree/main/docs
 - Live demo script: https://github.com/Dakshhhhh-ops/holdfast/blob/main/docs/demo-script.md

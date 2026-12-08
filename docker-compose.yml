@@ -1,0 +1,92 @@
+# Holdfast, whole stack locally:   docker compose up --build      then open http://localhost:8080/#demo
+#   anvil (Shanghai, chain 31337) -> deploy (fresh throwaway keys, mock tUSD8, Deploy + Seed, app build) -> relayer + app
+# Aevum testnet instead (uses app/src/deployments.json and your relayer key):
+#   RELAYER_PK=0x... docker compose --profile testnet up --build app-testnet      then open http://localhost:8081/#demo
+# Host ports can be changed with APP_PORT, RELAYER_PORT, RPC_PORT (and TESTNET_APP_PORT, TESTNET_RELAYER_PORT).
+# Details: docs/docker.md
+
+# One service per profile builds the image (anvil locally, app-testnet for Aevum): if every service had `build`,
+# compose would build the same tag in parallel and fail with "image already exists".
+x-holdfast: &holdfast
+  image: holdfast:local
+  pull_policy: never
+
+services:
+  anvil:
+    <<: *holdfast
+    build: .
+    command: ["anvil", "--host", "0.0.0.0", "--port", "8545", "--hardfork", "shanghai", "--chain-id", "31337"]
+    ports: ["${RPC_PORT:-8545}:8545"]
+    healthcheck:
+      test: ["CMD", "cast", "chain-id", "--rpc-url", "http://127.0.0.1:8545"]
+      interval: 2s
+      timeout: 5s
+      retries: 30
+
+  deploy:
+    <<: *holdfast
+    command: ["node", "/holdfast/docker/local-deploy.mjs"]
+    environment:
+      RPC_URL: http://anvil:8545
+      PUBLIC_RPC_URL: http://localhost:${RPC_PORT:-8545}
+      PUBLIC_RELAYER_URL: http://localhost:${RELAYER_PORT:-8787}
+    volumes: ["shared:/shared"]
+    depends_on:
+      anvil: { condition: service_healthy }
+
+  relayer:
+    <<: *holdfast
+    working_dir: /holdfast/relayer
+    command: ["sh", "-c", "set -a && . /shared/relayer.env && set +a && exec node server.js"]
+    environment:
+      RPC_URL: http://anvil:8545
+      CHAIN_ID: "31337"
+      EXPLORER_URL: ""
+      RATE_PER_MIN: "60" # the Q-Day scene sends 20 payments in a few seconds
+      PORT: "8787"
+    ports: ["${RELAYER_PORT:-8787}:8787"]
+    volumes: ["shared:/shared:ro"]
+    depends_on:
+      deploy: { condition: service_completed_successfully }
+
+  app:
+    <<: *holdfast
+    working_dir: /holdfast/app
+    command: ["node", "node_modules/vite/bin/vite.js", "preview", "--outDir", "/shared/dist", "--host", "0.0.0.0", "--port", "8080", "--strictPort"]
+    ports: ["${APP_PORT:-8080}:8080"]
+    volumes: ["shared:/shared:ro"]
+    depends_on:
+      deploy: { condition: service_completed_successfully }
+      relayer: { condition: service_started }
+
+  # ---- Aevum testnet (profile "testnet"): no anvil, no deploy; reads the repo's app/src/deployments.json ----
+  relayer-testnet:
+    <<: *holdfast
+    profiles: ["testnet"]
+    working_dir: /holdfast/relayer
+    command: ["sh", "-c", "[ -n \"$$RELAYER_PK\" ] || { echo 'Set RELAYER_PK (a funded Aevum testnet key) in the shell or a .env next to this file'; exit 1; }; exec node server.js"]
+    environment:
+      RELAYER_PK: ${RELAYER_PK:-}
+      RPC_URL: ${AEVUM_RPC_URL:-https://rpc-test.qday.info}
+      CHAIN_ID: "44005"
+      PORT: "8787"
+    ports: ["${TESTNET_RELAYER_PORT:-8788}:8787"]
+    volumes: ["./app/src/deployments.json:/holdfast/app/src/deployments.json:ro"]
+
+  app-testnet:
+    <<: *holdfast
+    build: .
+    profiles: ["testnet"]
+    command: ["/holdfast/docker/testnet-app.sh"]
+    environment:
+      VITE_RELAYER_URL: http://localhost:${TESTNET_RELAYER_PORT:-8788}
+      VITE_DEMO_OWNER_PK: ${VITE_DEMO_OWNER_PK:-}
+      VITE_DEMO_GUARDIAN_SEED: ${VITE_DEMO_GUARDIAN_SEED:-}
+      VITE_DEMO_OWNER_RECOVERY_SEED: ${VITE_DEMO_OWNER_RECOVERY_SEED:-}
+    ports: ["${TESTNET_APP_PORT:-8081}:8080"]
+    volumes: ["./app/src/deployments.json:/holdfast/app/src/deployments.json:ro"]
+    depends_on:
+      relayer-testnet: { condition: service_started }
+
+volumes:
+  shared:

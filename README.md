@@ -96,26 +96,19 @@ More: [architecture](docs/architecture.md), [threat model, limits and roadmap](d
 | A clear, well-structured demo | Demo tab runs each scene with one button; every transaction lands in the proof strip with an explorer link; [docs/demo-script.md](docs/demo-script.md) |
 | Documentation | This README and `docs/`: architecture, threat model, setup, demo script, chain facts, ERC-8004 notes, deployment record |
 
-## Proof of live execution
+## Proof of execution
 
-All on the Aevum testnet (chain 44005). `node scripts/deploy-aevum.mjs` writes `docs/deployment.md` with every contract address and setup transaction, each with an explorer link.
+**Aevum testnet: not deployed yet.** The deployer is still waiting on faucet funds. The deploy is one command, `node scripts/deploy-aevum.mjs`, and its `--dry-run` passes on a local anvil (preflight refusal, full deploy, idempotent re-run). When it runs, this section gets the contract addresses and one explorer-linked transaction per demo beat.
 
-| What | Address or tx | Explorer |
-|---|---|---|
-| tUSD8 | `0x456569838f1d43009A91ebA4263147Afd7233483` | [link](https://explorer-test.qday.info/address/0x456569838f1d43009A91ebA4263147Afd7233483) |
-| ERC-8004 Identity Registry (QDay) | `0xF45E7f39Caba1d2055f613970575a7e7069636Be` | [link](https://explorer-test.qday.info/address/0xF45E7f39Caba1d2055f613970575a7e7069636Be) |
-| PayeeBondRegistry / HoldfastFactory / demo vault | TODO | TODO |
-| 1. Scam payment held, guardian cancels all and freezes | TODO | TODO |
-| 2. 0.18 to Kestrel Pharmacy, instant, gas paid by the relayer | TODO | TODO |
-| 3. `Kestre1 Haulage` refused (`NameTaken`); rotation without the old key fails | TODO | TODO |
-| 4. Q-Day: 20 payments with the owner key, all held; one guardian tap cancels all 20 | TODO | TODO |
-| 5. Bonded scammer paid over its bond is held | TODO | TODO |
-| 6. Assistant: session granted, pharmacy paid (`AgentPaid`), injected invoice held (`AgentHeld`), over-budget refused | TODO | TODO |
-| 7. Stolen owner key: grant + pay in one block, pay reverts `TooEarly` | TODO | TODO |
+Until then, every beat is proven on a local chain. `node scripts/local-e2e.mjs` deploys to anvil (Shanghai), drives the real app in Chromium, and confirms 38 steps, each with a transaction hash: [app/screens/e2e-results.json](app/screens/e2e-results.json), screenshots in [app/screens/](app/screens/). It covers the scam payment held and cancelled by the guardian, the instant pharmacy payment, the refused lookalike name, the Q-Day drain cancelled in one tap, the bonded scammer held, the assistant's paid / held / refused payments, the stolen-key same-block attack reverting, owner key recovery and the rescue.
+
+QDay contracts Holdfast uses on Aevum (chain 44005): tUSD8 [`0x4565…3483`](https://explorer-test.qday.info/address/0x456569838f1d43009A91ebA4263147Afd7233483) and the ERC-8004 Identity Registry [`0xF45E…36Be`](https://explorer-test.qday.info/address/0xF45E7f39Caba1d2055f613970575a7e7069636Be).
 
 ## Quickstart
 
-You need [Foundry](https://book.getfoundry.sh/) and Node 20.12 or later.
+Fastest: with Docker, `docker compose up --build`, then open http://localhost:8080/#demo. That runs a local chain, a fresh deploy, the relayer and the app ([docs/docker.md](docs/docker.md)).
+
+Without Docker you need [Foundry](https://book.getfoundry.sh/) and Node 20.12 or later.
 
 ```sh
 (cd contracts && forge install foundry-rs/forge-std OpenZeppelin/openzeppelin-contracts@v5.1.0 --no-git)
