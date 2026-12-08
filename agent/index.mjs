@@ -37,6 +37,17 @@ async function pay(x, agent) {
 }
 
 const agent = DRY ? null : privateKeyToAccount(env.AGENT_PK)
+// A fresh session only works after the vault's recall window (the guardian's chance to cancel a grant it didn't
+// expect). Before that every payment reverts TooEarly, so wait it out here.
+for (; !DRY;) {
+  const [[, , , , active, start], { timestamp }] = await Promise.all([
+    pub.readContract({ address: dep.vault, abi: abi('HoldfastVault'), functionName: 'sessions', args: [agent.address] }), pub.getBlock()])
+  if (!active) { console.error(`no active session for ${agent.address}: run  node grant-session.mjs`); process.exit(1) }
+  const wait = Number(start) - Math.max(Number(timestamp), Math.floor(Date.now() / 1000)) // an idle chain's last block lags
+  if (wait <= 0) break
+  console.log(`session starts ${new Date(Number(start) * 1000).toISOString()} (safety wait after the grant); waiting ${wait}s`)
+  await new Promise(r => setTimeout(r, Math.min(wait, 30) * 1000))
+}
 mkdirSync(dir('out/'), { recursive: true })
 for (const f of readdirSync(dir('inbox/')).filter(f => f.endsWith('.txt')).sort()) {
   const rec = { ts: new Date().toISOString(), invoice: f, agentId }, t0 = performance.now()

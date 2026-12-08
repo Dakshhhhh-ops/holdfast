@@ -54,6 +54,7 @@ contract HoldfastVault is EIP712, ReentrancyGuard {
         uint256 expiry;
         uint256 epoch;
         bool active;
+        uint256 start; // usable from here: a grant waits out recallWindow so the guardian can cancel a thief's grant
     }
 
     struct PendingSettings {
@@ -121,6 +122,7 @@ contract HoldfastVault is EIP712, ReentrancyGuard {
     event SessionGranted(address indexed key, uint256 budget, uint256 expiry);
     event SessionRevoked(address indexed key);
     event AgentPaid(address indexed key, address indexed to, uint256 amount);
+    event Approved(uint256 indexed id, uint256 releaseAt);
     event AgentHeld(uint256 indexed id, address indexed key, address indexed to, uint256 amount);
 
     error Frozen();
@@ -179,8 +181,8 @@ contract HoldfastVault is EIP712, ReentrancyGuard {
 
     // ---- agent sessions ----
 
-    /// Owner grants `key` a budget until `expiry`. Applies at once: a session can only pay inside its budget,
-    /// the owner's instantCap, and anything not instant waits for the owner's approval.
+    /// Owner grants `key` a budget until `expiry`. Granting loosens the vault, so the session only starts after
+    /// recallWindow; a guardianCancelAll in that wait kills it (epoch).
     function grantSession(
         address key,
         uint256 budget,
@@ -192,7 +194,7 @@ contract HoldfastVault is EIP712, ReentrancyGuard {
         _auth(keccak256(abi.encode(GRANT_SESSION_TYPEHASH, key, budget, expiry, nonce, deadline)), nonce, deadline, sig);
         if (frozen) revert Frozen();
         if (key == address(0) || key == owner || expiry <= block.timestamp) revert BadParams();
-        _sessions[key] = Session(budget, 0, expiry, cancelEpoch, true);
+        _sessions[key] = Session(budget, 0, expiry, cancelEpoch, true, block.timestamp + recallWindow);
         emit SessionGranted(key, budget, expiry);
     }
 
@@ -215,6 +217,7 @@ contract HoldfastVault is EIP712, ReentrancyGuard {
         if (!s.active) revert NoSession();
         if (s.epoch != cancelEpoch) revert SessionCancelled();
         if (block.timestamp > s.expiry) revert SessionExpired();
+        if (block.timestamp < s.start) revert TooEarly();
         if (s.spent + p.amount > s.budget) revert OverBudget();
         if (sessionNonceUsed[key][p.nonce]) revert NonceUsed();
         sessionNonceUsed[key][p.nonce] = true;
@@ -228,13 +231,16 @@ contract HoldfastVault is EIP712, ReentrancyGuard {
         emit AgentHeld(id, key, p.to, p.amount);
     }
 
-    /// Owner lets an agent-held payment out now.
+    /// Owner approves an agent-held payment. It then waits the normal recallWindow (guardian can still cancel),
+    /// so a stolen owner key can't use approve to skip the hold.
     function approve(uint256 id, uint256 nonce, bytes calldata sig) external nonReentrant {
         _auth(keccak256(abi.encode(APPROVE_TYPEHASH, id, nonce)), nonce, type(uint256).max, sig);
         if (frozen) revert Frozen();
         Pending storage p = _live(id);
         if (!p.needsApproval) revert NotHeld();
-        _payOut(id, p);
+        p.needsApproval = false;
+        p.releaseAt = block.timestamp + recallWindow;
+        emit Approved(id, p.releaseAt);
     }
 
     function recall(uint256 id, uint256 nonce, bytes calldata sig) external {
@@ -347,10 +353,12 @@ contract HoldfastVault is EIP712, ReentrancyGuard {
     function sessions(address key)
         external
         view
-        returns (uint256 budget, uint256 spent, uint256 expiry, uint256 epoch, bool active)
+        returns (uint256 budget, uint256 spent, uint256 expiry, uint256 epoch, bool active, uint256 start)
     {
         Session memory s = _sessions[key];
-        return (s.budget, s.spent, s.expiry, s.epoch, s.active && s.epoch == cancelEpoch && block.timestamp <= s.expiry);
+        return (
+            s.budget, s.spent, s.expiry, s.epoch, s.active && s.epoch == cancelEpoch && block.timestamp <= s.expiry, s.start
+        );
     }
 
     function pendingIds() external view returns (uint256[] memory) {

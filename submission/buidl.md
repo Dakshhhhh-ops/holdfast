@@ -6,7 +6,7 @@ Stablecoin payments you can undo, guarded by a quantum-safe cancel key, safe to 
 
 ## Short description
 
-Holdfast is a tUSD8 vault on Aevum testnet. Payments to bonded, verified payees go through at once, up to the size of their bond. Every other payment waits in a recall window, and you can take it back. A guardian signs with a Lamport one-time key that a quantum computer can't forge; it can cancel everything waiting and freeze the vault, but never move money. A bill-pay agent can pay invoices with a session key that has a budget and an expiry, and anything it tries to pay to an unverified address waits for the owner.
+Holdfast is a tUSD8 vault on Aevum testnet. Payments to bonded, verified payees go through at once, up to the size of their bond. Every other payment waits in a recall window, and you can take it back. A guardian signs with a Lamport one-time key that a quantum computer can't forge; it can cancel everything waiting and freeze the vault, but never move money. The owner key is ordinary ECDSA; the guardian's cancel is the part that survives Q-Day. A bill-pay agent can pay invoices with a session key that has a budget and an expiry, and anything it tries to pay to an unverified address waits for the owner.
 
 ## Full description
 
@@ -29,7 +29,8 @@ Holdfast changes when money leaves, not whether you can send it.
 - **Loosening your own settings is slow too.** Lowering your instant limit or lengthening the recall window applies at once. Raising the limit, shortening the window, or changing the guardian or recovery address waits out a full recall window first.
 - **A post-quantum guardian.** A family member or second device holds a Lamport key. One tap on "Cancel all & freeze" cancels every held payment, every pending settings change and every agent session, and freezes the vault. It costs the same for one payment or ten thousand. The guardian can't send funds anywhere. Unfreezing needs the owner and the guardian together. Each signature commits to the guardian's next key, so a key is never used twice.
 - **A way out.** The owner can always send the whole balance to a recovery address fixed when the vault was created, even while frozen. Nowhere else.
-- **Agents with limits.** The owner grants a session key with a budget and an expiry. The agent pays bonded payees instantly within that budget. Anything else, such as a "we changed banks" address from a phishing email, is held until the owner approves it, and never releases on its own. The owner can revoke the session at once; a guardian cancel kills it too.
+- **Agents with limits.** The owner grants a session key with a budget and an expiry. A new session starts only after one recall window, so a thief holding the owner key can't grant itself a session and pay out in the same block (it reverts `TooEarly`, and the guardian's cancel kills the session). The agent pays bonded payees instantly within that budget. Anything else, such as a "we changed banks" address from a phishing email, is held until the owner approves it, and never releases on its own. An approval doesn't pay at once either: it starts a normal recall window the owner can still undo. The owner can revoke the session at once; a guardian cancel kills it too.
+- **Someone is watching.** The Guardian screen alerts on every new held payment, agent hold, approval, session grant and queued settings change: a browser notification, a short tone and on-screen text for screen readers.
 - **ERC-8004 identities.** Demo payees and the bill-pay agent are registered in QDay's ERC-8004 Identity Registry on Aevum and linked to their Holdfast entries, so the app can show "ERC-8004 agent #N, payment address verified". The link is checked, but kept out of the payment path (see below).
 
 Payments are EIP-712 messages sent by a small relayer, so nobody using Holdfast needs a gas token.
@@ -71,9 +72,9 @@ TODO: fill in after deployment.
 
 The Foundry suite covers each step plus the Lamport checks. `scripts/local-e2e.mjs` clicks through the whole app on a local chain and saves a screenshot and tx hash per step (`app/screens/`).
 
-### How Holdfast maps to the judging criteria
+### Judging criteria: where to look
 
-| Criterion (points) | Where Holdfast scores |
+| Criterion (points) | Features |
 |---|---|
 | Innovation and originality (20) | Bond-capped instant lane: verification you pay for and can lose, instead of a blue tick. A Lamport guardian on chain with no precompile, cancel-only by design. A cancel that costs the same for one payment or ten thousand. An agent that is allowed to be fooled because the vault holds what it gets wrong. |
 | User experience and presentation (15) | Phone-first, 18 px+ text, one action per screen. Plain words: "This payee isn't verified. You can undo until 14:32." Big Undo. The guardian has one button and doesn't need to read anything. No gas token needed. |
@@ -85,7 +86,7 @@ The Foundry suite covers each step plus the Lamport checks. `scripts/local-e2e.m
 
 ### Honest limits
 
-- **Only the guardian is post-quantum.** The owner, payee, agent, arbiter and relayer keys are ECDSA. On Q-Day an attacker could sign owner payments; they sit in the recall window where the guardian can cancel them. If nobody cancels, they release.
+- **Only the guardian's cancel/unfreeze path is post-quantum.** The owner, payee, agent, arbiter and relayer keys are ECDSA. On Q-Day an attacker with the owner key can at most (a) queue payments, settings changes and sessions, which wait the recall window for the guardian to cancel (if nobody cancels, they release), and (b) `rescue()` everything to the preset recovery address. That address should be a fresh, never-used one or another vault; an EOA that has signed before gives up its key on the same day.
 - **Lamport signatures are large.** A guardian action carries 512 hashes (16 KB of calldata). Fine for a rare emergency button, not for every payment.
 - **The guardian key is one-time per use.** The app keeps the next key on the guardian's device. Lose it and the owner has to set a new guardian, which is a delayed change.
 - **The owner cap counts per calendar 30-day period**, so it can be spent twice across a period boundary. The payee bond cap uses a trailing window and doesn't have this problem.

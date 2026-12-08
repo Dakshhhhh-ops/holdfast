@@ -193,8 +193,21 @@ export async function undo(id) {
 // The assistant's address: deployments (AGENT_ADDRESS at deploy time), else the last one granted in this browser.
 export const agentKey = () => localStorage.getItem(storeKey('agentKey')) || D.agent || ''
 export async function session(key) {
-  const [budget, spent, expiry, , active] = await readVault('sessions', [key])
-  return { key, budget, spent, left: budget > spent ? budget - spent : 0n, expiry: Number(expiry), active }
+  const [budget, spent, expiry, , active, start] = await readVault('sessions', [key])
+  return { key, budget, spent, left: budget > spent ? budget - spent : 0n, expiry: Number(expiry), active, start: Number(start) }
+}
+// Sessions granted but still in their safety wait: the guardian's cancel-all kills them if the owner didn't do it.
+export async function waitingSessions() {
+  const logs = await pub.getContractEvents({ address: D.vault, abi: vaultAbi, eventName: 'SessionGranted', fromBlock: BigInt(D.startBlock || 0) })
+  const keys = [...new Set(logs.map(l => l.args.key))]
+  const all = await Promise.all(keys.map(session))
+  return all.filter(s => s.active && s.start * 1000 > chainNow())
+}
+// Vault events the guardian should hear about, from `fromBlock` on.
+export const ALERTS = ['Held', 'AgentHeld', 'Approved', 'SessionGranted', 'SettingsQueued']
+export async function vaultAlerts(fromBlock, toBlock) {
+  const logs = await pub.getContractEvents({ address: D.vault, abi: vaultAbi, fromBlock, toBlock })
+  return logs.filter(l => ALERTS.includes(l.eventName))
 }
 export async function grantSession(key, budget, expiry) {
   const m = { key, budget, expiry: BigInt(expiry), nonce: freshNonce(), deadline: soon() }
@@ -206,10 +219,11 @@ export async function revokeSession(key) {
   const m = { key, nonce: freshNonce(), deadline: soon() }
   return run('Owner: stop the assistant', 'revokeSession', [m.key, m.nonce, m.deadline], await ownerSign(REVOKE, m))
 }
-// Releases an assistant payment that is waiting for the owner's OK.
+// Approves an assistant payment: it then waits the recall window like any held payment (still undoable).
 export async function approveHeld(id) {
   const nonce = freshNonce()
-  return run('Owner: approve assistant payment', 'approve', [id, nonce], await ownerSign(APPROVE, { id, nonce }))
+  const r = await run('Owner: approve assistant payment', 'approve', [id, nonce], await ownerSign(APPROVE, { id, nonce }))
+  return Number(r.events.find(e => e.eventName === 'Approved').args.releaseAt)
 }
 // ERC-8004 link from the registry: { linked, agentId, live }
 export async function agentOf(address) {
@@ -319,8 +333,15 @@ export function usePoll(fn, ms = 4000) {
   return [state.value, state.error, () => setTick(t => t + 1)]
 }
 
+// Chain clock: a chain whose time runs ahead of this device (a local chain fast-forwarded in tests) moves "now"
+// forward. Never backward: the latest block lags real time on an idle chain.
+let skew = 0
+export const chainNow = () => Date.now() + skew
+const syncClock = () => pub.getBlock().then(b => { skew = Math.max(0, Number(b.timestamp) * 1000 - Date.now()) }, () => {})
+if (ready) { syncClock(); setInterval(syncClock, 3000) }
+
 export function useNow() {
-  const [now, setNow] = useState(Date.now())
-  useEffect(() => { const t = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(t) }, [])
+  const [now, setNow] = useState(chainNow())
+  useEffect(() => { const t = setInterval(() => setNow(chainNow()), 1000); return () => clearInterval(t) }, [])
   return now
 }

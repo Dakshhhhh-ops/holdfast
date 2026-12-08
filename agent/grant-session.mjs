@@ -17,4 +17,6 @@ await pub.call({ account: owner.address, to: dep.vault, data }) // throws with t
 const hash = await submit(owner, getAddress(dep.vault), data)
 const rc = await pub.waitForTransactionReceipt({ hash })
 console.log(`grantSession for agent ${key}: ${rc.status}\n  ${explorerUrl(hash)}`)
-console.log('session:', await pub.readContract({ address: dep.vault, abi: vaultAbi, functionName: 'sessions', args: [key] }))
+const [budget, spent, expiry, , active, start] = await pub.readContract({ address: dep.vault, abi: vaultAbi, functionName: 'sessions', args: [key] })
+console.log(`session: budget ${budget}, spent ${spent}, active ${active}, expires ${new Date(Number(expiry) * 1000).toISOString()}`)
+console.log(`starts ${new Date(Number(start) * 1000).toISOString()}: a grant waits out the vault's recall window, so the guardian can cancel a grant it didn't expect`)

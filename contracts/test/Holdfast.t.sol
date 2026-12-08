@@ -514,6 +514,30 @@ contract HoldfastTest is Test {
         bytes memory sig = _sign(keccak256(abi.encode(vault.GRANT_SESSION_TYPEHASH(), key, budget, expiry, n, dl)));
         vm.prank(relayer);
         vault.grantSession(key, budget, expiry, n, dl, sig);
+        vm.warp(block.timestamp + vault.recallWindow()); // sessions start after the recall window
+    }
+
+    /// Thief with the owner key: grant own session, pay, approve, all in one block. Must not get money out,
+    /// and the guardian's cancel-all during the wait kills the session.
+    function test_Agent_StolenOwnerKeyCannotBypassHoldViaSession() public {
+        address key = vm.addr(agentPk);
+        uint256 n = nonce++;
+        uint256 dl = block.timestamp + 1 hours;
+        uint256 bal = token.balanceOf(address(vault));
+        vault.grantSession(
+            key, 1e30, block.timestamp + 1 days, n, dl,
+            _sign(keccak256(abi.encode(vault.GRANT_SESSION_TYPEHASH(), key, 1e30, block.timestamp + 1 days, n, dl)))
+        );
+        (HoldfastVault.Pay memory p, bytes memory sig) = _sessionPayIntent(agentPk, address(0xBAD), bal);
+        vm.expectRevert(HoldfastVault.TooEarly.selector);
+        vault.executeSession(p, sig);
+        _guardianCancel(G0, G1);
+        vm.warp(block.timestamp + vault.recallWindow());
+        _unfreeze(G1, G2);
+        (p, sig) = _sessionPayIntent(agentPk, address(0xBAD), bal);
+        vm.expectRevert(HoldfastVault.SessionCancelled.selector);
+        vault.executeSession(p, sig);
+        assertEq(token.balanceOf(address(vault)), bal);
     }
 
     function _revoke() internal {
@@ -565,7 +589,7 @@ contract HoldfastTest is Test {
         _grant(100 * U, block.timestamp + 1 days);
         assertEq(_agentPay(pharmacy, 18 * U), 0);
         assertEq(token.balanceOf(pharmacy), 18 * U);
-        (uint256 budget, uint256 spent,,, bool active) = vault.sessions(vm.addr(agentPk));
+        (uint256 budget, uint256 spent,,, bool active,) = vault.sessions(vm.addr(agentPk));
         assertEq(budget, 100 * U);
         assertEq(spent, 18 * U);
         assertTrue(active);
@@ -582,6 +606,11 @@ contract HoldfastTest is Test {
         vm.expectRevert(HoldfastVault.NeedsApproval.selector);
         vault.release(id);
         _approve(id);
+        assertEq(token.balanceOf(scammer), 0); // approval starts the normal window, guardian can still cancel
+        vm.expectRevert(HoldfastVault.TooEarly.selector);
+        vault.release(id);
+        vm.warp(block.timestamp + vault.recallWindow());
+        vault.release(id);
         assertEq(token.balanceOf(scammer), 30 * U);
         assertEq(vault.held(), 0);
         assertEq(uint8(_status(id)), uint8(HoldfastVault.Status.Released));
@@ -627,7 +656,7 @@ contract HoldfastTest is Test {
         _grant(50 * U, block.timestamp + 1 hours); // a fresh grant resets spend
         vm.warp(block.timestamp + 1 hours + 1);
         _expectAgentRevert(HoldfastVault.SessionExpired.selector, pharmacy, 1 * U);
-        (,,,, bool active) = vault.sessions(vm.addr(agentPk));
+        (,,,, bool active,) = vault.sessions(vm.addr(agentPk));
         assertFalse(active);
     }
 
@@ -650,7 +679,7 @@ contract HoldfastTest is Test {
         vault.grantSession(vm.addr(agentPk), 1, block.timestamp + 1, nonce++, block.timestamp, "");
         _unfreeze(G1, G2);
         _expectAgentRevert(HoldfastVault.SessionCancelled.selector, pharmacy, 1 * U);
-        (,,,, bool active) = vault.sessions(vm.addr(agentPk));
+        (,,,, bool active,) = vault.sessions(vm.addr(agentPk));
         assertFalse(active);
     }
 

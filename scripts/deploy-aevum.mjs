@@ -29,7 +29,7 @@ const KEYS = ['DEPLOYER_PK', 'RELAYER_PK', 'OWNER_PK', 'PHARMACY_PK', 'HAULAGE_P
 const U = v => parseUnits(String(v), 6)
 const erc20 = parseAbi(['function balanceOf(address) view returns (uint256)', 'function transfer(address,uint256) returns (bool)', 'function mint(address,uint256)'])
 const regAbi = parseAbi(['function idOf(address) view returns (uint256)', 'function agentOf(address) view returns (bool linked, uint256 agentId, bool live)'])
-const vaultAbi = parseAbi(['function sessions(address) view returns (uint256 budget, uint256 spent, uint256 expiry, uint256 epoch, bool active)'])
+const vaultAbi = parseAbi(['function sessions(address) view returns (uint256 budget, uint256 spent, uint256 expiry, uint256 epoch, bool active, uint256 start)', 'function recallWindow() view returns (uint256)'])
 const idAbi = parseAbi(['function getAgentWallet(uint256) view returns (address)'])
 
 // Budget in tUSD8 (same env overrides as Seed.s.sol). Seed sends each payee its bond and deposits into the vault;
@@ -132,6 +132,10 @@ async function deploy(cfg) {
     txs.push({ label: `grantSession(agent ${addr.agent}, budget 1.0, 24h)`, hash: h }); sent++
     writeFileSync(txLog, JSON.stringify(txs, null, 2) + '\n')
   }
+  // a fresh grant only works after the vault's recall window (the guardian can cancel a thief's grant in that wait)
+  const [s1, win] = await Promise.all([pub.readContract({ address: d.vault, abi: vaultAbi, functionName: 'sessions', args: [addr.agent] }), pub.readContract({ address: d.vault, abi: vaultAbi, functionName: 'recallWindow' })])
+  const sessionNote = `The agent session starts ${new Date(Number(s1[5]) * 1000).toISOString().slice(0, 16).replace('T', ' ')} UTC, recallWindow (${win}s) after the grant; agent/index.mjs waits until then.`
+  console.log(`  ${sessionNote}`)
   const idFile = join(agentDir, 'out/identity.json')
   let ident = null
   try { ident = JSON.parse(readFileSync(idFile)) } catch {}
@@ -158,7 +162,7 @@ async function deploy(cfg) {
     `## Contracts\n\n| Contract | Address |\n|---|---|\n${contracts.map(([n, a]) => `| ${n} | ${link('address', a)} |`).join('\n')}\n\n` +
     `## Accounts\n\n| Role | Address |\n|---|---|\n${accounts.map(([n, a]) => `| ${n} | ${link('address', a)} |`).join('\n')}\n\n` +
     `## Setup transactions\n\n| Step | Tx |\n|---|---|\n${allTxs.map(t => `| ${t.label} | ${link('tx', t.hash)} |`).join('\n')}\n\n` +
-    `Demo-beat transactions come from the app's proof strip and \`agent/out/log.jsonl\`; copy them into the README's proof table.\n`
+    `${sessionNote}\n\nDemo-beat transactions come from the app's proof strip and \`agent/out/log.jsonl\`; copy them into the README's proof table.\n`
   writeFileSync(cfg.mdFile, md)
   console.log(`\n${md}\nwrote ${cfg.mdFile.slice(root.length)}; ${sent} step(s) sent transactions this run`)
   return sent

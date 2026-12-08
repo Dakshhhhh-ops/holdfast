@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { isAddress, isHex } from 'viem'
 import {
   ready, payees, usePoll, useNow, vaultBalance, heldPayments, checkPayee, pay, undo, rescue, readVault,
-  fmt, toUnits, clock, left, short, nameOf, why, ownerAddress, setOwnerKey, ownerKey,
+  fmt, toUnits, clock, left, short, nameOf, why, ownerAddress, setOwnerKey, ownerKey, chainNow,
   agentKey, session, grantSession, revokeSession, approveHeld,
 } from './lib'
 import { HeldList, NotConnected, Status } from './parts'
@@ -12,6 +12,7 @@ export default function Owner() {
   const [bal, , reloadBal] = usePoll(vaultBalance)
   const [held, , reloadHeld] = usePoll(heldPayments)
   const [frozen] = usePoll(() => readVault('frozen'))
+  const [approved, setApproved] = useState({}) // assistant payments approved here: id -> releaseAt
   const home = () => { setView({ step: 'home' }); reloadBal(); reloadHeld() }
 
   if (view.step === 'pay') return <PayForm onBack={home} onDone={r => setView({ step: 'result', r })} />
@@ -24,10 +25,11 @@ export default function Owner() {
       {frozen
         ? <p className="card frozen" role="status"><strong>Frozen: waiting for guardian.</strong> No money can go out until your guardian approves.</p>
         : <button className="primary" onClick={() => setView({ step: 'pay' })}>Pay someone</button>}
-      {held?.filter(p => p.needsApproval).map(p => <AssistantAsks key={String(p.id)} p={p} onDone={home} />)}
-      {held?.some(p => !p.needsApproval) && <>
+      {held?.filter(p => p.needsApproval || approved[p.id]).map(p => <AssistantAsks key={String(p.id)} p={p} onDone={home}
+        releaseAt={approved[p.id]} onApproved={t => setApproved(a => ({ ...a, [p.id]: t }))} />)}
+      {held?.some(p => !p.needsApproval && !approved[p.id]) && <>
         <h2>Waiting to go out</h2>
-        <HeldList items={held.filter(p => !p.needsApproval)} action={p => <UndoButton id={p.id} onDone={home} />} />
+        <HeldList items={held.filter(p => !p.needsApproval && !approved[p.id])} action={p => <UndoButton id={p.id} onDone={home} />} />
       </>}
       <Assistant />
       <Rescue onDone={home} />
@@ -148,26 +150,38 @@ function UndoButton({ id, big, onDone }) {
   </>
 }
 
-// An assistant payment to a payee that isn't verified: it never goes out on its own.
-function AssistantAsks({ p, onDone }) {
+// An assistant payment to a payee that isn't verified: it never goes out on its own. Once approved it still
+// waits the normal undo time, so a stolen key can't approve its way past the hold.
+function AssistantAsks({ p, releaseAt, onApproved, onDone }) {
+  const now = useNow()
   const [busy, setBusy] = useState(false)
   const [msg, setMsg] = useState(null)
   async function go(fn, done) {
     setBusy(true); setMsg(null)
-    try { await fn(p.id); setMsg({ tone: 'ok', text: done }); onDone() } catch (x) { setMsg({ tone: 'bad', text: `That didn't work: ${why(x)}` }) } finally { setBusy(false) }
+    try { done(await fn(p.id)); onDone() } catch (x) { setMsg({ tone: 'bad', text: `That didn't work: ${why(x)}` }) } finally { setBusy(false) }
   }
+  const who = nameOf(p.to) || <span className="mono">{short(p.to)}</span>
+  if (releaseAt) return (
+    <div className="card wait" role="status" aria-live="polite">
+      <p className="big">Approved. Leaves at {clock(releaseAt)} unless cancelled.</p>
+      {releaseAt * 1000 > now && <p className="count" aria-hidden="true">{left(releaseAt, now)}</p>}
+      <p><strong>{fmt(p.amount)}</strong> to {who}. Your guardian can still stop it too.</p>
+      <UndoButton id={p.id} big onDone={onDone} />
+    </div>
+  )
   return (
     <div className="card wait" role="alert">
       <p className="big">Your assistant wants to pay an unverified payee.</p>
-      <p><strong>{fmt(p.amount)}</strong> to {nameOf(p.to) || <span className="mono">{short(p.to)}</span>}. Nothing goes out unless you approve.</p>
-      <button className="primary" disabled={busy} onClick={() => go(approveHeld, 'Approved. The money went out.')}>Approve</button>
-      <button className="danger" disabled={busy} onClick={() => go(undo, 'Cancelled. The money stayed with you.')}>Cancel</button>
+      <p><strong>{fmt(p.amount)}</strong> to {who}. Nothing goes out unless you approve.</p>
+      <button className="primary" disabled={busy} onClick={() => go(approveHeld, onApproved)}>Approve</button>
+      <button className="danger" disabled={busy} onClick={() => go(undo, () => setMsg({ tone: 'ok', text: 'Cancelled. The money stayed with you.' }))}>Cancel</button>
       <Status msg={msg} />
     </div>
   )
 }
 
 function Assistant() {
+  const now = useNow()
   const [key, setKey] = useState(agentKey())
   const [s, , reload] = usePoll(() => isAddress(key) ? session(key) : Promise.resolve(null), 5000)
   const [budget, setBudget] = useState('1.00')
@@ -178,11 +192,15 @@ function Assistant() {
     setBusy(true); setMsg(null)
     try { await fn(); setMsg({ tone: 'ok', text: done }); reload() } catch (x) { setMsg({ tone: 'bad', text: `That didn't work: ${why(x)}` }) } finally { setBusy(false) }
   }
-  const grant = () => grantSession(key, toUnits(budget), Math.floor(Date.now() / 1000 + Number(hours) * 3600))
+  const grant = () => grantSession(key, toUnits(budget), Math.floor(chainNow() / 1000 + Number(hours) * 3600))
   return (
     <div className="card calm" aria-labelledby="h-asst">
       <h2 id="h-asst">Your assistant</h2>
-      {s?.active ? <>
+      {s?.active && s.start * 1000 > now ? <>
+        <p className="big">Starts at {clock(s.start)} (after the safety wait)</p>
+        <p>Until then it can't pay anything. If you didn't set this up, your guardian can cancel it.</p>
+        <button className="danger" disabled={busy} onClick={() => go(() => revokeSession(key), 'Stopped. Your assistant can no longer pay.')}>Stop my assistant</button>
+      </> : s?.active ? <>
         <p>It can pay bills for you. Verified payees are paid at once; anyone else waits for your OK.</p>
         <p className="big">{fmt(s.left)} left to spend</p>
         <p>Allowed until {new Date(s.expiry * 1000).toLocaleString([], { weekday: 'short', hour: 'numeric', minute: '2-digit' })}</p>
@@ -201,7 +219,7 @@ function Assistant() {
           <input inputMode="numeric" value={hours} onChange={e => setHours(e.target.value.replace(/[^0-9]/g, ''))} />
         </label>
         <button className="primary" disabled={busy || !isAddress(key) || !(Number(budget) > 0) || !(Number(hours) > 0)}
-          onClick={() => go(grant, 'Done. Your assistant can now pay bills.')}>Let my assistant pay bills</button>
+          onClick={() => go(grant, 'Done. Your assistant can start after the safety wait.')}>Let my assistant pay bills</button>
       </>}
       <Status msg={msg} />
     </div>

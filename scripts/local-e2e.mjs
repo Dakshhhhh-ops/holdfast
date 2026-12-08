@@ -1,6 +1,7 @@
 // Whole local run: anvil (shanghai) -> Deploy + Seed with the mock token -> relayer -> app (vite --mode anvil)
 // -> Playwright clicks every demo beat plus undo, guardian cancel-all, approve unfreeze and rescue, and the assistant
-// (agent session) flow: grant, instant pay, injected address held for approval, cancel, revoke. The assistant's
+// (agent session) flow: grant, safety wait, instant pay, injected address held, cancel, approve + release, revoke, and the
+// stolen-owner-key attack (grant + pay in one block is refused TooEarly; the guardian is alerted). The assistant's
 // payments are signed here with its session key and sent through the relayer, as agent/ would (no LLM).
 // Each step must add proof-strip entries with a tx hash. Screenshots (390x844): app/screens/e2e-*.png.
 // Uses fresh throwaway keys every run (never the root .env ones): beat 4 shows the owner key in a screenshot.
@@ -35,6 +36,8 @@ async function waitFor(fn, what, ms = 60_000) {
   throw new Error(`timed out waiting for ${what}`)
 }
 const rpc = (method, params = []) => fetch(RPC, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }) }).then(r => r.json())
+// Fast-forward the chain past the vault's recall window (sessions start, approved payments can be released).
+const skipWindow = async sec => { await rpc('evm_increaseTime', [sec + 1]); await rpc('evm_mine'); await sleep(4000) } // the app re-reads the chain clock every 3 s
 
 try {
   // 1. chain: Aevum is Shanghai, so the local chain is too
@@ -146,16 +149,42 @@ try {
     await page.screenshot({ path: join(shots, `e2e-${shot}.png`) })
     return ev
   }
-  await step('Assistant a: owner grants a $1.00 session (grantSession via relayer)', 'agent-1-grant', 1, async () => {
+  const recallWindow = Number(await pub.readContract({ address: D.vault, abi: vaultAbi, functionName: 'recallWindow' }))
+  await step('Assistant a: owner grants a $1.00 session; it starts after the safety wait', 'agent-1-grant', 1, async () => {
     await page.getByRole('button', { name: 'Let my assistant pay bills' }).click()
-    await page.getByText('left to spend').waitFor({ timeout: 30_000 })
+    await page.getByText(/^Starts at .* \(after the safety wait\)$/).waitFor({ timeout: 30_000 })
   })
+  const early = await pub.simulateContract({ address: D.vault, abi: vaultAbi, functionName: 'executeSession', args: await sessionPay(D.payees[0].address, 1n) })
+    .then(() => null, e => e.cause?.data?.errorName || e.shortMessage)
+  console.log(`${early === 'TooEarly' ? 'ok  ' : 'FAIL'} Assistant a2: before the start the session key is refused (${early})`)
+  if (early !== 'TooEarly') throw new Error('session usable before its start')
+  results.push({ step: 'Assistant a2: session refused before start (TooEarly)', ok: true, txs: [] })
+  await skipWindow(recallWindow)
+  await page.getByText('left to spend').waitFor({ timeout: 30_000 })
+  console.log(`ok   Assistant a3: chain moved ${recallWindow + 1}s on; the session is live`)
   await agentStep('Assistant b: pays Kestrel Pharmacy $0.18 instantly (AgentPaid)', 'agent-2-pharmacy-instant', D.payees[0].address, 180_000n, 'AgentPaid', '$0.82 left to spend')
   const injected = privateKeyToAddress('0x' + '66'.repeat(32))
   await agentStep('Assistant c: prompt-injected address $0.30 is held for approval (AgentHeld)', 'agent-3-injected-held', injected, 300_000n, 'AgentHeld', 'Your assistant wants to pay an unverified payee.')
   await step('Assistant d: owner cancels the held assistant payment (recall)', 'agent-4-owner-cancel', 1, async () => {
     await page.getByRole('alert').getByRole('button', { name: 'Cancel', exact: true }).click()
   })
+  await agentStep('Assistant d2: another injected $0.30 is held for approval (AgentHeld)', 'agent-4b-held-again', injected, 300_000n, 'AgentHeld', 'Your assistant wants to pay an unverified payee.')
+  await step('Assistant d3: owner approves; it still waits the undo time (approve)', 'agent-4c-approved-waits', 1, async () => {
+    await page.getByRole('alert').getByRole('button', { name: 'Approve', exact: true }).click()
+    await page.getByText(/^Approved\. Leaves at .* unless cancelled\.$/).waitFor({ timeout: 30_000 })
+  })
+  {
+    const id = (await pub.getContractEvents({ address: D.vault, abi: vaultAbi, eventName: 'Approved', fromBlock: 0n })).at(-1).args.id
+    const tooSoon = await pub.simulateContract({ address: D.vault, abi: vaultAbi, functionName: 'release', args: [id] }).then(() => null, e => e.cause?.data?.errorName)
+    await skipWindow(recallWindow)
+    const r = await fetch(`${RELAYER}/execute`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ to: D.vault, data: encodeFunctionData({ abi: vaultAbi, functionName: 'release', args: [id] }) }) })
+    const { hash, error } = await r.json()
+    const rc = hash && await pub.waitForTransactionReceipt({ hash })
+    const ok = tooSoon === 'TooEarly' && rc && parseEventLogs({ abi: vaultAbi, logs: rc.logs }).some(l => l.eventName === 'Released')
+    console.log(`${ok ? 'ok  ' : 'FAIL'} Assistant d4: release refused before the window (${tooSoon}), released after it\n       ${rc?.status || error}  ${hash || ''}`)
+    results.push({ step: 'Assistant d4: approved payment released only after the recall window', ok, txs: [{ label: 'release', hash, status: rc?.status, note: error }] })
+    if (!ok) throw new Error('approved payment release check failed')
+  }
   await step('Assistant e: owner stops the assistant (revokeSession)', 'agent-5-revoke', 1, async () => {
     await page.getByRole('button', { name: 'Stop my assistant' }).click()
     await page.getByRole('button', { name: 'Let my assistant pay bills' }).waitFor({ timeout: 30_000 })
@@ -185,7 +214,44 @@ try {
   // guardian screen: cancel all, then approve unfreeze
   await page.goto(`${APP}/#guardian`)
   await page.getByText('$0.30').first().waitFor({ timeout: 20_000 })
+  // The attack the session delay stops: a thief with the owner key grants itself a session and pays in the same block.
+  const thiefPk = generatePrivateKey(), thief = privateKeyToAccount(thiefPk)
+  {
+    await sleep(5000) // the guardian screen's alert watcher has taken its starting block
+    const { createWalletClient } = req('viem'), { anvil } = req('viem/chains')
+    const sender = createWalletClient({ account: privateKeyToAccount(K.DEPLOYER_PK), chain: anvil, transport: http(RPC) })
+    const now = (await pub.getBlock()).timestamp
+    const g = { key: thief.address, budget: 10n ** 30n, expiry: now + 86400n, nonce: BigInt(Date.now()), deadline: now + 3600n }
+    const gsig = await privateKeyToAccount(K.OWNER_PK).signTypedData({ domain: { name: 'Holdfast', version: '1', chainId: 31337, verifyingContract: D.vault }, primaryType: 'GrantSession', message: g,
+      types: { GrantSession: ['key', 'budget', 'expiry', 'nonce', 'deadline'].map(name => ({ name, type: name === 'key' ? 'address' : 'uint256' })) } })
+    const bal = await pub.readContract({ address: D.tUSD8, abi: [{ type: 'function', name: 'balanceOf', stateMutability: 'view', inputs: [{ type: 'address' }], outputs: [{ type: 'uint256' }] }], functionName: 'balanceOf', args: [D.vault] })
+    const p = { to: thief.address, amount: bal, nonce: 1n, deadline: now + 3600n }
+    const psig = await thief.signTypedData({ domain: { name: 'Holdfast', version: '1', chainId: 31337, verifyingContract: D.vault }, primaryType: 'SessionPay', message: p,
+      types: { SessionPay: [{ name: 'to', type: 'address' }, { name: 'amount', type: 'uint256' }, { name: 'nonce', type: 'uint256' }, { name: 'deadline', type: 'uint256' }] } })
+    const n = await pub.getTransactionCount({ address: sender.account.address, blockTag: 'pending' })
+    await rpc('evm_setAutomine', [false])
+    const h1 = await sender.sendTransaction({ to: D.vault, data: encodeFunctionData({ abi: vaultAbi, functionName: 'grantSession', args: [g.key, g.budget, g.expiry, g.nonce, g.deadline, gsig] }), gas: 400_000n, nonce: n })
+    const h2 = await sender.sendTransaction({ to: D.vault, data: encodeFunctionData({ abi: vaultAbi, functionName: 'executeSession', args: [p, psig] }), gas: 400_000n, nonce: n + 1 })
+    await rpc('evm_mine'); await rpc('evm_setAutomine', [true])
+    const [r1, r2] = await Promise.all([h1, h2].map(hash => pub.waitForTransactionReceipt({ hash })))
+    const why = await pub.simulateContract({ address: D.vault, abi: vaultAbi, functionName: 'executeSession', args: [p, psig] }).then(() => null, e => e.cause?.data?.errorName)
+    const ok = r1.blockNumber === r2.blockNumber && r1.status === 'success' && r2.status === 'reverted' && why === 'TooEarly'
+    await page.getByText(/^A new assistant may spend/).first().waitFor({ timeout: 30_000 }) // guardian alert (aria-live) + pending-risk card
+    await page.getByText('may spend up to', { exact: false }).first().scrollIntoViewIfNeeded()
+    await sleep(400)
+    await page.screenshot({ path: join(shots, 'e2e-attack-same-block-refused.png') })
+    console.log(`${ok ? 'ok  ' : 'FAIL'} Attack: stolen owner key grants itself a session and pays in block ${r2.blockNumber}: pay refused (${why}), guardian alerted
+       ${r1.status.padEnd(9)} ${h1}  grantSession (thief key)
+       ${r2.status.padEnd(9)} ${h2}  executeSession (whole balance to thief)`)
+    results.push({ step: 'Attack: stolen owner key, grant + pay in one block refused (TooEarly); guardian alerted', ok,
+      txs: [{ label: 'grantSession (thief key)', hash: h1, status: r1.status }, { label: 'executeSession (thief)', hash: h2, status: r2.status, note: why }] })
+    if (!ok) throw new Error('same-block session attack was not refused')
+  }
   await step('Guardian screen: cancel all & freeze', '8-guardian-screen-cancel', 1, () => page.getByRole('button', { name: 'Cancel all & freeze' }).click())
+  const [, , , , thiefActive] = await pub.readContract({ address: D.vault, abi: vaultAbi, functionName: 'sessions', args: [thief.address] })
+  console.log(`${thiefActive ? 'FAIL' : 'ok  '} Attack: the guardian's cancel-all killed the thief's waiting session`)
+  results.push({ step: "Attack: guardian cancel-all killed the thief's session", ok: !thiefActive, txs: [] })
+  if (thiefActive) throw new Error('thief session survived cancel-all')
   await page.getByRole('button', { name: 'Approve unfreeze' }).waitFor({ timeout: 20_000 })
   await step('Guardian screen: approve unfreeze', '9-guardian-approve-unfreeze', 1, () => page.getByRole('button', { name: 'Approve unfreeze' }).click())
   // owner screen: rescue everything to the recovery address

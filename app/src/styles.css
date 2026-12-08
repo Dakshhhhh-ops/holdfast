@@ -75,7 +75,7 @@ p.hint.ok, p.hint.wait { padding: 12px 14px; border-radius: 12px; font-size: 1.0
 p.hint.ok { background: var(--ok-bg); } p.hint.wait { background: var(--wait-bg); }
 
 /* cards */
-.card { background: var(--card); border: 2px solid var(--line); border-radius: 18px; padding: 18px; margin: 0 0 14px; }
+.card { background: var(--card); border: 2px solid var(--line); border-radius: 18px; padding: 18px; margin: 0 0 14px; overflow-wrap: anywhere; }
 .card .big { font: 600 1.6rem/1.25 var(--serif); margin-bottom: 8px; }
 .card.ok { background: var(--ok-bg); border-color: var(--ok); color: #0f3f27; }
 .card.wait { background: var(--wait-bg); border-color: #c99a3e; color: #4a2d00; }

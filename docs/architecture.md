@@ -93,9 +93,9 @@ One per user. Holds the user's tUSD8 and decides, per payment, whether to pay no
 - `held`: total reserved by live held payments, so a new payment can't promise money that's already promised
 - `_pending[id]`: `{to, amount, releaseAt, status, epoch}`, plus `needsApproval` and the session key for agent payments; live ids per epoch for `pendingIds()`
 - one pending settings change `{..., eta, epoch}`
-- `sessions[key]`: `{budget, spent, expiry, epoch, active}`
+- `sessions[key]`: `{budget, spent, expiry, epoch, active, start}`
 
-There is no separate escrow contract. Held money stays in the vault until `release` or `approve`, so a cancel is just a state change.
+There is no separate escrow contract. Held money stays in the vault until `release`, so a cancel is just a state change.
 
 ### O(1) cancel with epochs
 
@@ -105,13 +105,13 @@ Every pending payment, pending settings change and agent session records the `ca
 
 The owner can hand a bill-pay agent a scoped key instead of the owner key.
 
-- `grantSession`: owner signs EIP-712 `GrantSession(address key, uint256 budget, uint256 expiry, uint256 nonce, uint256 deadline)`. It applies at once, because it can only spend inside the limits below.
+- `grantSession`: owner signs EIP-712 `GrantSession(address key, uint256 budget, uint256 expiry, uint256 nonce, uint256 deadline)`. Granting a session loosens the vault, so like any loosening it waits: the session's `start` is `grant time + recallWindow`, and `executeSession` reverts `TooEarly` before that. A guardian cancel-all during the wait kills the session (epoch). Without this, a stolen owner key could grant itself a session and pay out in the same block, skipping the recall window.
 - `revokeSession(key)`: owner signature, immediate.
 - `executeSession(SessionPay, sig)`: the agent signs `SessionPay(address to, uint256 amount, uint256 nonce, uint256 deadline)` with its session key.
-  - Expired, revoked, from an old epoch, or over the remaining budget: revert. Nothing is held.
+  - Not started yet (`TooEarly`), expired, revoked, from an old epoch, or over the remaining budget: revert. Nothing is held.
   - Payee instant-eligible in the registry and the owner's `instantCap` allows it: pay now, add to `spent`, emit `AgentPaid(key, to, amount)`.
-  - Anything else: a pending payment with `needsApproval = true`, emit `AgentHeld(id, key, to, amount)`. It **never** releases on its own. The owner either signs `Approve(uint256 id, uint256 nonce)`, which pays it out at once, or recalls it. The guardian's cancel-all also kills it.
-- `sessions(key)` returns `(budget, spent, expiry, epoch, active)` for the app.
+  - Anything else: a pending payment with `needsApproval = true`, emit `AgentHeld(id, key, to, amount)`. It **never** releases on its own. The owner either recalls it or signs `Approve(uint256 id, uint256 nonce)`. Approving does not pay: it clears `needsApproval`, sets `releaseAt = now + recallWindow` and emits `Approved(id, releaseAt)`. The payment then waits the normal window like any held payment (owner can still undo, guardian can still cancel), and anyone calls `release(id)` after it. So a stolen owner key can't approve its way past the hold either.
+- `sessions(key)` returns `(budget, spent, expiry, epoch, active, start)` for the app. `active` is true during the wait; compare `start` with the block time to see if it can pay yet.
 
 This is the "budgets, limits, expiry and revoke in your own contract" approach the starter kit recommends. There is no ERC-4337 here: Aevum has an EntryPoint but no public bundler or tUSD8 paymaster, so gasless goes through our relayer instead.
 
@@ -188,6 +188,15 @@ So every guardian signature rotates the key in the same transaction:
 4. On success, the vault sets `guardianPkHash = nextPkHash` and increments `guardianNonce`.
 
 The chain ID, vault address, nonce and tag in `m` stop a captured signature from being replayed later, on another vault, on another chain, or as the other action. Replaying a pending cancel as-is does nothing an attacker would want: it cancels and freezes, which is what the guardian asked for.
+
+### What is quantum-safe and what isn't
+
+Only the guardian's paths are: `guardianCancelAll` and the guardian half of `unfreeze`. The owner key is ECDSA. On Q-Day an attacker who derives the owner key can at most:
+
+1. queue payments, settings changes and session grants, all of which wait the recall window and die with one guardian cancel-all; and
+2. call `rescue()`, which only ever pays the `recoveryAddress` fixed in the vault. Make that a fresh, never-used address or another Holdfast vault, or the attacker can take the funds there.
+
+The relayer, arbiter, payee and agent keys are ECDSA too. Nothing in Holdfast makes the owner key itself quantum-safe; that needs a post-quantum owner signature (roadmap).
 
 ### What the guardian can and can't do
 
@@ -323,7 +332,34 @@ sequenceDiagram
     V->>V: pending[id] = {..., needsApproval = true}
     V-->>Ag: event AgentHeld(id, key, 0x9F3c..., 0.30)
     O->>V: sees the held agent payment on the phone
-    O->>R: signed Recall(id, nonce)
-    R->>V: recall(id, nonce, sig)
-    V-->>O: event Recalled(id)
+    alt owner taps Cancel
+        O->>R: signed Recall(id, nonce)
+        R->>V: recall(id, nonce, sig)
+        V-->>O: event Recalled(id)
+    else owner taps Approve
+        O->>R: signed Approve(id, nonce)
+        R->>V: approve(id, nonce, sig)
+        V-->>O: event Approved(id, releaseAt = now + recallWindow)
+        Note over O,V: still undoable; guardian still alerted and can cancel
+        Note over V: after releaseAt, anyone may call release(id)
+    end
 ```
+
+### Session start delay
+
+```mermaid
+sequenceDiagram
+    actor A as Thief with owner key
+    actor Gd as Guardian phone
+    participant V as HoldfastVault
+    A->>V: grantSession(thiefKey, huge budget, ...)
+    V-->>Gd: event SessionGranted (guardian screen alerts)
+    A->>V: executeSession(whole balance to thief), same block
+    V--xA: revert TooEarly (start = grant time + recallWindow)
+    Gd->>V: guardianCancelAll(...)
+    V->>V: ++cancelEpoch: the thief's session is dead before it starts
+```
+
+### Guardian alerts
+
+The Guardian screen polls the vault's logs every few seconds while it is open and, for each new `Held`, `AgentHeld`, `Approved`, `SessionGranted` or `SettingsQueued`, shows a plain-language line (`aria-live`), plays a short tone and, if the guardian allowed it, fires a browser notification. It also lists sessions that are still in their start delay as a risk to check. A recall window only helps if someone is watching; this is the watching, for as long as the page is open. Push notifications to a closed phone need a server and are roadmap.
