@@ -4,12 +4,12 @@ Every figure below has a source and a date in the [sources table](#sources). Num
 
 ## Summary
 
-- **The problem is large and growing.** US victims reported $20.877B in losses in 2025, up 26%. $11.366B of it was crypto-related, people aged 60 and over lost $7.748B (up 59%), and business email compromise lost $3.05B, the second-largest loss type (FBI IC3, Apr 2026). On-chain scam revenue was at least $14B in 2025, with impersonation scams up more than 1,400% (Chainalysis, 13 Jan 2026).
-- **Regulators already made banks add these controls.** A lock (Hong Kong Money Safe, Singapore Money Lock), a delay (UK, up to 4 business days), a payee-name check (EU Verification of Payee) and a liability rule that makes banks pay for push-payment scams (UK PSR, £173m returned in year one). Stablecoins have none of these by default, and Hong Kong licensed its first stablecoin issuers on 10 Apr 2026.
-- **First audience: small businesses that pay suppliers in stablecoins, with a bill-pay assistant.** Second: families of older savers.
-- **Who pays:** the business (a monthly fee), payees (a bond plus an instant-lane fee), or a wallet or issuer that licenses it as a feature. All prices are proposals.
-- **Running cost:** a typical month for one vault is about 3.7M gas, which is about 0.0037 tQDAY at Aevum's 1 gwei.
-- **Bonds as built today are too big for large payees.** We model it below, keep the contract unchanged for this submission, and put the fix (owner-trusted payees with a cooling-off window) first on the roadmap.
+- The problem is large and growing. US victims reported $20.877B in losses in 2025, up 26%. $11.366B of it was crypto-related, people aged 60 and over lost $7.748B (up 59%), and business email compromise lost $3.05B, the second-largest loss type (FBI IC3, Apr 2026). On-chain scam revenue was at least $14B in 2025, with impersonation scams up more than 1,400% (Chainalysis, 13 Jan 2026).
+- Regulators already made banks add these controls: a lock (Hong Kong Money Safe, Singapore Money Lock), a delay (UK, up to 4 business days), a payee-name check (EU Verification of Payee) and a liability rule that makes banks pay for push-payment scams (UK PSR, £173m returned in year one). Stablecoins have none of these by default, and Hong Kong licensed its first stablecoin issuers on 10 Apr 2026.
+- First audience: small businesses that pay suppliers in stablecoins, with a bill-pay assistant. Second: families of older savers.
+- Paying customers could be the business (a monthly fee), payees (a bond plus an instant-lane fee), or a wallet or issuer that licenses it as a feature. All prices are proposals.
+- A typical month for one vault is about 3.7M gas, which is about 0.0037 tQDAY at Aevum's 1 gwei.
+- Bonds as built today are too big for large payees. We model it below, keep the contract unchanged for this submission, and put the fix (owner-trusted payees with a cooling-off window) first on the roadmap.
 
 ## 1. The problem, in 2025 numbers
 
