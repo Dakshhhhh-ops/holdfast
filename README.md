@@ -4,6 +4,10 @@ A savings vault for tUSD8 on Aevum where **a stolen key can propose a payment bu
 
 Built for the Aevum Builder Challenge #1.
 
+[![ci](https://github.com/Dakshhhhh-ops/holdfast/actions/workflows/ci.yml/badge.svg)](https://github.com/Dakshhhhh-ops/holdfast/actions/workflows/ci.yml)
+
+**The vault is the smart account.** Funds sit in the contract, not in a wallet. Every owner and guardian action is an EIP-712 signature that a gasless relayer submits. Assistant sessions carry a budget, an expiry, a payee list and a one-call revoke. We follow the starter kit's advice ("For budgets, limits, expiry and revoke, write them into your own contract") instead of ERC-4337, which has no officially supported bundler or paymaster on Aevum. Details are in [docs/erc8004.md, section 4](docs/erc8004.md#4-erc-4337-on-aevum-testnet).
+
 ## The problem
 
 In 2024, people aged 60 and over reported losing **$4.885 billion** to online fraud in the US, and business email compromise cost another **$2.77 billion** (FBI [2024 Internet Crime Report](https://www.ic3.gov/AnnualReport/Reports/2024_IC3Report.pdf)). Most of these losses have the same shape: someone is talked into paying an account they have never paid before, in a hurry, and the money is gone before anyone notices. A crypto transfer is final the second it lands.
@@ -93,7 +97,7 @@ More: [architecture](docs/architecture.md), [threat model, limits and roadmap](d
 | Technical quality and platform integration | Foundry tests, Shanghai EVM target for Aevum, real tUSD8 (6 decimals), QDay's ERC-8004 registry linked with on-chain checks, one-command deploy with a dry run, a browser end-to-end run |
 | Real-world utility | Elder fraud and business email compromise, the two largest loss types in the FBI's 2024 report, and prompt-injected AI payers; bills to known payees stay instant |
 | Safety, trust and controls | Recall window, tighten-now/loosen-later settings, delayed session start, approve-through-window, guardian cancel-all and freeze, two-party unfreeze, two-party owner recovery, `rescue()` only to a preset address, session budgets and revoke, relayer allowlist and rate limit |
-| A clear, well-structured demo | Demo tab runs each scene with one button; every transaction lands in the proof strip with an explorer link; [docs/demo-script.md](docs/demo-script.md) |
+| A clear, well-structured demo | Try it tab runs each scene with one button; every transaction lands in the proof strip with an explorer link; [docs/demo-script.md](docs/demo-script.md) |
 | Documentation | This README and `docs/`: architecture, threat model, setup, demo script, chain facts, ERC-8004 notes, deployment record |
 
 ## Proof of execution

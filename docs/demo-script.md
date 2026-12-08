@@ -20,6 +20,7 @@ Amounts are sized to the faucet: one Discord faucet run gives 5 tUSD8, and the s
 
 - [ ] Deployed on Aevum with real tUSD8 and a **90-second recall window**: `RECALL_WINDOW=90 node scripts/deploy-aevum.mjs`. Seed done: bonds Kestrel Pharmacy 0.50, Kestrel Haulage 0.50, Northgate Supply Co 0.20; vault deposit 2.50; owner `instantCap` 1.00. The default 300-second window doesn't suit a 3-minute slot: the "undo until" countdown would outlast the demo.
 - [ ] Payees linked to their ERC-8004 agents in QDay's registry (`0xF45E7f39Caba1d2055f613970575a7e7069636Be`); the Registry screen shows their agentIds.
+- [ ] Open the app once before the call and close the first-visit intro (it shows once per browser). On a screen 1100 px or wider, My money and Guardian sit side by side, so the hold and the cancel are on one screen.
 - [ ] Agent session granted (`npm run grant` in `agent/`) at least 90 s (one recall window) before the call: a new session only starts after that safety wait. Budget smaller than 5.00 so the Northgate invoice is refused. The agent's own ERC-8004 agentId is in `agent/out/identity.json`.
 - [ ] Capacity is fresh. Instant payments use up the payees' 30-day bond capacity and the owner's period cap. If you rehearsed on the same deployment, check the Registry screen: Pharmacy needs at least 0.36 left, Haulage 0.30, and the vault needs 0.66 of `instantCap`. If not, re-seed with fresh payees or deploy with a short `CAP_WINDOW`.
 - [ ] Vault not frozen, no held payments. Guardian key set (Scene 0, "Set up guardian").
@@ -46,7 +47,7 @@ With a 90-second window, any held payment you leave alone can be released 90 s a
 
 ## 0:00 Open (10 s)
 
-**Screen:** phone app, Demo tab.
+**Screen:** phone app, Try it tab.
 
 "Margaret's wallet key is ordinary ECDSA, like everyone's. Say a quantum computer has just broken it. Here's what happens."
 
@@ -73,10 +74,10 @@ With a 90-second window, any held payment you leave alone can be released 90 s a
 
 ## 1:15 The bank-security scam, undone (25 s)
 
-**Screen:** phone app, Scene 1, then the Owner tab.
+**Screen:** phone app, Scene 1, then the My money tab.
 
 1. **1:15, 5 s.** Tap **Send $1.00 to "Bank Security"**. Result: "Held: it waits so it can be undone."
-2. **1:20, 10 s.** Owner tab: the card says "This payee isn't verified. You can undo until HH:MM", with a 90-second countdown. Tap **Undo**.
+2. **1:20, 10 s.** My money tab: the card says "This payee isn't verified. You can undo until HH:MM", with a 90-second countdown. Tap **Undo**.
    "The same rule works without a quantum computer. Someone phones Margaret pretending to be her bank, and the money doesn't leave. She has time to take it back, and her son's Guardian screen beeped the moment it was held."
 3. **1:30, 10 s.** **End on the explorer:** the `Held` event, then the `Recalled` event.
 
@@ -91,7 +92,7 @@ With a 90-second window, any held payment you leave alone can be released 90 s a
    - Northgate Supply Co 5.00: **refused, over the session budget.**
 
    "Her bill-pay agent has a session key with a budget. The third email is a prompt injection, and the model fell for it. That's fine. An agent payment to anyone who isn't bonded, or isn't on the short list she gave it, never leaves on its own; only Margaret can approve it, and her phone shows the email it came from."
-2. **2:00, 10 s.** Phone, Owner tab: the held agent payment shows up. Tap **Cancel**.
+2. **2:00, 10 s.** Phone, My money tab: the held agent payment shows up. Tap **Cancel**.
 3. **2:10, 15 s.** **End on the explorer:** the link the agent printed for the injected invoice, `AgentHeld` event.
 
 ## 2:25 The lookalike (15 s)
@@ -110,7 +111,7 @@ With a 90-second window, any held payment you leave alone can be released 90 s a
 
 ## Extras, if the slot allows
 
-- **The bonded scammer (25 s).** Scene 5: **Pay Northgate Supply Co $0.50**. Result: "Bond covers $0.20. Held." "A bond only buys instant payments up to its size, and it can be slashed." Undo it on the Owner tab within 90 s. Explorer: `Held`.
+- **The bonded scammer (25 s).** Scene 5: **Pay Northgate Supply Co $0.50**. Result: "Bond covers $0.20. Held." "A bond only buys instant payments up to its size, and it can be slashed." Undo it on the My money tab within 90 s. Explorer: `Held`.
 - **Rotation without the key (15 s).** Scene 3: **Move Kestrel Haulage without its key**. Result: "Refused: NotPayee." "Only the payee's current key can ask, and then the change waits in public."
 
 ## Likely questions

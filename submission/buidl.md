@@ -101,7 +101,7 @@ Contracts on Aevum testnet (Solidity, Foundry, Shanghai EVM):
 2. **HoldfastFactory** deploys one **HoldfastVault** per user; only the owner can create their own vault.
 3. **HoldfastVault** holds the user's tUSD8. `execute` pays at once or holds. `recall` cancels a held payment; `release` pays it after the window. `guardianCancelAll` checks a 256-pair Lamport signature on chain (`LamportLib`) and bumps a cancel epoch, which kills everything pending in O(1). `recoverOwner` and `executeRecovery` move a frozen vault to a new owner. `grantSession`, `executeSession`, `approve` and `revokeSession` run agent sessions.
 
-Off chain: a phone-first React app (Owner, Guardian, Registry, and a Demo tab that runs each scene), a Node relayer that only forwards allowlisted vault calls to authorised vaults and is rate-limited, and the bill-pay agent. Every transaction in the app shows its hash and an Aevum explorer link.
+Off chain: a phone-first React app (My money, Guardian, Payees, and a Try it tab that runs each scene; a three-card intro on the first visit), a Node relayer that only forwards allowlisted vault calls to authorised vaults and is rate-limited, and the bill-pay agent. Every transaction in the app shows its hash and an Aevum explorer link.
 
 **Why ERC-8004 isn't in the payment path.** The organisers said QDay's ERC-8004 registry isn't open for this challenge and asked teams to keep the name-to-address mapping in their own contract. That registry is also an upgradeable proxy, and its names aren't unique, so it can't stop lookalikes. Holdfast's bonded registry decides who gets paid instantly. Demo payees and the agent are registered in QDay's ERC-8004 Identity Registry and linked; a link only counts if that agent's `agentWallet` is the payee's own address, it is re-checked whenever it's read, and an address rotation clears it.
 
@@ -113,7 +113,7 @@ Not deployed yet: the deployer is waiting on testnet faucet funds. The deploy is
 
 Every demo step runs today on a local chain: `scripts/local-e2e.mjs` deploys, drives the real app in Chromium and confirms 38 steps with a transaction hash each (`app/screens/e2e-results.json`, screenshots in `app/screens/`). `docker compose up --build` runs the same stack for anyone who wants to try it.
 
-The Foundry suite (70 tests on 9 Dec) has a test for each step, plus the Lamport, recovery and session checks. `scripts/local-e2e.mjs` clicks through the whole app on a local chain and saves a screenshot and tx hash per step (`app/screens/`).
+The Foundry suite (84 tests on 9 Dec, including 7 invariants and 13 fuzz tests) has a test for each step, plus the Lamport, recovery and session checks. `scripts/local-e2e.mjs` clicks through the whole app on a local chain and saves a screenshot and tx hash per step (`app/screens/`).
 
 ### Judging criteria: where to look
 

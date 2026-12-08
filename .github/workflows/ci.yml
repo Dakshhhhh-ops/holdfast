@@ -1,0 +1,36 @@
+name: ci
+on: [push, pull_request]
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    env:
+      PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: foundry-rs/foundry-toolchain@v1
+        with:
+          version: v1.10.1
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      # Same pinned libraries as the Dockerfile (Aevum is Shanghai; tests run against OpenZeppelin v5.1.0)
+      - name: Solidity libraries
+        working-directory: contracts
+        run: forge install foundry-rs/forge-std@v1.17.0 OpenZeppelin/openzeppelin-contracts@v5.1.0 --no-git
+      - name: Contract tests (unit, fuzz, invariant)
+        working-directory: contracts
+        run: forge test
+
+      - name: Relayer tests (against a local anvil)
+        working-directory: relayer
+        run: npm ci --no-audit --no-fund && npm test
+
+      - name: Agent unit tests
+        working-directory: agent
+        run: npm ci --no-audit --no-fund && npm test
+
+      - name: App tests and build
+        working-directory: app
+        run: npm ci --no-audit --no-fund && npm test && npm run build
