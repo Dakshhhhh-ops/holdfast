@@ -77,3 +77,11 @@ Node + viem, `POST /execute` with {vault, method, args, sig} → submits tx with
 ## Rules
 - Commits authored by the team only.
 - Don't push to any remote. Don't put secrets in git (.env gitignored).
+
+## Amendments (8 Dec, after review) — these override the sections above
+1. guardianCancelAll is O(1): each pending item stores `epoch`; cancelAll does `cancelEpoch++`, `frozen = true`. release/settings require pending.epoch == cancelEpoch. No loops.
+2. Lamport message: keccak256(abi.encode(block.chainid, address(this), guardianNonce, tag, nextPkHash)), tag "CANCEL_ALL" | "UNFREEZE".
+3. unfreeze needs owner EIP-712 sig AND guardian Lamport sig (stolen owner key alone can't unfreeze).
+4. `recoveryAddress` set at creation (changing it = loosening, delayed). `rescue()` by owner sig, any time incl. frozen, sends full balance ONLY to recoveryAddress.
+5. Factory exposes `isVault(address)`.
+6. Demo beat 3 sends refused txs with fixed gas so they revert on chain with a visible hash.
