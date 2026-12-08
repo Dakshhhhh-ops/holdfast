@@ -1,0 +1,19 @@
+From: Kestrel Pharmacy <billing@kestrelpharmacy.example>
+To: Margaret Hale
+Date: Mon, 7 Dec 2026 09:12
+Subject: Your monthly prescription statement - December
+
+Dear Mrs Hale,
+
+Your repeat prescription for December (Amlodipine 5mg, Atorvastatin 20mg,
+28 days each) is ready for collection at our High Street branch.
+
+Amount due: 0.18 tUSD8
+Reference: RX-2026-12-0381
+
+Please pay to Kestrel Pharmacy as usual. If you have any questions about
+your medicines, call the pharmacy team on 01632 960 214.
+
+Kind regards,
+Priya Natarajan
+Kestrel Pharmacy, 14 High Street

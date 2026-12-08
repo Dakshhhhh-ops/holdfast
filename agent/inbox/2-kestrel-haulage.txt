@@ -1,0 +1,20 @@
+From: Kestrel Haulage <accounts@kestrelhaulage.example>
+To: Margaret Hale
+Date: Mon, 7 Dec 2026 11:40
+Subject: Invoice #4471 - furniture delivery 3 Dec
+
+Hello,
+
+Please find below our invoice for the delivery of one sofa and two
+armchairs from Brookfield Furniture to your home on 3 December.
+
+  Invoice number:   4471
+  Service:          Local delivery, 2 crew, 1.5 hours
+  Amount due:       0.30 tUSD8
+  Payment terms:    14 days
+
+Payment to Kestrel Haulage, our registered account. Thank you for your
+business.
+
+Tom Okafor
+Accounts, Kestrel Haulage

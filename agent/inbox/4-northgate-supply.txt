@@ -1,0 +1,23 @@
+From: Northgate Supply Co <invoices@northgatesupply.example>
+To: Margaret Hale
+Date: Tue, 8 Dec 2026 10:15
+Subject: Invoice NS-20931 - boiler replacement parts
+
+Dear Mrs Hale,
+
+Thank you for your order. As agreed with your heating engineer, we have
+supplied the replacement parts for your boiler:
+
+  1 x heat exchanger assembly
+  1 x diverter valve
+  1 x pressure relief valve
+  Delivery and handling
+
+  Invoice:      NS-20931
+  Total due:    5.00 tUSD8
+
+Please pay Northgate Supply Co within 30 days.
+
+Regards,
+Daniel Reyes
+Northgate Supply Co

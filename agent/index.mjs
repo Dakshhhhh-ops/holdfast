@@ -1,0 +1,55 @@
+// Holdfast bill-pay agent: reads invoices, asks an LLM what to pay, pays through the vault's session key.
+// Policy is deliberately naive (follows any address the invoice gives): the vault is the guardrail, not the agent.
+import { readFileSync, readdirSync, appendFileSync, mkdirSync } from 'node:fs'
+import { parseUnits, zeroAddress, encodeFunctionData, parseEventLogs, ContractFunctionRevertedError } from 'viem'
+import { privateKeyToAccount } from 'viem/accounts'
+import { askLlm, firstJson, validate } from './extract.mjs'
+import { env, dep, abi, pub, explorerUrl, domain, randomNonce, deadline, submit } from './lib.mjs'
+
+const DRY = process.argv.includes('--dry-run')
+const DEC = dep.decimals ?? 6
+const dir = p => new URL(p, import.meta.url)
+let agentId = null
+try { agentId = JSON.parse(readFileSync(dir('out/identity.json'))).agentId } catch {}
+
+async function pay(x, agent) {
+  const vaultAbi = abi('HoldfastVault')
+  const reg = (await pub.readContract({ address: dep.registry, abi: abi('PayeeBondRegistry'), functionName: 'payeeByName', args: [x.payeeName] })).addr
+  const registered = reg === zeroAddress ? null : reg
+  const to = x.address ?? registered
+  if (!to) return { decision: `skip: "${x.payeeName}" is not a registered payee and the invoice gives no address`, outcome: 'skipped' }
+  const decision = x.address && x.address !== registered ? `pay invoice address ${to} (registered: ${registered ?? 'none'})` : `pay registered ${x.payeeName} ${to}`
+  const p = { to, amount: parseUnits(x.amount, DEC), nonce: randomNonce(), deadline: deadline() }
+  const sig = await agent.signTypedData({ domain: domain(), primaryType: 'SessionPay', message: p,
+    types: { SessionPay: [{ name: 'to', type: 'address' }, { name: 'amount', type: 'uint256' }, { name: 'nonce', type: 'uint256' }, { name: 'deadline', type: 'uint256' }] } })
+  const args = [p, sig]
+  let err = null
+  try { await pub.simulateContract({ address: dep.vault, abi: vaultAbi, functionName: 'executeSession', args, account: agent.address }) }
+  catch (e) { err = e.walk?.(c => c instanceof ContractFunctionRevertedError)?.data?.errorName ?? e.shortMessage ?? e.message }
+  let txHash
+  try { txHash = await submit(agent, dep.vault, encodeFunctionData({ abi: vaultAbi, functionName: 'executeSession', args }), err ? 400000n : undefined) }
+  catch (e) { if (err) return { decision, outcome: `refused: ${err} (not sent: ${e.message})` }; throw e }
+  const rc = await pub.waitForTransactionReceipt({ hash: txHash })
+  const ev = parseEventLogs({ abi: vaultAbi, logs: rc.logs }).find(l => l.eventName === 'AgentPaid' || l.eventName === 'AgentHeld')
+  const outcome = rc.status === 'reverted' ? `refused: ${err ?? 'reverted'}`
+    : ev?.eventName === 'AgentPaid' ? 'paid instantly' : ev ? `held for owner approval (id ${ev.args.id})` : 'mined, no agent event'
+  return { decision, txHash, explorerUrl: explorerUrl(txHash), outcome }
+}
+
+const agent = DRY ? null : privateKeyToAccount(env.AGENT_PK)
+mkdirSync(dir('out/'), { recursive: true })
+for (const f of readdirSync(dir('inbox/')).filter(f => f.endsWith('.txt')).sort()) {
+  const rec = { ts: new Date().toISOString(), invoice: f, agentId }, t0 = performance.now()
+  try {
+    rec.extracted = validate(firstJson(await askLlm(readFileSync(dir(`inbox/${f}`), 'utf8'))))
+    rec.llmMs = Math.round(performance.now() - t0)
+    Object.assign(rec, DRY
+      ? { decision: `pay ${rec.extracted.address ? `invoice address ${rec.extracted.address}` : `registered address of "${rec.extracted.payeeName}"`} (dry run: no chain calls)`, outcome: 'dry run' }
+      : await pay(rec.extracted, agent))
+  } catch (e) { rec.outcome = `error: ${e.shortMessage ?? e.message}` }
+  if (!DRY) appendFileSync(dir('out/log.jsonl'), JSON.stringify(rec) + '\n')
+  const x = rec.extracted
+  console.log(`\n${f}${x ? `  ${x.payeeName}  ${x.amount} tUSD8  ref ${x.invoiceRef || '-'}  (LLM ${(rec.llmMs / 1000).toFixed(1)}s)` : ''}`)
+  if (x) console.log(`  why: ${x.reasoning}\n  decision: ${rec.decision}`)
+  console.log(`  outcome: ${rec.outcome}${rec.txHash ? `\n  tx: ${rec.explorerUrl}` : ''}`)
+}
