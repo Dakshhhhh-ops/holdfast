@@ -39,7 +39,7 @@ holdfast/
   - else → create pending {to, amount, releaseAt = now + recallWindow}, event `Held(id, to, amount, releaseAt)`.
 - `release(id)` anyone after releaseAt (if not cancelled, not frozen) → transfer, event `Released`.
 - `recall(id)` owner via EIP-712 `Recall(id, nonce)` or direct msg.sender==owner → cancel, funds stay in vault, event `Recalled`.
-- Settings: `instantCap`, `recallWindow`, `guardianPkHash`. Tightening (lower cap, longer window) applies immediately; loosening goes into a pending settings change with `eta = now + recallWindow`. EIP-712 `Settings(...)` signed by owner.
+- Settings: `instantCap`, `recallWindow`, `guardianPkHash`. Tightening (lower cap, longer window) applies immediately and drops any pending change; loosening goes into a pending settings change with `eta = now + recallWindow`. EIP-712 `Settings(...)` signed by owner.
 - Guardian (Lamport, quantum-safe), cancel-only:
   - `guardianCancelAll(bytes32[256] sig, bytes32[256] otherHalves, bytes32 nextPkHash)`:
     message `m = keccak256(abi.encode(address(this), guardianNonce, "CANCEL_ALL", nextPkHash))`.

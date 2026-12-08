@@ -141,7 +141,7 @@ Stages, by channel type. We name no partners because we have none.
 
 | Item | Status |
 |---|---|
-| Invariant and fuzz tests (7 invariants, 13 fuzz tests, 84 tests in total) | Done |
+| Invariant and fuzz tests (7 invariants, 13 fuzz tests, 85 tests in total) | Done |
 | CI on every push (contracts, relayer, alerts, agent, app) | Done |
 | Out-of-app alerts: Telegram watcher for holds, session grants, settings and recovery | Done for one vault and one chat; phone push notifications planned |
 | External audit | Planned |

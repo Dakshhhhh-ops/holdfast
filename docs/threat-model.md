@@ -47,6 +47,7 @@ The arbiter decides slashes, flags rotations and marks custodial payees. On test
 
 - `recallWindow` is capped at 90 days, at creation and in every settings change. Without a cap, a huge window overflows `releaseAt` and bricks the vault.
 - A first guardian counts as tightening and applies at once. Changing an existing guardian, raising the cap, shortening the window or changing the recovery address is loosening and waits one recall window.
+- A tightening change also drops any queued change. A queued change stores all four settings as they were when it was signed, so without this it would undo a later tightening when it ran: a raise queued before the first guardian was added would set the guardian back to none. Test: `test_TighteningDropsStaleQueuedSettings`.
 
 ## Recovery address and test money
 

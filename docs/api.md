@@ -178,7 +178,7 @@ function updateSettings(Settings s, bytes sig) external
 
 - Selector: `0x1650144d`
 - Who may call: Anyone may submit (e.g. the relayer); authorised by the vault owner's EIP-712 `Settings` signature, or sent by the owner directly with an empty `sig`. Nonce is single-use.
-- Notice: Tightening (lower cap, longer window, first guardian) applies now; anything else waits `recallWindow`.
+- Notice: Tightening (lower cap, longer window, first guardian) applies now and drops any queued change; anything else waits `recallWindow`.
 
 ### Functions (read-only)
 

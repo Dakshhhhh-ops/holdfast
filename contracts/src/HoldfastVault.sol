@@ -303,7 +303,8 @@ contract HoldfastVault is EIP712, ReentrancyGuard {
         emit Recalled(id);
     }
 
-    /// Tightening (lower cap, longer window, first guardian) applies now; anything else waits `recallWindow`.
+    /// Tightening (lower cap, longer window, first guardian) applies now and drops any queued change; anything else
+    /// waits `recallWindow`.
     function updateSettings(Settings calldata s, bytes calldata sig) external {
         _auth(
             keccak256(
@@ -327,6 +328,7 @@ contract HoldfastVault is EIP712, ReentrancyGuard {
             && s.recoveryAddress == recoveryAddress
             && (s.guardianPkHash == guardianPkHash || (guardianPkHash == 0 && s.guardianPkHash != 0));
         if (tightening) {
+            delete _pendingSettings; // its snapshot predates this change and would undo it (e.g. wipe a first guardian)
             _applySettings(s.instantCap, s.recallWindow, s.guardianPkHash, s.recoveryAddress);
         } else {
             uint256 eta = block.timestamp + recallWindow;

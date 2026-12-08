@@ -322,6 +322,21 @@ contract HoldfastTest is Test {
         assertEq(vault.instantCap(), 5000 * U);
     }
 
+    /// A change queued before a first guardian snapshots guardianPkHash = 0; it must not wipe the guardian later.
+    function test_TighteningDropsStaleQueuedSettings() public {
+        vm.prank(owner);
+        vault = HoldfastVault(factory.createVault(owner, 1000 * U, 600, bytes32(0), recovery, keccak256(abi.encodePacked(S0))));
+        _settings(2000 * U, 600, bytes32(0)); // loosening: queued
+        _settings(1000 * U, 600, LamportKey.pkHash(G0)); // first guardian: tightening, applies now
+        assertEq(vault.guardianPkHash(), LamportKey.pkHash(G0));
+        assertEq(vault.pendingSettings().eta, 0);
+        vm.warp(block.timestamp + 601);
+        vm.expectRevert(HoldfastVault.NotHeld.selector);
+        vault.executeSettings();
+        assertEq(vault.guardianPkHash(), LamportKey.pkHash(G0));
+        assertEq(vault.instantCap(), 1000 * U);
+    }
+
     function test_GuardianSwapIsDelayedAndCancellable() public {
         _settings(1000 * U, 60, LamportKey.pkHash(G2), scammer); // attacker: shorter window, own guardian + recovery
         assertEq(vault.guardianPkHash(), LamportKey.pkHash(G0));
