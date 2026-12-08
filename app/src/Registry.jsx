@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { isAddress } from 'viem'
-import { ready, payees, usePoll, useNow, payeeInfo, readReg, rotations, fmt, short, left, clock, addrUrl, why } from './lib'
+import { D, ready, payees, usePoll, useNow, payeeInfo, readReg, rotations, fmt, short, left, clock, addrUrl, why } from './lib'
 import { NotConnected } from './parts'
 
 export default function Registry() {
@@ -77,6 +77,12 @@ function PayeeCard({ p }) {
         </div>
         <p className="muted">{fmt(p.capacity)} of {fmt(p.bond)} can still arrive instantly this month</p>
       </>}
+      {p.agent?.linked && <p>
+        <span className={`badge ${p.agent.live ? 'ok' : 'wait'}`}>{p.agent.live ? 'ERC-8004 verified' : 'ERC-8004 link out of date'}</span>{' '}
+        {addrUrl(D.identity)
+          ? <a href={addrUrl(D.identity)} target="_blank" rel="noreferrer">Agent #{String(p.agent.agentId)}</a>
+          : <>Agent #{String(p.agent.agentId)}</>}
+      </p>}
       <p className="muted mono">{url ? <a href={url} target="_blank" rel="noreferrer">{short(p.address)}</a> : short(p.address)}</p>
     </li>
   )

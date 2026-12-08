@@ -5,6 +5,11 @@ import {IERC20} from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 import {SafeERC20} from "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol";
 import {Ownable} from "@openzeppelin/contracts/access/Ownable.sol";
 
+/// ERC-8004 Identity Registry, the two views Holdfast reads.
+interface IERC8004Identity {
+    function getAgentWallet(uint256 agentId) external view returns (address);
+}
+
 /// Bonded payee registry. A payee's instant inflow over a trailing window is capped by its bond.
 contract PayeeBondRegistry is Ownable {
     using SafeERC20 for IERC20;
@@ -36,12 +41,14 @@ contract PayeeBondRegistry is Ownable {
     uint256 public immutable rotationDelay;
     uint256 public immutable unbondLock;
     uint256 public immutable window;
+    IERC8004Identity public immutable identity; // ERC-8004 registry for optional links; address(0) disables linking
 
     mapping(bytes32 => Payee) internal _payees; // key: normalize(name)
     mapping(address => bytes32) public idOf;
     mapping(bytes32 => Rotation) public rotations;
     mapping(bytes32 => Bucket[31]) internal _inflow;
     mapping(address => bool) public vaults;
+    mapping(bytes32 => uint256) internal _agentPlus1; // agentId + 1, because agentId 0 exists
 
     event Registered(bytes32 indexed id, string name, address indexed addr, uint256 bond);
     event RotationRequested(string name, address indexed oldAddr, address indexed newAddr, uint256 eta);
@@ -53,6 +60,7 @@ contract PayeeBondRegistry is Ownable {
     event CustodialSet(address indexed payee, bool custodial);
     event VaultSet(address indexed vault, bool allowed);
     event InstantRecorded(address indexed payee, uint256 amount);
+    event AgentLinked(bytes32 indexed id, uint256 indexed agentId, address indexed wallet);
 
     error NameTaken();
     error EmptyName();
@@ -66,21 +74,28 @@ contract PayeeBondRegistry is Ownable {
     error BadAddress();
     error Unbonding();
     error BadAmount();
+    error NotAgentWallet();
 
     modifier onlyArbiter() {
         if (msg.sender != arbiter) revert NotArbiter();
         _;
     }
 
-    constructor(IERC20 token_, address arbiter_, uint256 rotationDelay_, uint256 unbondLock_, uint256 window_)
-        Ownable(msg.sender)
-    {
+    constructor(
+        IERC20 token_,
+        address arbiter_,
+        uint256 rotationDelay_,
+        uint256 unbondLock_,
+        uint256 window_,
+        IERC8004Identity identity_
+    ) Ownable(msg.sender) {
         require(window_ >= BUCKETS, "window");
         token = token_;
         arbiter = arbiter_;
         rotationDelay = rotationDelay_;
         unbondLock = unbondLock_;
         window = window_;
+        identity = identity_;
     }
 
     // shortcut: ASCII-only confusables (anything else is refused); full Unicode confusables table is roadmap.
@@ -174,6 +189,7 @@ contract PayeeBondRegistry is Ownable {
         delete idOf[msg.sender];
         idOf[r.newAddr] = id;
         _payees[id].addr = r.newAddr;
+        delete _agentPlus1[id]; // the new address re-links once its ERC-8004 agentWallet points at it
         emit RotationExecuted(_payees[id].name, msg.sender, r.newAddr);
     }
 
@@ -183,6 +199,27 @@ contract PayeeBondRegistry is Ownable {
         if (newAddr == address(0)) revert NoRotation();
         delete rotations[id];
         emit RotationFlagged(_payees[id].name, payee, newAddr);
+    }
+
+    // ---- ERC-8004 link (not in the payment path: the external registry is upgradeable) ----
+
+    /// The ERC-8004 agentWallet (the signed "pay me here" address) must be the payee's own address.
+    function linkAgent(uint256 agentId) external {
+        bytes32 id = _idOrRevert(msg.sender);
+        if (address(identity) == address(0) || identity.getAgentWallet(agentId) != msg.sender) revert NotAgentWallet();
+        _agentPlus1[id] = agentId + 1;
+        emit AgentLinked(id, agentId, msg.sender);
+    }
+
+    /// linked: a link was made. live: the ERC-8004 agentWallet still equals the payee address right now.
+    function agentOf(address payee) external view returns (bool linked, uint256 agentId, bool live) {
+        uint256 p = _agentPlus1[idOf[payee]];
+        if (p == 0) return (false, 0, false);
+        agentId = p - 1;
+        try identity.getAgentWallet(agentId) returns (address w) {
+            live = w == payee;
+        } catch {}
+        return (true, agentId, live);
     }
 
     // ---- unbond ----

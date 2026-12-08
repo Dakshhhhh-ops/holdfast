@@ -3,7 +3,7 @@ pragma solidity ^0.8.24;
 
 import {Test, console} from "forge-std/Test.sol";
 import {MockTUSD8} from "../../src/MockTUSD8.sol";
-import {PayeeBondRegistry} from "../../src/PayeeBondRegistry.sol";
+import {PayeeBondRegistry, IERC8004Identity} from "../../src/PayeeBondRegistry.sol";
 import {HoldfastVault} from "../../src/HoldfastVault.sol";
 import {HoldfastFactory} from "../../src/HoldfastFactory.sol";
 import {LamportKey} from "../LamportKey.sol";
@@ -31,7 +31,7 @@ contract AdversarialPoC is Test {
         vm.warp(1_800_000_000);
         owner = vm.addr(ownerPk);
         token = new MockTUSD8();
-        registry = new PayeeBondRegistry(token, arbiter, 120, 300, 30 days);
+        registry = new PayeeBondRegistry(token, arbiter, 120, 300, 30 days, IERC8004Identity(address(0)));
         factory = new HoldfastFactory(token, registry);
         vm.prank(owner);
         vault = HoldfastVault(factory.createVault(owner, 1000 * U, 600, LamportKey.pkHash(G0), recovery));

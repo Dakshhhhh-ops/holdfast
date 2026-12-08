@@ -1,5 +1,7 @@
 // Whole local run: anvil (shanghai) -> Deploy + Seed with the mock token -> relayer -> app (vite --mode anvil)
-// -> Playwright clicks every demo beat plus undo, guardian cancel-all, approve unfreeze and rescue.
+// -> Playwright clicks every demo beat plus undo, guardian cancel-all, approve unfreeze and rescue, and the assistant
+// (agent session) flow: grant, instant pay, injected address held for approval, cancel, revoke. The assistant's
+// payments are signed here with its session key and sent through the relayer, as agent/ would (no LLM).
 // Each step must add proof-strip entries with a tx hash. Screenshots (390x844): app/screens/e2e-*.png.
 // Uses fresh throwaway keys every run (never the root .env ones): beat 4 shows the owner key in a screenshot.
 // Run from the repo root: node scripts/local-e2e.mjs        (needs Foundry, app/node_modules, relayer/node_modules)
@@ -12,7 +14,7 @@ import { createRequire } from 'node:module'
 
 const root = fileURLToPath(new URL('../', import.meta.url))
 const req = createRequire(join(root, 'app/package.json'))
-const { privateKeyToAddress, generatePrivateKey } = req('viem/accounts')
+const { privateKeyToAddress, generatePrivateKey, privateKeyToAccount } = req('viem/accounts')
 const { chromium } = req('playwright')
 
 const exe = n => {
@@ -21,7 +23,7 @@ const exe = n => {
 }
 const RPC = 'http://127.0.0.1:8545', RELAYER = 'http://127.0.0.1:8787', APP = 'http://127.0.0.1:5174'
 
-const K = Object.fromEntries(['DEPLOYER_PK', 'RELAYER_PK', 'OWNER_PK', 'PHARMACY_PK', 'HAULAGE_PK', 'NORTHGATE_PK', 'GUARDIAN_SEED'].map(k => [k, generatePrivateKey()]))
+const K = Object.fromEntries(['DEPLOYER_PK', 'RELAYER_PK', 'OWNER_PK', 'PHARMACY_PK', 'HAULAGE_PK', 'NORTHGATE_PK', 'GUARDIAN_SEED', 'AGENT_PK'].map(k => [k, generatePrivateKey()]))
 const procs = []
 let browser
 const start = (cmd, args, opts) => { const p = spawn(cmd, args, { stdio: ['ignore', 'pipe', 'pipe'], ...opts }); procs.push(p); return p }
@@ -46,7 +48,7 @@ try {
     execFileSync(exe('forge'), ['script', s, '--rpc-url', RPC, '--broadcast'], { cwd: join(root, 'contracts'), env: fenv, stdio: ['ignore', 'ignore', 'inherit'] })
   }
   execFileSync(process.execPath, [join(root, 'scripts/deployments.mjs'), 'contracts/deployments.anvil.json', 'app/src/deployments.anvil.json'],
-    { env: { ...process.env, RPC_URL: RPC, EXPLORER_URL: '' }, stdio: 'inherit' })
+    { env: { ...process.env, RPC_URL: RPC, EXPLORER_URL: '', AGENT_ADDRESS: privateKeyToAddress(K.AGENT_PK) }, stdio: 'inherit' })
   const D = JSON.parse(readFileSync(join(root, 'app/src/deployments.anvil.json')))
 
   // 3. relayer. 60/min: this script clicks faster than a person presenting (a live demo stays under the default 30)
@@ -117,6 +119,60 @@ try {
   await step('Undo: owner recalls the held Northgate payment', '6-undo', 1, async () => {
     await page.getByRole('button', { name: 'Undo', exact: true }).first().click()
   })
+  // assistant (agent session key): grant on the Owner screen, payments signed by the session key via the relayer
+  const { createPublicClient, http, encodeFunctionData, parseEventLogs } = req('viem')
+  const pub = createPublicClient({ transport: http(RPC) })
+  const vaultAbi = JSON.parse(readFileSync(join(root, 'app/src/abi/HoldfastVault.json')))
+  const agent = privateKeyToAccount(K.AGENT_PK)
+  const sessionPay = async (to, amount) => {
+    const p = { to, amount, nonce: BigInt(Date.now()), deadline: BigInt(Math.floor(Date.now() / 1000) + 3600) }
+    const sig = await agent.signTypedData({ domain: { name: 'Holdfast', version: '1', chainId: 31337, verifyingContract: D.vault }, primaryType: 'SessionPay', message: p,
+      types: { SessionPay: [{ name: 'to', type: 'address' }, { name: 'amount', type: 'uint256' }, { name: 'nonce', type: 'uint256' }, { name: 'deadline', type: 'uint256' }] } })
+    return [p, sig]
+  }
+  // One assistant payment through the relayer; requires the named vault event, then screenshots the Owner screen.
+  async function agentStep(name, shot, to, amount, want, waitText) {
+    const r = await fetch(`${RELAYER}/execute`, { method: 'POST', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ to: D.vault, data: encodeFunctionData({ abi: vaultAbi, functionName: 'executeSession', args: await sessionPay(to, amount) }) }) })
+    const { hash, error } = await r.json()
+    const rc = hash && await pub.waitForTransactionReceipt({ hash })
+    const ev = rc ? parseEventLogs({ abi: vaultAbi, logs: rc.logs }).find(l => l.eventName === want) : null
+    results.push({ step: name, ok: !!ev, txs: [{ label: `executeSession (${want})`, hash, status: rc?.status, note: error }] })
+    console.log(`${ev ? 'ok  ' : 'FAIL'} ${name}
+       ${rc?.status || error}  ${hash || ''}`)
+    if (!ev) throw new Error(`${name}: no ${want} event`)
+    if (waitText) { const t = page.getByText(waitText).first(); await t.waitFor({ timeout: 20_000 }); await t.scrollIntoViewIfNeeded() }
+    await sleep(400)
+    await page.screenshot({ path: join(shots, `e2e-${shot}.png`) })
+    return ev
+  }
+  await step('Assistant a: owner grants a $1.00 session (grantSession via relayer)', 'agent-1-grant', 1, async () => {
+    await page.getByRole('button', { name: 'Let my assistant pay bills' }).click()
+    await page.getByText('left to spend').waitFor({ timeout: 30_000 })
+  })
+  await agentStep('Assistant b: pays Kestrel Pharmacy $0.18 instantly (AgentPaid)', 'agent-2-pharmacy-instant', D.payees[0].address, 180_000n, 'AgentPaid', '$0.82 left to spend')
+  const injected = privateKeyToAddress('0x' + '66'.repeat(32))
+  await agentStep('Assistant c: prompt-injected address $0.30 is held for approval (AgentHeld)', 'agent-3-injected-held', injected, 300_000n, 'AgentHeld', 'Your assistant wants to pay an unverified payee.')
+  await step('Assistant d: owner cancels the held assistant payment (recall)', 'agent-4-owner-cancel', 1, async () => {
+    await page.getByRole('alert').getByRole('button', { name: 'Cancel', exact: true }).click()
+  })
+  await step('Assistant e: owner stops the assistant (revokeSession)', 'agent-5-revoke', 1, async () => {
+    await page.getByRole('button', { name: 'Stop my assistant' }).click()
+    await page.getByRole('button', { name: 'Let my assistant pay bills' }).waitFor({ timeout: 30_000 })
+  })
+  const refused = await pub.simulateContract({ address: D.vault, abi: vaultAbi, functionName: 'executeSession', args: await sessionPay(D.payees[0].address, 1n) })
+    .then(() => null, e => e.cause?.data?.errorName || e.shortMessage)
+  console.log(`${refused === 'NoSession' ? 'ok  ' : 'FAIL'} Assistant f: after revoke the session key is refused (${refused})`)
+  if (refused !== 'NoSession') throw new Error('revoked session still accepted')
+  results.push({ step: 'Assistant f: revoked session refused', ok: true, txs: [] })
+  // Seed registered each payee in the (mock) ERC-8004 registry and linked it: the Registry screen shows the tag
+  await page.goto(`${APP}/#registry`)
+  await page.getByText('ERC-8004 verified').first().waitFor({ timeout: 20_000 })
+  await page.screenshot({ path: join(shots, 'e2e-agent-6-registry-erc8004.png') })
+  console.log('ok   Registry: payees show ERC-8004 verified + agentId')
+  results.push({ step: 'Registry: ERC-8004 links shown', ok: true, txs: [] })
+  await page.goto(`${APP}/#owner`)
+
   // owner pays a stranger: result card with countdown + big Undo
   await step('Owner pays a stranger $0.30: held with undo countdown', '7-owner-pay-held', 1, async () => {
     await page.getByRole('button', { name: 'Pay someone' }).click()
@@ -141,8 +197,6 @@ try {
   })
 
   // on-chain end state
-  const { createPublicClient, http } = req('viem')
-  const pub = createPublicClient({ transport: http(RPC) })
   const erc = [{ type: 'function', name: 'balanceOf', stateMutability: 'view', inputs: [{ type: 'address' }], outputs: [{ type: 'uint256' }] }]
   const vaultLeft = await pub.readContract({ address: D.tUSD8, abi: erc, functionName: 'balanceOf', args: [D.vault] })
   const recovered = await pub.readContract({ address: D.tUSD8, abi: erc, functionName: 'balanceOf', args: [D.recoveryAddress] })

@@ -26,9 +26,43 @@
     "name": "window_",
     "type": "uint256",
     "internalType": "uint256"
+   },
+   {
+    "name": "identity_",
+    "type": "address",
+    "internalType": "contract IERC8004Identity"
    }
   ],
   "stateMutability": "nonpayable"
+ },
+ {
+  "type": "function",
+  "name": "agentOf",
+  "inputs": [
+   {
+    "name": "payee",
+    "type": "address",
+    "internalType": "address"
+   }
+  ],
+  "outputs": [
+   {
+    "name": "linked",
+    "type": "bool",
+    "internalType": "bool"
+   },
+   {
+    "name": "agentId",
+    "type": "uint256",
+    "internalType": "uint256"
+   },
+   {
+    "name": "live",
+    "type": "bool",
+    "internalType": "bool"
+   }
+  ],
+  "stateMutability": "view"
  },
  {
   "type": "function",
@@ -91,6 +125,19 @@
  },
  {
   "type": "function",
+  "name": "identity",
+  "inputs": [],
+  "outputs": [
+   {
+    "name": "",
+    "type": "address",
+    "internalType": "contract IERC8004Identity"
+   }
+  ],
+  "stateMutability": "view"
+ },
+ {
+  "type": "function",
   "name": "instantCapacity",
   "inputs": [
    {
@@ -131,6 +178,19 @@
    }
   ],
   "stateMutability": "view"
+ },
+ {
+  "type": "function",
+  "name": "linkAgent",
+  "inputs": [
+   {
+    "name": "agentId",
+    "type": "uint256",
+    "internalType": "uint256"
+   }
+  ],
+  "outputs": [],
+  "stateMutability": "nonpayable"
  },
  {
   "type": "function",
@@ -498,6 +558,31 @@
  },
  {
   "type": "event",
+  "name": "AgentLinked",
+  "inputs": [
+   {
+    "name": "id",
+    "type": "bytes32",
+    "indexed": true,
+    "internalType": "bytes32"
+   },
+   {
+    "name": "agentId",
+    "type": "uint256",
+    "indexed": true,
+    "internalType": "uint256"
+   },
+   {
+    "name": "wallet",
+    "type": "address",
+    "indexed": true,
+    "internalType": "address"
+   }
+  ],
+  "anonymous": false
+ },
+ {
+  "type": "event",
   "name": "CustodialSet",
   "inputs": [
    {
@@ -780,6 +865,11 @@
  {
   "type": "error",
   "name": "NoRotation",
+  "inputs": []
+ },
+ {
+  "type": "error",
+  "name": "NotAgentWallet",
   "inputs": []
  },
  {

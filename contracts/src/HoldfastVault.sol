@@ -45,6 +45,15 @@ contract HoldfastVault is EIP712, ReentrancyGuard {
         uint256 releaseAt;
         Status status;
         uint256 epoch;
+        bool needsApproval; // agent payment to a non-instant payee: only the owner can let it out
+    }
+
+    struct Session {
+        uint256 budget;
+        uint256 spent;
+        uint256 expiry;
+        uint256 epoch;
+        bool active;
     }
 
     struct PendingSettings {
@@ -63,6 +72,13 @@ contract HoldfastVault is EIP712, ReentrancyGuard {
     );
     bytes32 public constant UNFREEZE_TYPEHASH = keccak256("Unfreeze(uint256 nonce,uint256 deadline)");
     bytes32 public constant RESCUE_TYPEHASH = keccak256("Rescue(uint256 nonce,uint256 deadline)");
+    bytes32 public constant GRANT_SESSION_TYPEHASH =
+        keccak256("GrantSession(address key,uint256 budget,uint256 expiry,uint256 nonce,uint256 deadline)");
+    bytes32 public constant REVOKE_SESSION_TYPEHASH =
+        keccak256("RevokeSession(address key,uint256 nonce,uint256 deadline)");
+    bytes32 public constant SESSION_PAY_TYPEHASH =
+        keccak256("SessionPay(address to,uint256 amount,uint256 nonce,uint256 deadline)");
+    bytes32 public constant APPROVE_TYPEHASH = keccak256("Approve(uint256 id,uint256 nonce)");
     uint256 public constant PERIOD = 30 days;
     uint256 public constant MAX_WINDOW = 90 days; // unbounded windows overflow releaseAt/eta and brick the vault
 
@@ -87,6 +103,8 @@ contract HoldfastVault is EIP712, ReentrancyGuard {
     mapping(uint256 => uint256) internal _activeIndex; // id => index + 1
     mapping(uint256 => bool) public nonceUsed;
     PendingSettings internal _pendingSettings;
+    mapping(address => Session) internal _sessions;
+    mapping(address => mapping(uint256 => bool)) public sessionNonceUsed; // per key, apart from owner nonces
 
     event Deposited(address indexed from, uint256 amount);
     event PaidInstant(address indexed to, uint256 amount);
@@ -100,6 +118,10 @@ contract HoldfastVault is EIP712, ReentrancyGuard {
     event GuardianCancelAll(uint256 cancelEpoch);
     event Unfrozen();
     event Rescued(address indexed to, uint256 amount);
+    event SessionGranted(address indexed key, uint256 budget, uint256 expiry);
+    event SessionRevoked(address indexed key);
+    event AgentPaid(address indexed key, address indexed to, uint256 amount);
+    event AgentHeld(uint256 indexed id, address indexed key, address indexed to, uint256 amount);
 
     error Frozen();
     error BadSignature();
@@ -112,6 +134,11 @@ contract HoldfastVault is EIP712, ReentrancyGuard {
     error Insufficient();
     error BadParams();
     error NotFrozen();
+    error NoSession(); // never granted, or revoked
+    error SessionCancelled(); // killed by guardianCancelAll or rescue
+    error SessionExpired();
+    error OverBudget();
+    error NeedsApproval();
 
     constructor(
         address owner_,
@@ -141,31 +168,73 @@ contract HoldfastVault is EIP712, ReentrancyGuard {
 
     function execute(Pay calldata p, bytes calldata sig) external nonReentrant returns (uint256 id) {
         _auth(keccak256(abi.encode(PAY_TYPEHASH, p.to, p.amount, p.nonce, p.deadline)), p.nonce, p.deadline, sig);
-        if (frozen) revert Frozen();
-        if (p.to == address(0) || p.amount == 0) revert BadParams();
-        if (token.balanceOf(address(this)) < held + p.amount) revert Insufficient();
-
-        uint256 period = block.timestamp / PERIOD;
-        uint256 spent = period == spentPeriod ? spentInPeriod : 0;
-        if (
-            spent + p.amount <= instantCap && registry.vaults(address(this))
-                && registry.isInstantEligible(p.to, p.amount)
-        ) {
-            (spentPeriod, spentInPeriod) = (period, spent + p.amount);
-            registry.recordInstant(p.to, p.amount);
-            token.safeTransfer(p.to, p.amount);
+        if (_tryInstant(p.to, p.amount)) {
             emit PaidInstant(p.to, p.amount);
             return 0;
         }
-
-        id = nextId++;
         uint256 releaseAt = block.timestamp + recallWindow;
-        _pending[id] = Pending(p.to, p.amount, releaseAt, Status.Held, cancelEpoch);
-        uint256[] storage active = _activeIds[cancelEpoch];
-        active.push(id);
-        _activeIndex[id] = active.length;
-        held += p.amount;
+        id = _hold(p.to, p.amount, releaseAt, false);
         emit Held(id, p.to, p.amount, releaseAt);
+    }
+
+    // ---- agent sessions ----
+
+    /// Owner grants `key` a budget until `expiry`. Applies at once: a session can only pay inside its budget,
+    /// the owner's instantCap, and anything not instant waits for the owner's approval.
+    function grantSession(
+        address key,
+        uint256 budget,
+        uint256 expiry,
+        uint256 nonce,
+        uint256 deadline,
+        bytes calldata sig
+    ) external {
+        _auth(keccak256(abi.encode(GRANT_SESSION_TYPEHASH, key, budget, expiry, nonce, deadline)), nonce, deadline, sig);
+        if (frozen) revert Frozen();
+        if (key == address(0) || key == owner || expiry <= block.timestamp) revert BadParams();
+        _sessions[key] = Session(budget, 0, expiry, cancelEpoch, true);
+        emit SessionGranted(key, budget, expiry);
+    }
+
+    function revokeSession(address key, uint256 nonce, uint256 deadline, bytes calldata sig) external {
+        _auth(keccak256(abi.encode(REVOKE_SESSION_TYPEHASH, key, nonce, deadline)), nonce, deadline, sig);
+        _sessions[key].active = false;
+        emit SessionRevoked(key);
+    }
+
+    /// Signed by the session key. Instant lane as for the owner; otherwise held with needsApproval (never auto-releases).
+    /// Held payments count against the budget too, so a hijacked agent can't flood the owner's approval queue.
+    function executeSession(Pay calldata p, bytes calldata sig) external nonReentrant returns (uint256 id) {
+        if (frozen) revert Frozen();
+        if (block.timestamp > p.deadline) revert Expired();
+        (address key, ECDSA.RecoverError err,) = ECDSA.tryRecover(
+            _hashTypedDataV4(keccak256(abi.encode(SESSION_PAY_TYPEHASH, p.to, p.amount, p.nonce, p.deadline))), sig
+        );
+        if (err != ECDSA.RecoverError.NoError) revert BadSignature();
+        Session storage s = _sessions[key];
+        if (!s.active) revert NoSession();
+        if (s.epoch != cancelEpoch) revert SessionCancelled();
+        if (block.timestamp > s.expiry) revert SessionExpired();
+        if (s.spent + p.amount > s.budget) revert OverBudget();
+        if (sessionNonceUsed[key][p.nonce]) revert NonceUsed();
+        sessionNonceUsed[key][p.nonce] = true;
+        s.spent += p.amount;
+
+        if (_tryInstant(p.to, p.amount)) {
+            emit AgentPaid(key, p.to, p.amount);
+            return 0;
+        }
+        id = _hold(p.to, p.amount, 0, true);
+        emit AgentHeld(id, key, p.to, p.amount);
+    }
+
+    /// Owner lets an agent-held payment out now.
+    function approve(uint256 id, uint256 nonce, bytes calldata sig) external nonReentrant {
+        _auth(keccak256(abi.encode(APPROVE_TYPEHASH, id, nonce)), nonce, type(uint256).max, sig);
+        if (frozen) revert Frozen();
+        Pending storage p = _live(id);
+        if (!p.needsApproval) revert NotHeld();
+        _payOut(id, p);
     }
 
     function recall(uint256 id, uint256 nonce, bytes calldata sig) external {
@@ -241,12 +310,9 @@ contract HoldfastVault is EIP712, ReentrancyGuard {
     function release(uint256 id) external nonReentrant {
         if (frozen) revert Frozen();
         Pending storage p = _live(id);
+        if (p.needsApproval) revert NeedsApproval();
         if (block.timestamp < p.releaseAt) revert TooEarly();
-        p.status = Status.Released;
-        held -= p.amount;
-        _removeActive(id);
-        token.safeTransfer(p.to, p.amount);
-        emit Released(id, p.to, p.amount);
+        _payOut(id, p);
     }
 
     function executeSettings() external {
@@ -275,6 +341,16 @@ contract HoldfastVault is EIP712, ReentrancyGuard {
     function pending(uint256 id) external view returns (Pending memory p) {
         p = _pending[id];
         if (p.status == Status.Held && p.epoch != cancelEpoch) p.status = Status.Cancelled;
+    }
+
+    /// active is false once revoked, expired, or killed by guardianCancelAll/rescue.
+    function sessions(address key)
+        external
+        view
+        returns (uint256 budget, uint256 spent, uint256 expiry, uint256 epoch, bool active)
+    {
+        Session memory s = _sessions[key];
+        return (s.budget, s.spent, s.expiry, s.epoch, s.active && s.epoch == cancelEpoch && block.timestamp <= s.expiry);
     }
 
     function pendingIds() external view returns (uint256[] memory) {
@@ -316,6 +392,39 @@ contract HoldfastVault is EIP712, ReentrancyGuard {
         if (msg.sender == owner && sig.length == 0) return;
         (address signer, ECDSA.RecoverError err,) = ECDSA.tryRecover(_hashTypedDataV4(structHash), sig);
         if (err != ECDSA.RecoverError.NoError || signer != owner) revert BadSignature();
+    }
+
+    /// Instant lane: bonded payee within capacity and the owner's monthly instantCap (owner and sessions share it).
+    function _tryInstant(address to, uint256 amount) internal returns (bool) {
+        if (frozen) revert Frozen();
+        if (to == address(0) || amount == 0) revert BadParams();
+        if (token.balanceOf(address(this)) < held + amount) revert Insufficient();
+        uint256 period = block.timestamp / PERIOD;
+        uint256 spent = period == spentPeriod ? spentInPeriod : 0;
+        if (spent + amount > instantCap || !registry.vaults(address(this)) || !registry.isInstantEligible(to, amount)) {
+            return false;
+        }
+        (spentPeriod, spentInPeriod) = (period, spent + amount);
+        registry.recordInstant(to, amount);
+        token.safeTransfer(to, amount);
+        return true;
+    }
+
+    function _hold(address to, uint256 amount, uint256 releaseAt, bool needsApproval) internal returns (uint256 id) {
+        id = nextId++;
+        _pending[id] = Pending(to, amount, releaseAt, Status.Held, cancelEpoch, needsApproval);
+        uint256[] storage active = _activeIds[cancelEpoch];
+        active.push(id);
+        _activeIndex[id] = active.length;
+        held += amount;
+    }
+
+    function _payOut(uint256 id, Pending storage p) internal {
+        p.status = Status.Released;
+        held -= p.amount;
+        _removeActive(id);
+        token.safeTransfer(p.to, p.amount);
+        emit Released(id, p.to, p.amount);
     }
 
     function _live(uint256 id) internal view returns (Pending storage p) {

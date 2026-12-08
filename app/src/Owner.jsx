@@ -3,6 +3,7 @@ import { isAddress, isHex } from 'viem'
 import {
   ready, payees, usePoll, useNow, vaultBalance, heldPayments, checkPayee, pay, undo, rescue, readVault,
   fmt, toUnits, clock, left, short, nameOf, why, ownerAddress, setOwnerKey, ownerKey,
+  agentKey, session, grantSession, revokeSession, approveHeld,
 } from './lib'
 import { HeldList, NotConnected, Status } from './parts'
 
@@ -23,10 +24,12 @@ export default function Owner() {
       {frozen
         ? <p className="card frozen" role="status"><strong>Frozen: waiting for guardian.</strong> No money can go out until your guardian approves.</p>
         : <button className="primary" onClick={() => setView({ step: 'pay' })}>Pay someone</button>}
-      {held?.length > 0 && <>
+      {held?.filter(p => p.needsApproval).map(p => <AssistantAsks key={String(p.id)} p={p} onDone={home} />)}
+      {held?.some(p => !p.needsApproval) && <>
         <h2>Waiting to go out</h2>
-        <HeldList items={held} action={p => <UndoButton id={p.id} onDone={home} />} />
+        <HeldList items={held.filter(p => !p.needsApproval)} action={p => <UndoButton id={p.id} onDone={home} />} />
       </>}
+      <Assistant />
       <Rescue onDone={home} />
       <DeviceKey />
     </section>
@@ -143,6 +146,66 @@ function UndoButton({ id, big, onDone }) {
     <button className={big ? 'primary undo' : 'small'} onClick={go} disabled={busy}>{busy ? 'Undoing…' : 'Undo'}</button>
     {err && <p className="hint bad" role="alert">{err}</p>}
   </>
+}
+
+// An assistant payment to a payee that isn't verified: it never goes out on its own.
+function AssistantAsks({ p, onDone }) {
+  const [busy, setBusy] = useState(false)
+  const [msg, setMsg] = useState(null)
+  async function go(fn, done) {
+    setBusy(true); setMsg(null)
+    try { await fn(p.id); setMsg({ tone: 'ok', text: done }); onDone() } catch (x) { setMsg({ tone: 'bad', text: `That didn't work: ${why(x)}` }) } finally { setBusy(false) }
+  }
+  return (
+    <div className="card wait" role="alert">
+      <p className="big">Your assistant wants to pay an unverified payee.</p>
+      <p><strong>{fmt(p.amount)}</strong> to {nameOf(p.to) || <span className="mono">{short(p.to)}</span>}. Nothing goes out unless you approve.</p>
+      <button className="primary" disabled={busy} onClick={() => go(approveHeld, 'Approved. The money went out.')}>Approve</button>
+      <button className="danger" disabled={busy} onClick={() => go(undo, 'Cancelled. The money stayed with you.')}>Cancel</button>
+      <Status msg={msg} />
+    </div>
+  )
+}
+
+function Assistant() {
+  const [key, setKey] = useState(agentKey())
+  const [s, , reload] = usePoll(() => isAddress(key) ? session(key) : Promise.resolve(null), 5000)
+  const [budget, setBudget] = useState('1.00')
+  const [hours, setHours] = useState('24')
+  const [busy, setBusy] = useState(false)
+  const [msg, setMsg] = useState(null)
+  async function go(fn, done) {
+    setBusy(true); setMsg(null)
+    try { await fn(); setMsg({ tone: 'ok', text: done }); reload() } catch (x) { setMsg({ tone: 'bad', text: `That didn't work: ${why(x)}` }) } finally { setBusy(false) }
+  }
+  const grant = () => grantSession(key, toUnits(budget), Math.floor(Date.now() / 1000 + Number(hours) * 3600))
+  return (
+    <div className="card calm" aria-labelledby="h-asst">
+      <h2 id="h-asst">Your assistant</h2>
+      {s?.active ? <>
+        <p>It can pay bills for you. Verified payees are paid at once; anyone else waits for your OK.</p>
+        <p className="big">{fmt(s.left)} left to spend</p>
+        <p>Allowed until {new Date(s.expiry * 1000).toLocaleString([], { weekday: 'short', hour: 'numeric', minute: '2-digit' })}</p>
+        <button className="danger" disabled={busy} onClick={() => go(() => revokeSession(key), 'Stopped. Your assistant can no longer pay.')}>Stop my assistant</button>
+      </> : <>
+        <p>Let your assistant pay bills, up to a limit you choose.</p>
+        <label className="field">Assistant's address
+          <input value={key} onChange={e => setKey(e.target.value.trim())} className="mono" autoComplete="off" spellCheck="false" placeholder="0x…" />
+        </label>
+        <label className="field">Spending limit
+          <span className="money-in"><span aria-hidden="true">$</span>
+            <input inputMode="decimal" value={budget} onChange={e => setBudget(e.target.value.replace(/[^0-9.]/g, ''))} />
+          </span>
+        </label>
+        <label className="field">For how many hours?
+          <input inputMode="numeric" value={hours} onChange={e => setHours(e.target.value.replace(/[^0-9]/g, ''))} />
+        </label>
+        <button className="primary" disabled={busy || !isAddress(key) || !(Number(budget) > 0) || !(Number(hours) > 0)}
+          onClick={() => go(grant, 'Done. Your assistant can now pay bills.')}>Let my assistant pay bills</button>
+      </>}
+      <Status msg={msg} />
+    </div>
+  )
 }
 
 function Rescue({ onDone }) {

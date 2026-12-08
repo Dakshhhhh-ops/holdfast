@@ -3,7 +3,7 @@ import Owner from './Owner'
 import Guardian from './Guardian'
 import Registry from './Registry'
 import Demo from './Demo'
-import { txUrl, short, gasless, storeKey } from './lib'
+import { txUrl, short, gasless, storeKey, agentLog, usePoll } from './lib'
 
 const TABS = { owner: ['Owner', Owner], guardian: ['Guardian', Guardian], registry: ['Registry', Registry], demo: ['Demo', Demo] }
 const route = () => (location.hash.slice(1) in TABS ? location.hash.slice(1) : 'owner')
@@ -17,6 +17,12 @@ export default function App() {
     addEventListener('hf-proof', f)
     return () => removeEventListener('hf-proof', f)
   }, [])
+  // bill-pay agent's own log, shown alongside (display only, not stored)
+  const [agent] = usePoll(agentLog, 5000)
+  const all = [...log, ...(agent || []).map(r => ({
+    label: `Assistant: ${r.invoice} · ${r.outcome}`, hash: r.txHash, t: Date.parse(r.ts),
+    status: !r.txHash ? 'failed' : /^refused/.test(r.outcome) ? 'reverted' : 'confirmed', note: r.decision,
+  }))].sort((a, b) => b.t - a.t)
   const Screen = TABS[tab][1]
   return (
     <div className="phone">
@@ -29,7 +35,7 @@ export default function App() {
         </nav>
       </header>
       <main id="main"><Screen key={tab} /></main>
-      <Proof log={log} />
+      <Proof log={all} />
     </div>
   )
 }

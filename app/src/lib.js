@@ -95,7 +95,8 @@ export async function heldPayments() {
 export async function payeeInfo(address) {
   const [p, capacity] = await Promise.all([readReg('payeeOf', [address]), readReg('instantCapacity', [address])])
   if (!p || p.addr === '0x0000000000000000000000000000000000000000') return { registered: false }
-  return { registered: p.addr.toLowerCase() === address.toLowerCase(), name: p.name, bond: p.bond, capacity, custodial: p.custodial, unbonding: Number(p.unbondAt) > 0 }
+  const agent = await agentOf(address).catch(() => null) // ERC-8004 link, display only
+  return { registered: p.addr.toLowerCase() === address.toLowerCase(), name: p.name, bond: p.bond, capacity, custodial: p.custodial, unbonding: Number(p.unbondAt) > 0, agent }
 }
 
 export async function checkPayee(to, amount) {
@@ -147,6 +148,9 @@ const PAY = { Pay: [{ name: 'to', type: 'address' }, { name: 'amount', type: 'ui
 const RECALL = { Recall: [{ name: 'id', type: 'uint256' }, { name: 'nonce', type: 'uint256' }] }
 const UNFREEZE = { Unfreeze: [{ name: 'nonce', type: 'uint256' }, { name: 'deadline', type: 'uint256' }] }
 const SETTINGS = { Settings: [{ name: 'instantCap', type: 'uint256' }, { name: 'recallWindow', type: 'uint256' }, { name: 'guardianPkHash', type: 'bytes32' }, { name: 'recoveryAddress', type: 'address' }, { name: 'nonce', type: 'uint256' }, { name: 'deadline', type: 'uint256' }] }
+const GRANT = { GrantSession: [{ name: 'key', type: 'address' }, { name: 'budget', type: 'uint256' }, { name: 'expiry', type: 'uint256' }, { name: 'nonce', type: 'uint256' }, { name: 'deadline', type: 'uint256' }] }
+const REVOKE = { RevokeSession: [{ name: 'key', type: 'address' }, { name: 'nonce', type: 'uint256' }, { name: 'deadline', type: 'uint256' }] }
+const APPROVE = { Approve: [{ name: 'id', type: 'uint256' }, { name: 'nonce', type: 'uint256' }] }
 const RESCUE = { Rescue: [{ name: 'nonce', type: 'uint256' }, { name: 'deadline', type: 'uint256' }] }
 // vault nonces are a used-bitmap, so any unused number works
 const freshNonce = () => BigInt(Date.now()) * 1000000n + BigInt(Math.floor(Math.random() * 1e6))
@@ -183,6 +187,40 @@ export async function drain(to, amount, count, onProgress) {
 export async function undo(id) {
   const nonce = freshNonce()
   return run('Undo held payment', 'recall', [id, nonce], await ownerSign(RECALL, { id, nonce }))
+}
+
+// ---------- assistant (agent session key) ----------
+// The assistant's address: deployments (AGENT_ADDRESS at deploy time), else the last one granted in this browser.
+export const agentKey = () => localStorage.getItem(storeKey('agentKey')) || D.agent || ''
+export async function session(key) {
+  const [budget, spent, expiry, , active] = await readVault('sessions', [key])
+  return { key, budget, spent, left: budget > spent ? budget - spent : 0n, expiry: Number(expiry), active }
+}
+export async function grantSession(key, budget, expiry) {
+  const m = { key, budget, expiry: BigInt(expiry), nonce: freshNonce(), deadline: soon() }
+  const r = await run(`Owner: let assistant ${short(key)} spend up to ${fmt(budget)}`, 'grantSession', [m.key, m.budget, m.expiry, m.nonce, m.deadline], await ownerSign(GRANT, m))
+  localStorage.setItem(storeKey('agentKey'), key)
+  return r
+}
+export async function revokeSession(key) {
+  const m = { key, nonce: freshNonce(), deadline: soon() }
+  return run('Owner: stop the assistant', 'revokeSession', [m.key, m.nonce, m.deadline], await ownerSign(REVOKE, m))
+}
+// Releases an assistant payment that is waiting for the owner's OK.
+export async function approveHeld(id) {
+  const nonce = freshNonce()
+  return run('Owner: approve assistant payment', 'approve', [id, nonce], await ownerSign(APPROVE, { id, nonce }))
+}
+// ERC-8004 link from the registry: { linked, agentId, live }
+export async function agentOf(address) {
+  const [linked, agentId, live] = await readReg('agentOf', [address])
+  return { linked, agentId, live }
+}
+// The bill-pay agent's log (vite dev serves agent/out/log.jsonl at /agent/log.jsonl); absent = empty.
+export async function agentLog() {
+  const r = await fetch('/agent/log.jsonl').catch(() => null)
+  if (!r?.ok || /html/.test(r.headers.get('content-type') || '')) return [] // html = SPA fallback, no log
+  return (await r.text()).split('\n').filter(Boolean).flatMap(l => { try { return [JSON.parse(l)] } catch { return [] } })
 }
 
 // Sweeps the whole balance; the contract only ever pays the preset recovery address.

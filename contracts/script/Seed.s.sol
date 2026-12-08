@@ -6,9 +6,10 @@ import {MockTUSD8} from "../src/MockTUSD8.sol";
 import {PayeeBondRegistry} from "../src/PayeeBondRegistry.sol";
 import {HoldfastFactory} from "../src/HoldfastFactory.sol";
 import {HoldfastVault} from "../src/HoldfastVault.sol";
+import {MockIdentity8004} from "../src/MockIdentity8004.sol";
 
 /// Reads ./deployments.json (from Deploy). Registers the three demo payees, creates and authorizes the demo
-/// vault, deposits funds, and writes vault + payee addresses back to ./deployments.json.
+/// vault, deposits funds, registers each payee as an ERC-8004 agent (registry.identity()) and links it, and writes vault + payee addresses back to ./deployments.json.
 /// env (root .env names): DEPLOYER_PK (registry owner, funds everything), OWNER_PK (vault signer),
 ///      PHARMACY_PK, HAULAGE_PK, NORTHGATE_PK required;
 ///      RECOVERY_ADDR, GUARDIAN_PK_HASH, INSTANT_CAP, RECALL_WINDOW, DEPOSIT, *_BOND, GAS_DROP optional.
@@ -58,6 +59,7 @@ contract Seed is Script {
 
         for (uint256 i; i < 3; ++i) {
             _register(registry, token, pks[i], names[i], bonds[i]);
+            _link8004(registry, pks[i], names[i]);
         }
 
         _write(file, d, vault, pks);
@@ -70,6 +72,7 @@ contract Seed is Script {
         vm.serializeAddress(o, "tUSD8", vm.parseJsonAddress(d, ".tUSD8"));
         vm.serializeBool(o, "mockToken", vm.parseJsonBool(d, ".mockToken"));
         vm.serializeAddress(o, "registry", vm.parseJsonAddress(d, ".registry"));
+        vm.serializeAddress(o, "identity", address(PayeeBondRegistry(vm.parseJsonAddress(d, ".registry")).identity()));
         vm.serializeAddress(o, "factory", vm.parseJsonAddress(d, ".factory"));
         vm.serializeAddress(o, "arbiter", vm.parseJsonAddress(d, ".arbiter"));
         vm.serializeUint(o, "startBlock", vm.parseJsonUint(d, ".startBlock"));
@@ -114,5 +117,27 @@ contract Seed is Script {
         token.approve(address(registry), bond);
         registry.register(name, bond);
         vm.stopBroadcast();
+    }
+
+    /// The payee mints an ERC-8004 identity (agentWallet defaults to the payee) and links it. Skipped if linked.
+    /// shortcut: agentId comes from the pre-broadcast simulation; if another register() lands in between on the
+    /// shared registry, linkAgent reverts NotAgentWallet (safe) and Seed must be re-run.
+    function _link8004(PayeeBondRegistry registry, uint256 pk, string memory name) internal {
+        address identity = address(registry.identity());
+        (bool linked,,) = registry.agentOf(vm.addr(pk));
+        if (identity == address(0) || linked) return;
+        string memory file = string.concat(
+            '{"type":"https://eips.ethereum.org/EIPS/eip-8004#registration-v1","name":"',
+            name,
+            '","description":"Holdfast bonded payee. Bond and lookalike-proof name in PayeeBondRegistry ',
+            vm.toString(address(registry)),
+            '","supportedTrust":["crypto-economic"],"active":true}'
+        );
+        vm.startBroadcast(pk);
+        uint256 agentId =
+            MockIdentity8004(identity).register(string.concat("data:application/json;base64,", vm.toBase64(bytes(file))));
+        registry.linkAgent(agentId);
+        vm.stopBroadcast();
+        console.log(name, "ERC-8004 agentId", agentId);
     }
 }

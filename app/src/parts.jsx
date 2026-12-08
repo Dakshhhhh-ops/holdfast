@@ -17,7 +17,7 @@ export function HeldList({ items, action, empty = 'Nothing is waiting.' }) {
           <div>
             <strong>{fmt(p.amount)}</strong> to {nameOf(p.to) || <span className="mono">{short(p.to)}</span>}
             <div className="muted">
-              {p.releaseAt * 1000 > now ? <>Goes out at {clock(p.releaseAt)} · {left(p.releaseAt, now)} left</> : 'Undo time has ended'}
+              {p.needsApproval ? 'From your assistant · waits for the owner\'s OK' : p.releaseAt * 1000 > now ? <>Goes out at {clock(p.releaseAt)} · {left(p.releaseAt, now)} left</> : 'Undo time has ended'}
             </div>
           </div>
           {action?.(p)}

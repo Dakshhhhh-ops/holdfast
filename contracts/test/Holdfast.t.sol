@@ -3,7 +3,8 @@ pragma solidity ^0.8.24;
 
 import {Test} from "forge-std/Test.sol";
 import {MockTUSD8} from "../src/MockTUSD8.sol";
-import {PayeeBondRegistry} from "../src/PayeeBondRegistry.sol";
+import {PayeeBondRegistry, IERC8004Identity} from "../src/PayeeBondRegistry.sol";
+import {MockIdentity8004} from "../src/MockIdentity8004.sol";
 import {HoldfastVault} from "../src/HoldfastVault.sol";
 import {HoldfastFactory} from "../src/HoldfastFactory.sol";
 import {LamportKey} from "./LamportKey.sol";
@@ -18,6 +19,7 @@ contract HoldfastTest is Test {
     PayeeBondRegistry registry;
     HoldfastFactory factory;
     HoldfastVault vault;
+    MockIdentity8004 identity;
 
     uint256 ownerPk = 0xA11CE;
     address owner;
@@ -33,7 +35,8 @@ contract HoldfastTest is Test {
         vm.warp(1_800_000_000);
         owner = vm.addr(ownerPk);
         token = new MockTUSD8();
-        registry = new PayeeBondRegistry(token, arbiter, 120, 300, 30 days);
+        identity = new MockIdentity8004();
+        registry = new PayeeBondRegistry(token, arbiter, 120, 300, 30 days, IERC8004Identity(address(identity)));
         factory = new HoldfastFactory(token, registry);
         vm.prank(owner);
         vault = HoldfastVault(factory.createVault(owner, 1000 * U, 600, LamportKey.pkHash(G0), recovery));
@@ -498,5 +501,249 @@ contract HoldfastTest is Test {
         vm.prank(owner);
         vm.expectRevert(HoldfastVault.NotHeld.selector);
         vault.recall(250, nonce++, "");
+    }
+
+    // ---------- agent sessions ----------
+
+    uint256 agentPk = 0xA6E17;
+
+    function _grant(uint256 budget, uint256 expiry) internal {
+        address key = vm.addr(agentPk);
+        uint256 n = nonce++;
+        uint256 dl = block.timestamp + 1 hours;
+        bytes memory sig = _sign(keccak256(abi.encode(vault.GRANT_SESSION_TYPEHASH(), key, budget, expiry, n, dl)));
+        vm.prank(relayer);
+        vault.grantSession(key, budget, expiry, n, dl, sig);
+    }
+
+    function _revoke() internal {
+        address key = vm.addr(agentPk);
+        uint256 n = nonce++;
+        uint256 dl = block.timestamp + 1 hours;
+        bytes memory sig = _sign(keccak256(abi.encode(vault.REVOKE_SESSION_TYPEHASH(), key, n, dl)));
+        vm.prank(relayer);
+        vault.revokeSession(key, n, dl, sig);
+    }
+
+    function _sessionPayIntent(uint256 pk, address to, uint256 amount)
+        internal
+        returns (HoldfastVault.Pay memory p, bytes memory sig)
+    {
+        p = HoldfastVault.Pay(to, amount, nonce++, block.timestamp + 1 hours);
+        bytes32 digest = keccak256(
+            abi.encodePacked(
+                "\x19\x01",
+                vault.domainSeparator(),
+                keccak256(abi.encode(vault.SESSION_PAY_TYPEHASH(), p.to, p.amount, p.nonce, p.deadline))
+            )
+        );
+        (uint8 v, bytes32 r, bytes32 s_) = vm.sign(pk, digest);
+        sig = abi.encodePacked(r, s_, v);
+    }
+
+    function _agentPay(address to, uint256 amount) internal returns (uint256) {
+        (HoldfastVault.Pay memory p, bytes memory sig) = _sessionPayIntent(agentPk, to, amount);
+        vm.prank(relayer);
+        return vault.executeSession(p, sig);
+    }
+
+    function _approve(uint256 id) internal {
+        uint256 n = nonce++;
+        bytes memory sig = _sign(keccak256(abi.encode(vault.APPROVE_TYPEHASH(), id, n)));
+        vm.prank(relayer);
+        vault.approve(id, n, sig);
+    }
+
+    function _expectAgentRevert(bytes4 err, address to, uint256 amount) internal {
+        (HoldfastVault.Pay memory p, bytes memory sig) = _sessionPayIntent(agentPk, to, amount);
+        vm.prank(relayer);
+        vm.expectRevert(err);
+        vault.executeSession(p, sig);
+    }
+
+    function test_Agent_PaysBondedPayeeInstantly() public {
+        _grant(100 * U, block.timestamp + 1 days);
+        assertEq(_agentPay(pharmacy, 18 * U), 0);
+        assertEq(token.balanceOf(pharmacy), 18 * U);
+        (uint256 budget, uint256 spent,,, bool active) = vault.sessions(vm.addr(agentPk));
+        assertEq(budget, 100 * U);
+        assertEq(spent, 18 * U);
+        assertTrue(active);
+        assertEq(vault.spentInPeriod(), 18 * U); // counts toward the owner's instantCap
+    }
+
+    function test_Agent_UnbondedPayeeHeldNeverAutoReleases_OwnerApproves() public {
+        _grant(100 * U, block.timestamp + 1 days);
+        uint256 id = _agentPay(scammer, 30 * U);
+        assertGt(id, 0);
+        assertTrue(vault.pending(id).needsApproval);
+        assertEq(token.balanceOf(scammer), 0);
+        vm.warp(block.timestamp + 365 days); // far past any recall window
+        vm.expectRevert(HoldfastVault.NeedsApproval.selector);
+        vault.release(id);
+        _approve(id);
+        assertEq(token.balanceOf(scammer), 30 * U);
+        assertEq(vault.held(), 0);
+        assertEq(uint8(_status(id)), uint8(HoldfastVault.Status.Released));
+    }
+
+    function test_Agent_HeldCanBeRecalled_ApproveOnlyForAgentHolds() public {
+        _grant(100 * U, block.timestamp + 1 days);
+        uint256 id = _agentPay(scammer, 30 * U);
+        vm.prank(owner);
+        vault.recall(id, nonce++, "");
+        assertEq(vault.held(), 0);
+        vm.prank(owner);
+        vm.expectRevert(HoldfastVault.NotHeld.selector);
+        vault.approve(id, nonce++, "");
+        uint256 ownerHeld = _pay(scammer, 5 * U); // owner's own held payment can't be fast-tracked by approve
+        vm.prank(owner);
+        vm.expectRevert(HoldfastVault.NotHeld.selector);
+        vault.approve(ownerHeld, nonce++, "");
+        // only the owner approves: the agent key can't
+        uint256 id2 = _agentPay(scammer, 1 * U);
+        uint256 n = nonce++;
+        bytes32 digest = keccak256(
+            abi.encodePacked("\x19\x01", vault.domainSeparator(), keccak256(abi.encode(vault.APPROVE_TYPEHASH(), id2, n)))
+        );
+        (uint8 v, bytes32 r, bytes32 s_) = vm.sign(agentPk, digest);
+        vm.expectRevert(HoldfastVault.BadSignature.selector);
+        vault.approve(id2, n, abi.encodePacked(r, s_, v));
+    }
+
+    function test_Agent_OverOwnerInstantCapHeld() public {
+        _grant(2000 * U, block.timestamp + 1 days);
+        _pay(haulage, 990 * U); // owner uses 990 of the 1000 cap
+        uint256 id = _agentPay(haulage, 20 * U);
+        assertTrue(vault.pending(id).needsApproval);
+    }
+
+    function test_Agent_BudgetAndExpiryEnforced() public {
+        _grant(50 * U, block.timestamp + 1 hours);
+        _agentPay(pharmacy, 40 * U);
+        _expectAgentRevert(HoldfastVault.OverBudget.selector, pharmacy, 11 * U);
+        _agentPay(scammer, 10 * U); // held payments use budget too
+        _expectAgentRevert(HoldfastVault.OverBudget.selector, pharmacy, 1);
+        _grant(50 * U, block.timestamp + 1 hours); // a fresh grant resets spend
+        vm.warp(block.timestamp + 1 hours + 1);
+        _expectAgentRevert(HoldfastVault.SessionExpired.selector, pharmacy, 1 * U);
+        (,,,, bool active) = vault.sessions(vm.addr(agentPk));
+        assertFalse(active);
+    }
+
+    function test_Agent_RevokeStopsAgent() public {
+        _expectAgentRevert(HoldfastVault.NoSession.selector, pharmacy, 1 * U); // never granted
+        _grant(100 * U, block.timestamp + 1 days);
+        _agentPay(pharmacy, 1 * U);
+        _revoke();
+        _expectAgentRevert(HoldfastVault.NoSession.selector, pharmacy, 1 * U);
+    }
+
+    function test_Agent_GuardianCancelAllKillsSessionsAndAgentHolds() public {
+        _grant(100 * U, block.timestamp + 1 days);
+        uint256 id = _agentPay(scammer, 30 * U);
+        _guardianCancel(G0, G1);
+        assertEq(uint8(_status(id)), uint8(HoldfastVault.Status.Cancelled));
+        _expectAgentRevert(HoldfastVault.Frozen.selector, pharmacy, 1 * U);
+        vm.prank(owner);
+        vm.expectRevert(HoldfastVault.Frozen.selector); // no new session while frozen
+        vault.grantSession(vm.addr(agentPk), 1, block.timestamp + 1, nonce++, block.timestamp, "");
+        _unfreeze(G1, G2);
+        _expectAgentRevert(HoldfastVault.SessionCancelled.selector, pharmacy, 1 * U);
+        (,,,, bool active) = vault.sessions(vm.addr(agentPk));
+        assertFalse(active);
+    }
+
+    function test_Agent_RescueKillsSessions() public {
+        _grant(100 * U, block.timestamp + 1 days);
+        vm.prank(owner);
+        vault.rescue(nonce++, block.timestamp, "");
+        _expectAgentRevert(HoldfastVault.SessionCancelled.selector, pharmacy, 1 * U);
+    }
+
+    function test_Agent_CannotActAsOwner() public {
+        _grant(100 * U, block.timestamp + 1 days);
+        address key = vm.addr(agentPk);
+        // agent key signing an owner Pay
+        HoldfastVault.Pay memory p = HoldfastVault.Pay(scammer, 1 * U, nonce++, block.timestamp + 1 hours);
+        bytes32 digest = keccak256(
+            abi.encodePacked(
+                "\x19\x01",
+                vault.domainSeparator(),
+                keccak256(abi.encode(vault.PAY_TYPEHASH(), p.to, p.amount, p.nonce, p.deadline))
+            )
+        );
+        (uint8 v, bytes32 r, bytes32 s_) = vm.sign(agentPk, digest);
+        vm.expectRevert(HoldfastVault.BadSignature.selector);
+        vault.execute(p, abi.encodePacked(r, s_, v));
+        // agent key sending owner calls directly
+        vm.startPrank(key);
+        vm.expectRevert(HoldfastVault.BadSignature.selector);
+        vault.grantSession(key, 1e30, block.timestamp + 1 days, nonce++, block.timestamp, "");
+        vm.expectRevert(HoldfastVault.BadSignature.selector);
+        vault.revokeSession(key, nonce++, block.timestamp, "");
+        vm.expectRevert(HoldfastVault.BadSignature.selector);
+        vault.rescue(nonce++, block.timestamp, "");
+        vm.stopPrank();
+        // an owner signature is not a session signature (different type), and the owner can't be a session
+        (HoldfastVault.Pay memory sp, bytes memory ownerSig) = _sessionPayIntent(ownerPk, pharmacy, 1 * U);
+        vm.expectRevert(HoldfastVault.NoSession.selector);
+        vault.executeSession(sp, ownerSig);
+        vm.prank(owner);
+        vm.expectRevert(HoldfastVault.BadParams.selector);
+        vault.grantSession(owner, 1, block.timestamp + 1, nonce++, block.timestamp, "");
+    }
+
+    function test_Agent_ReplayRefused() public {
+        _grant(100 * U, block.timestamp + 1 days);
+        (HoldfastVault.Pay memory p, bytes memory sig) = _sessionPayIntent(agentPk, pharmacy, 1 * U);
+        vault.executeSession(p, sig);
+        vm.expectRevert(HoldfastVault.NonceUsed.selector);
+        vault.executeSession(p, sig);
+    }
+
+    // ---------- ERC-8004 link ----------
+
+    function test_8004_LinkLiveAndWrongWallet() public {
+        vm.prank(pharmacy);
+        uint256 agentId = identity.register("data:application/json;base64,e30=");
+        assertEq(agentId, 0); // id 0 is a real id, hence agentId+1 storage
+        vm.prank(pharmacy);
+        registry.linkAgent(agentId);
+        (bool linked, uint256 got, bool live) = registry.agentOf(pharmacy);
+        assertTrue(linked && live);
+        assertEq(got, 0);
+
+        vm.prank(haulage); // a stranger's agentId
+        vm.expectRevert(PayeeBondRegistry.NotAgentWallet.selector);
+        registry.linkAgent(agentId);
+        vm.prank(scammer); // not a payee at all
+        vm.expectRevert(PayeeBondRegistry.NotPayee.selector);
+        registry.linkAgent(agentId);
+
+        identity.setWallet(agentId, scammer);
+        (linked,, live) = registry.agentOf(pharmacy);
+        assertTrue(linked);
+        assertFalse(live);
+    }
+
+    function test_8004_RotationClearsLink() public {
+        vm.startPrank(haulage);
+        registry.linkAgent(identity.register("x"));
+        address next = makeAddr("haulage-new");
+        registry.requestRotation(next);
+        vm.warp(block.timestamp + 120);
+        registry.executeRotation();
+        vm.stopPrank();
+        (bool linked,,) = registry.agentOf(next);
+        assertFalse(linked);
+    }
+
+    function test_8004_NotInPaymentPath() public {
+        // unlinked bonded payee still instant; a broken identity registry can't block payments
+        vm.etch(address(identity), hex"fe");
+        assertEq(_pay(pharmacy, 1 * U), 0);
+        (bool linked,,) = registry.agentOf(pharmacy);
+        assertFalse(linked);
     }
 }
