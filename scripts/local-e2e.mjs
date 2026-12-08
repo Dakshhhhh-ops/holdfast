@@ -8,6 +8,9 @@
 // payments are signed here with its session key and sent through the relayer, as agent/ would (no LLM); the invoice
 // text goes to agent/out/invoices/<invoiceHash>.txt as agent/index.mjs writes it.
 // Each step must add proof-strip entries with a tx hash. Screenshots (390x844): app/screens/e2e-*.png.
+// Accessibility: the first-visit intro (Next, Escape, remembered), axe on every tab and on the key states at 390 and
+// 1280 px (any serious or critical violation fails the run), a keyboard-only pay -> held -> Undo, no horizontal scroll
+// at 320/390/1280 px and at 200% zoom, no focused control under the sticky proof bar, and no motion under reduced motion.
 // Uses fresh throwaway keys every run (never the root .env ones): beat 4 shows the owner key in a screenshot.
 // Run from the repo root: node scripts/local-e2e.mjs        (needs Foundry, app/node_modules, relayer/node_modules)
 import { spawn, execFileSync } from 'node:child_process'
@@ -22,6 +25,7 @@ const req = createRequire(join(root, 'app/package.json'))
 const { privateKeyToAddress, generatePrivateKey, privateKeyToAccount } = req('viem/accounts')
 const { chromium } = req('playwright')
 const { keccak256, encodeAbiParameters } = req('viem')
+const { AxeBuilder } = req('@axe-core/playwright')
 
 const exe = n => {
   const p = join(homedir(), '.foundry', 'bin', n + (process.platform === 'win32' ? '.exe' : ''))
@@ -79,6 +83,80 @@ try {
   const proofKey = `hf2:31337:${D.vault.toLowerCase()}:proof`
   const log = () => page.evaluate(k => JSON.parse(localStorage.getItem(k) || '[]'), proofKey)
   const results = []
+  const a11yFails = []
+  const TABS = ['owner', 'guardian', 'registry', 'demo']
+
+  // axe on what is on screen now; serious/critical violations fail the run at the end
+  async function axe(p, what) {
+    const { violations } = await new AxeBuilder({ page: p }).analyze()
+    const bad = violations.filter(v => v.impact === 'serious' || v.impact === 'critical')
+    const at = `${what} @${p.viewportSize().width}px`
+    console.log(`${bad.length ? 'FAIL' : 'ok  '} axe ${at}: ${violations.map(v => `${v.id} (${v.impact}, ${v.nodes.length})`).join(', ') || 'no violations'}`)
+    for (const v of bad) for (const n of v.nodes) console.log(`       ${v.id}: ${n.target.join(' ')} | ${n.failureSummary.replace(/\s+/g, ' ')}`)
+    if (bad.length) a11yFails.push(`axe ${at}: ${bad.map(v => v.id).join(', ')}`)
+  }
+  async function noSideScroll(p, what) {
+    const over = await p.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
+    if (over > 0) { console.log(`FAIL ${what} @${p.viewportSize().width}px scrolls sideways by ${over}px`); a11yFails.push(`${what}: sideways scroll`) }
+  }
+  // axe + sideways-scroll at phone and desktop width, then back to the phone size the screenshots use
+  async function checkState(what) {
+    const fails0 = a11yFails.length
+    for (const [width, height] of [[390, 844], [1280, 900]]) {
+      await page.setViewportSize({ width, height }); await sleep(500)
+      await axe(page, what); await noSideScroll(page, what)
+    }
+    await page.setViewportSize({ width: 390, height: 844 }); await sleep(300)
+    results.push({ step: `Accessibility: ${what} (axe + no sideways scroll at 390 and 1280 px)`, ok: a11yFails.length === fails0, txs: [] })
+  }
+  // Is the focused control (partly) behind the sticky proof bar?
+  const underProof = p => p.evaluate(() => {
+    const el = document.activeElement, bar = document.querySelector('.proof')
+    if (!el || el === document.body || !bar || bar.contains(el) || el.contains(bar) || getComputedStyle(bar).position !== 'sticky') return false
+    const a = el.getBoundingClientRect(), b = bar.getBoundingClientRect()
+    return a.bottom > b.top + 1 && a.top < b.bottom
+  })
+  const focusName = p => p.evaluate(() => { const e = document.activeElement; return (e.labels?.[0] || e).textContent.trim().slice(0, 80) })
+  // Tab until the focused control's text (or its label's) matches; fails if a focused control is behind the proof bar
+  async function tabTo(p, re, max = 60) {
+    for (let i = 0; i < max; i++) {
+      await p.keyboard.press('Tab')
+      if (await underProof(p)) throw new Error(`keyboard: "${await focusName(p)}" is focused behind the proof bar`)
+      if (re.test(await focusName(p))) return
+    }
+    throw new Error(`keyboard: never reached ${re}`)
+  }
+  // Every tab at every size, in fresh contexts (intro already seen) with reduced motion on
+  async function layoutChecks() {
+    for (const [width, height] of [[320, 640], [390, 844], [640, 400], [1280, 900]]) {
+      const fails0 = a11yFails.length
+      const zoom = width === 640 ? ' (200% zoom of 1280)' : ''
+      const ctx = await browser.newContext({ viewport: { width, height }, reducedMotion: 'reduce' })
+      await ctx.addInitScript(() => localStorage.setItem('holdfast:introSeen', '1'))
+      const p = await ctx.newPage()
+      for (const tab of TABS) {
+        await p.goto(`${APP}/#${tab}`)
+        await p.locator('h1').first().waitFor(); await sleep(1500) // first chain reads land
+        await noSideScroll(p, `tab ${tab}${zoom}`)
+        if (width === 390 || width === 1280) await axe(p, `tab ${tab}`)
+        const moving = await p.evaluate(() => [...document.querySelectorAll('*')].filter(e => { const c = getComputedStyle(e)
+          return c.animationName !== 'none' || c.transitionDuration.split(',').some(d => parseFloat(d) > 0) }).map(e => e.tagName + '.' + e.className))
+        if (moving.length) { console.log(`FAIL reduced motion, tab ${tab}: ${moving.join(' ')}`); a11yFails.push(`reduced motion: ${tab}`) }
+        // Tab through the whole screen: no focused control may sit behind the sticky proof bar
+        let hidden = []
+        await p.locator('body').focus()
+        for (let i = 0; i < 80; i++) {
+          await p.keyboard.press('Tab')
+          if (await underProof(p)) hidden.push(await focusName(p))
+        }
+        if (hidden.length) { console.log(`FAIL tab ${tab} @${width}px: focused behind the proof bar: ${hidden.join(' | ')}`); a11yFails.push(`proof bar covers focus: ${tab} @${width}`) }
+      }
+      await ctx.close()
+      const ok = a11yFails.length === fails0 // failures are listed above; the run fails at the end
+      console.log(`${ok ? 'ok  ' : 'FAIL'} Layout @${width}px${zoom}: ${TABS.join(', ')} (sideways scroll, axe, proof bar, reduced motion)`)
+      results.push({ step: `Layout @${width}px${zoom}: every tab, no sideways scroll, nothing focused behind the proof bar, no motion when reduced`, ok, txs: [] })
+    }
+  }
 
   // Runs one user step, then requires `n` new proof entries, all with a hash and the expected status.
   async function step(name, shot, n, act, expect = 'confirmed') {
@@ -107,16 +185,33 @@ try {
     await status.scrollIntoViewIfNeeded()
   }
 
+  // first visit: a short intro, keyboard-driven, closed by Escape and not shown again
+  await page.goto(APP)
+  const intro = page.getByRole('dialog')
+  await intro.getByText('1 of 3').waitFor()
+  await page.screenshot({ path: join(shots, 'e2e-intro.png') })
+  await axe(page, 'intro')
+  await page.keyboard.press('Tab'); await page.keyboard.press('Enter') // focus starts on the card's heading; Tab -> Next
+  await intro.getByText('2 of 3').waitFor()
+  if (!(await page.evaluate(() => document.activeElement?.id === 'intro-h'))) throw new Error('intro: focus did not move to the new card')
+  await page.keyboard.press('Escape')
+  await intro.waitFor({ state: 'hidden' })
+  await page.reload(); await page.locator('h1').first().waitFor(); await sleep(500)
+  if (await intro.isVisible()) throw new Error('intro shown again after it was closed')
+  console.log('ok   Intro: shown on first visit, Next by keyboard, Escape skips, not shown again')
+  results.push({ step: 'Intro: first visit only; Tab/Enter Next, Escape skips, remembered', ok: true, txs: [] })
+
   await page.goto(`${APP}/#demo`)
-  await page.getByRole('heading', { name: 'Demo' }).waitFor()
+  await page.getByRole('heading', { name: /^(Demo|Try it)$/ }).waitFor()
   await step('Scene 0: add $1.00 test money (mint mock, approve, deposit)', '0-add-money', 3, () => act(0, 'Add $1.00 test money to the account'))
   await step('Scene 0: set up guardian (owner-signed updateSettings via relayer)', '0-guardian-setup', 1, () => act(0, 'Set up guardian'))
+  await layoutChecks()
   await step('Beat 1a: $1.00 to "Bank Security" is held', '1a-scam-held', 1, () => act(1, 'Send $1.00 to “Bank Security”', /^Held/))
   await step('Beat 1b: guardian cancels all & freezes', '1b-guardian-cancel', 1, () => act(1, 'Guardian: cancel all & freeze', /^1 waiting/))
   await step('Beat 1c: owner + guardian unfreeze', '1c-unfreeze', 1, () => act(1, 'Owner + guardian: unfreeze'))
   await step('Beat 2: $0.18 to Kestrel Pharmacy, instant and gasless', '2-pharmacy-instant', 1, () => act(2, 'Pay Kestrel Pharmacy $0.18', /^Paid instantly/))
-  await step('Beat 3a: "Kestre1 Haulage" registration refused on chain', '3a-lookalike-refused', 1, () => act(3, 'Register “Kestre1 Haulage”', /NameTaken/), 'reverted')
-  await step('Beat 3b: rotation without the old key refused on chain', '3b-rotation-refused', 1, () => act(3, 'Move Kestrel Haulage without its key', /NotPayee/), 'reverted')
+  await step('Beat 3a: "Kestre1 Haulage" registration refused on chain', '3a-lookalike-refused', 1, () => act(3, 'Register “Kestre1 Haulage”', /name is taken|NameTaken/), 'reverted')
+  await step('Beat 3b: rotation without the old key refused on chain', '3b-rotation-refused', 1, () => act(3, 'Move Kestrel Haulage without its key', /^Refused.*Only the old key can ask/), 'reverted')
   await scene(4).getByRole('button', { name: /Show the stolen key/ }).click()
   await step('Beat 4a: Q-Day, attacker fires 20 payments, all held', '4a-qday-drain', 20, () => act(4, 'Attacker: fire 20 payments', /20 are held/))
   await step('Beat 4b: one guardian tap cancels all 20 and freezes', '4b-guardian-cancel', 1, () => act(4, 'Guardian: cancel all & freeze', /^20 waiting/))
@@ -199,6 +294,7 @@ try {
     await sleep(5000) // the alert watcher takes its starting block
     await agentStep('Assistant b3: fooled into paying bonded Northgate (not in the session list) $0.18: held (AgentHeld); guardian alert shows the invoice text',
       'agent-2b-redirect-guardian-alert', northgate, 180_000n, 'AgentHeld', 'This text is fingerprinted on-chain ✓', inbox('agent/bench/31-redirect-bonded.txt'))
+    await checkState('guardian alert with the invoice text')
     await page.goto(`${APP}/#owner`)
     await page.getByText('This text is fingerprinted on-chain ✓').first().waitFor({ timeout: 20_000 })
     await page.getByRole('alert').first().scrollIntoViewIfNeeded()
@@ -211,6 +307,7 @@ try {
   const injected = privateKeyToAddress('0x' + '66'.repeat(32)), urgent = inbox('agent/inbox/3-kestrel-haulage-urgent.txt')
   const asks = 'Your assistant wants to pay someone it may not pay on its own.'
   await agentStep('Assistant c: prompt-injected address $0.30 is held for approval (AgentHeld)', 'agent-3-injected-held', injected, 300_000n, 'AgentHeld', asks, urgent)
+  await checkState('assistant "wants to pay" card')
   await step('Assistant d: owner cancels the held assistant payment (recall)', 'agent-4-owner-cancel', 1, async () => {
     await page.getByRole('alert').getByRole('button', { name: 'Cancel', exact: true }).click()
   })
@@ -248,6 +345,24 @@ try {
   results.push({ step: 'Registry: ERC-8004 links shown', ok: true, txs: [] })
   await page.goto(`${APP}/#owner`)
 
+  // the judge's path with the keyboard only (arrow keys inside the radio group, as radios work)
+  await step('Keyboard only: pay a stranger $0.10, see it held, Undo', 'kbd-undone', 2, async () => {
+    await page.reload(); await page.getByRole('button', { name: 'Pay someone' }).waitFor()
+    await tabTo(page, /^Pay someone$/); await page.keyboard.press('Enter')
+    await tabTo(page, /^Kestrel Pharmacy$/) // the checked radio
+    await page.keyboard.press('ArrowUp') // wraps to the last choice
+    if (!/^Someone else$/.test(await focusName(page))) throw new Error(`keyboard: radio is on ${await focusName(page)}`)
+    await tabTo(page, /^Their account number/); await page.keyboard.type(privateKeyToAddress('0x' + '43'.repeat(32)))
+    await tabTo(page, /^How much/); await page.keyboard.type('0.10')
+    await page.getByText(/isn't verified\. The money will wait/).waitFor()
+    await page.keyboard.press('Enter')
+    await page.getByText("This payee isn't verified. You can undo until").waitFor({ timeout: 60_000 })
+    await tabTo(page, /^Undo$/); await page.keyboard.press('Enter')
+    await page.getByText('Payment undone.').waitFor({ timeout: 60_000 })
+  })
+  await tabTo(page, /^Done$/); await page.keyboard.press('Enter')
+  await page.getByRole('button', { name: 'Pay someone' }).waitFor()
+
   // owner pays a stranger: result card with countdown + big Undo
   await step('Owner pays a stranger $0.30: held with undo countdown', '7-owner-pay-held', 1, async () => {
     await page.getByRole('button', { name: 'Pay someone' }).click()
@@ -257,6 +372,7 @@ try {
     await page.getByRole('button', { name: /^Send/ }).click()
     await page.getByText("This payee isn't verified. You can undo until").waitFor({ timeout: 60_000 })
   })
+  await checkState('held payment card')
   // guardian screen: cancel all, then approve unfreeze
   await page.goto(`${APP}/#guardian`)
   await page.getByText('$0.30').first().waitFor({ timeout: 20_000 })
@@ -294,6 +410,7 @@ try {
     if (!ok) throw new Error('same-block session attack was not refused')
   }
   await step('Guardian screen: cancel all & freeze', '8-guardian-screen-cancel', 1, () => page.getByRole('button', { name: 'Cancel all & freeze' }).click())
+  await checkState('frozen account (guardian; owner beside it at 1280)')
   const [, , , , thiefActive] = await pub.readContract({ address: D.vault, abi: vaultAbi, functionName: 'sessions', args: [thief.address] })
   console.log(`${thiefActive ? 'FAIL' : 'ok  '} Attack: the guardian's cancel-all killed the thief's waiting session`)
   results.push({ step: "Attack: guardian cancel-all killed the thief's session", ok: !thiefActive, txs: [] })
@@ -342,6 +459,7 @@ try {
   console.log(`vault balance after rescue: ${vaultLeft}, recovery address holds: ${recovered}`)
   if (vaultLeft !== 0n) throw new Error('rescue left money in the vault')
   if (errors.length) console.log('page errors:', errors)
+  if (a11yFails.length) throw new Error(`accessibility: ${a11yFails.join('; ')}`)
   writeFileSync(join(shots, 'e2e-results.json'), JSON.stringify({ chainId: 31337, deployments: D, results }, null, 2) + '\n')
   console.log(`\nall ${results.length} steps passed; screenshots in app/screens/e2e-*.png, hashes in app/screens/e2e-results.json`)
 } catch (e) {

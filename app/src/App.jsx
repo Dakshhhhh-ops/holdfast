@@ -3,13 +3,19 @@ import Owner from './Owner'
 import Guardian from './Guardian'
 import Registry from './Registry'
 import Demo from './Demo'
+import Intro from './Intro'
 import { txUrl, short, gasless, storeKey, agentLog, usePoll } from './lib'
+import { PausedBanner } from './parts'
 
-const TABS = { owner: ['Owner', Owner], guardian: ['Guardian', Guardian], registry: ['Registry', Registry], demo: ['Demo', Demo] }
+const TABS = { owner: ['My money', Owner], guardian: ['Guardian', Guardian], registry: ['Payees', Registry], demo: ['Try it', Demo] }
 const route = () => (location.hash.slice(1) in TABS ? location.hash.slice(1) : 'owner')
+// On a wide screen My money and Guardian sit side by side, so one screen shows the hold and the cancel
+const WIDE = matchMedia('(min-width: 1100px)')
 
 export default function App() {
   const [tab, setTab] = useState(route)
+  const [wide, setWide] = useState(WIDE.matches)
+  useEffect(() => { const f = () => setWide(WIDE.matches); WIDE.addEventListener('change', f); return () => WIDE.removeEventListener('change', f) }, [])
   const [log, setLog] = useState(() => JSON.parse(localStorage.getItem(storeKey('proof')) || '[]'))
   useEffect(() => { const f = () => setTab(route()); addEventListener('hashchange', f); return () => removeEventListener('hashchange', f) }, [])
   useEffect(() => {
@@ -23,9 +29,12 @@ export default function App() {
     label: `Assistant: ${r.invoice} · ${r.outcome}`, hash: r.txHash, t: Date.parse(r.ts),
     status: !r.txHash ? 'failed' : /^refused/.test(r.outcome) ? 'reverted' : 'confirmed', note: r.decision,
   }))].sort((a, b) => b.t - a.t)
-  const Screen = TABS[tab][1]
+  const pair = wide && (tab === 'owner' || tab === 'guardian')
+  // always a keyed list, so resizing into or out of the pair keeps the open screen's state
+  const shown = pair ? ['owner', 'guardian'] : [tab]
   return (
-    <div className="phone">
+    <div className={pair ? 'phone pair' : 'phone'}>
+      <Intro />
       <header className="top">
         <p className="mark"><span className="knot" aria-hidden="true" />Holdfast</p>
         <nav aria-label="Sections">
@@ -34,7 +43,8 @@ export default function App() {
           ))}
         </nav>
       </header>
-      <main id="main"><Screen key={tab} /></main>
+      <PausedBanner />
+      <main id="main">{shown.map(k => { const Screen = TABS[k][1]; return <Screen key={k} /> })}</main>
       <Proof log={all} />
     </div>
   )
