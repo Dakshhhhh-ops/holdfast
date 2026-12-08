@@ -1,0 +1,79 @@
+# Holdfast — build spec (source of truth for all agents)
+
+Hackathon: Aevum Builder Challenge #1 (dorahacks.io/hackathon/qday). Deadline 11 Dec 2026 08:00 UTC.
+Judging: UX, demo clarity, docs, fresh problem-solving, proof of live execution (tx hashes, explorer links, state changes).
+Chain: Aevum testnet, token tUSD8 (ERC-20). Solidity + Foundry.
+
+## One line
+Payments to bonded, verified payees settle instantly up to their bond; anything else waits in a recall window; an optional cancel-only guardian signs with a quantum-safe Lamport key.
+
+## Layout
+```
+holdfast/
+  contracts/   Foundry project (src/, test/, script/)
+  app/         Vite + React + viem, phone-first UI
+  relayer/     tiny Node server that submits signed intents (gasless)
+  docs/        aevum.md (chain facts), demo-script.md
+  SPEC.md
+```
+
+## Contracts (contracts/src)
+
+### PayeeBondRegistry.sol
+- `register(string name, uint256 bond)` — pulls `bond` tUSD8 (approve first). Stores payee{name, addr, bond, registeredAt, custodial=false}. Reverts `NameTaken` if `normalize(name)` collides.
+- `normalize(string) -> bytes32`: lowercase ASCII, map lookalikes 0->o, 1->l, 3->e, 5->s, 7->t, @->a, $->s, | ->l, strip spaces/'-'/'.'/'_', then keccak. (Shortcut: ASCII only; full Unicode confusables = roadmap.)
+- `instantCapacity(address payee) -> uint256` = bond - sum of instant inflow in the trailing 30 days (bucket by day; 30 daily buckets ring buffer). Vault calls `recordInstant(payee, amount)` (only authorized vaults; registry owner calls `setVault(addr,bool)`).
+- `requestRotation(address newAddr)` called by current payee address (old key signs by being msg.sender) → pending with `eta = now + ROTATION_DELAY`. `executeRotation()` after eta. `flagRotation(payee)` by arbiter cancels it. Event `RotationRequested(name, old, new, eta)` public.
+- `requestUnbond()` → unbond after `UNBOND_LOCK` (30 days); payee is no longer instant-eligible from the moment of request.
+- `slash(address payee, address to, uint256 amount)` — arbiter only. Event `Slashed`.
+- `setCustodial(payee,bool)` arbiter-only; custodial payees get NO instant lane.
+- `isInstantEligible(payee, amount) view -> bool` = registered && !unbonding && !custodial && amount <= instantCapacity.
+- Delays are constructor params (`rotationDelay`, `unbondLock`, `window` for capacity) so the demo can use seconds.
+
+### HoldfastVault.sol (one per user; a `HoldfastFactory` deploys them)
+- Holds tUSD8. Owner = EOA used only for signing EIP-712 intents. Anyone (relayer) may submit.
+- EIP-712 `Pay(address to, uint256 amount, uint256 nonce, uint256 deadline)`.
+- `execute(Pay, sig)`:
+  - if frozen → revert `Frozen`.
+  - if `registry.isInstantEligible(to, amount)` and monthly spent + amount <= `instantCap` → transfer now, `registry.recordInstant`, event `PaidInstant`.
+  - else → create pending {to, amount, releaseAt = now + recallWindow}, event `Held(id, to, amount, releaseAt)`.
+- `release(id)` anyone after releaseAt (if not cancelled, not frozen) → transfer, event `Released`.
+- `recall(id)` owner via EIP-712 `Recall(id, nonce)` or direct msg.sender==owner → cancel, funds stay in vault, event `Recalled`.
+- Settings: `instantCap`, `recallWindow`, `guardianPkHash`. Tightening (lower cap, longer window) applies immediately; loosening goes into a pending settings change with `eta = now + recallWindow`. EIP-712 `Settings(...)` signed by owner.
+- Guardian (Lamport, quantum-safe), cancel-only:
+  - `guardianCancelAll(bytes32[256] sig, bytes32[256] otherHalves, bytes32 nextPkHash)`:
+    message `m = keccak256(abi.encode(address(this), guardianNonce, "CANCEL_ALL", nextPkHash))`.
+    For each bit i of m: revealed = sig[i]; leaf pair = bit ? (other[i], keccak(revealed)) : (keccak(revealed), other[i]). pkHash = keccak of all 512 leaf hashes in order (pk[i][0], pk[i][1] for i=0..255). Must equal `guardianPkHash`.
+    On success: cancel ALL pending payments AND pending settings changes, set `frozen = true`, `guardianPkHash = nextPkHash`, `guardianNonce++`. Event `GuardianCancelAll(count)`.
+  - `unfreeze()` owner EIP-712 signed. Guardian can never move funds, never change settings.
+  - Put Lamport verify in `LamportLib.sol` with its own test.
+- `deposit(amount)` pulls tUSD8 from sender.
+- Views: `pending(id)`, `pendingIds()`, `frozen`, settings.
+
+### RecallEscrow
+Folded into the vault (held funds never leave the vault until release). Do NOT build a separate contract unless needed.
+
+### MockTUSD8.sol
+ERC-20, 6 decimals unless docs/aevum.md says otherwise, public `mint`. Used locally and as fallback if real tUSD8 not obtainable.
+
+## Tests (forge test must pass)
+Each demo beat is a test: scam held+guardian cancel; bonded pharmacy instant; lookalike name refused; rotation without old key fails, with old key waits delay; Q-Day: attacker with owner key submits 20 payments, one guardianCancelAll cancels all and freezes; bond-cap: bonded scammer over capacity gets held; loosening settings delayed, tightening immediate; Lamport bad sig reverts and key is one-time (nextPkHash rotation).
+
+## App (app/)
+Phone-first, large plain type (min 18px body, 28px+ headlines), high contrast, one action per screen. Screens:
+1. Owner: balance, "Pay" (pick payee or paste address), result card: "Paid instantly to Kestrel Pharmacy ✓" or "This payee isn't verified. You can undo until HH:MM." with countdown + big Undo.
+2. Guardian: list of held payments, one big red "Cancel all & freeze" (Lamport-signed in browser; Lamport keys generated + stored in localStorage, next key auto-generated).
+3. Registry: search payee, bond, instant capacity bar, pending rotations.
+4. Attack panel (demo): buttons for the 5 beats; every tx shows hash + explorer link.
+Every tx result shows a tx hash with explorer link (judges require proof).
+Reads addresses from `app/src/deployments.json` ({chainId, rpc, explorer, tUSD8, registry, factory, vault}).
+
+## Relayer (relayer/)
+Node + viem, `POST /execute` with {vault, method, args, sig} → submits tx with relayer key from `.env`, returns hash. CORS on. Cut first if short on time.
+
+## Demo beats
+1 bank-security scam held → guardian cancels → refund. 2 pharmacy 18 tUSD8 instant, no gas. 3 "Kestre1 Haulage" refused; rotation w/o old key fails on chain. 4 Q-Day: owner key shown, 20 drains, one guardian tap cancels all. 5 bonded scammer over bond → held.
+
+## Rules
+- Commits authored by the team only.
+- Don't push to any remote. Don't put secrets in git (.env gitignored).
