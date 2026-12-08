@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import {
   createPublicClient, createWalletClient, http, defineChain, isAddress, parseEventLogs, nonceManager,
-  keccak256, toHex, formatUnits, parseUnits, encodeFunctionData, encodeAbiParameters,
+  keccak256, toHex, formatUnits, parseUnits, encodeFunctionData, encodeAbiParameters, toFunctionSelector,
 } from 'viem'
 import { privateKeyToAccount, generatePrivateKey, privateKeyToAddress } from 'viem/accounts'
 import testnet from './deployments.json'
@@ -9,6 +9,7 @@ import vaultJson from './abi/HoldfastVault.json'
 import regJson from './abi/PayeeBondRegistry.json'
 import tokenJson from './abi/MockTUSD8.json'
 import { genKeypair, sign } from './lamport.js'
+import { explain, errorName as findError, unsure } from './errors.js'
 
 // `vite --mode anvil` (scripts/local-e2e.mjs) uses the local chain's addresses, never touching the testnet file
 const local = import.meta.glob('./deployments.anvil.json', { eager: true, import: 'default' })['./deployments.anvil.json']
@@ -45,7 +46,11 @@ export const short = a => a ? `${a.slice(0, 6)}…${a.slice(-4)}` : ''
 export const nameOf = a => knownPayees.find(p => p.address && a && p.address.toLowerCase() === a.toLowerCase())?.name
 export const txUrl = h => D.explorer && h ? `${D.explorer.replace(/\/$/, '')}/tx/${h}` : null
 export const addrUrl = a => D.explorer && a ? `${D.explorer.replace(/\/$/, '')}/address/${a}` : null
-export const why = e => e?.cause?.data?.errorName || e?.shortMessage || e?.message || String(e)
+// every custom error in every ABI by selector, so a bare revert selector still gets its plain message
+const SELECTORS = Object.fromEntries(Object.values(import.meta.glob('./abi/*.json', { eager: true, import: 'default' }))
+  .flatMap(j => (j.abi ?? j).filter(x => x.type === 'error')).map(x => [toFunctionSelector(x), x.name]))
+export const why = e => explain(e, SELECTORS) // plain sentence + next step (errors.js)
+export const errorName = e => findError(e, SELECTORS) // e.g. 'NameTaken', for the demo's proof text
 
 // demo-only stand-ins for the scam "Bank Security" account and the Q-Day thief
 export const bankSecurity = D.bankSecurity || privateKeyToAddress(keccak256(toHex('holdfast-demo-bank-security')))
@@ -117,31 +122,76 @@ export async function rotations() {
 
 // ---------- writes ----------
 // Gasless through the relayer when VITE_RELAYER_URL is set, otherwise the owner key pays gas.
+// Returns { hash, status? } (newer relayers say 'confirmed' | 'reverted' | 'pending' and dedupe the same data).
 async function submit(functionName, args, sig) {
   if (RELAYER) {
     const data = encodeFunctionData({ abi: vaultAbi, functionName, args: sig ? [...args, sig] : args })
     const r = await fetch(`${RELAYER}/execute`, {
-      method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ to: D.vault, data }),
+      method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ to: D.vault, data }), signal: AbortSignal.timeout(WAIT),
     })
     const j = await r.json().catch(() => ({}))
-    if (!r.ok || !j.hash) throw new Error(j.error || `Relayer said ${r.status}`)
-    return j.hash
+    if (!r.ok || !j.hash) throw Object.assign(new Error(j.error || `Relayer said ${r.status}`), { status: r.status })
+    return j
   }
-  return wallet().writeContract({ address: D.vault, abi: vaultAbi, functionName, args: sig ? [...args, sig] : args })
+  return { hash: await wallet().writeContract({ address: D.vault, abi: vaultAbi, functionName, args: sig ? [...args, sig] : args }) }
 }
 
-async function confirm(label, hash) {
-  const rc = await pub.waitForTransactionReceipt({ hash })
-  proof(label, hash, rc.status === 'success' ? 'confirmed' : 'reverted')
-  if (rc.status !== 'success') throw Object.assign(new Error('The network refused it.'), { hash })
-  return { hash, events: parseEventLogs({ abi: vaultAbi, logs: rc.logs }) }
+// ---------- send + track: Sending -> Waiting for the network -> Done / Refused / Still waiting ----------
+// The screen that started the action listens (parts.jsx useAction). shortcut: one listener at a time, so two actions
+// started at the same moment on different cards share it; give each call its own listener if that ever matters.
+let listener = null
+export function listen(f) { listener = f; return () => { if (listener === f) listener = null } }
+const WAIT = 45_000
+const nap = ms => new Promise(r => setTimeout(r, ms))
+const final = s => s === 'confirmed' || s === 'reverted'
+
+async function txStatus(hash) {
+  if (RELAYER) {
+    const j = await fetch(`${RELAYER}/tx/${hash}`).then(r => r.ok ? r.json() : null).catch(() => null) // older relayers: 404
+    if (j?.status) return j.status
+  }
+  const rc = await pub.getTransactionReceipt({ hash }).catch(() => null)
+  return rc ? (rc.status === 'success' ? 'confirmed' : 'reverted') : 'pending'
 }
 
-async function run(label, functionName, args, sig) {
-  let hash
-  try { hash = await submit(functionName, args, sig) } catch (e) { proof(label, null, 'failed', why(e)); throw e }
-  return confirm(label, hash)
+// Sends once, then follows the hash for up to WAIT. If it can't tell how it ended (connection trouble, relayer busy,
+// still pending) it reports 'stuck' and waits for the person's Try again / Check again. A retry repeats the same
+// signed message: the relayer dedupes it and the vault's nonce refuses a second payment, so it can't pay twice.
+async function track(label, send) {
+  const say = listener
+  let sent
+  for (;;) {
+    let problem = null
+    try {
+      sent ??= await send()
+      say?.({ stage: 'waiting' })
+      let st = sent.status
+      for (const end = Date.now() + WAIT; !final(st) && Date.now() < end;) { st = await txStatus(sent.hash); if (!final(st)) await nap(1500) }
+      if (final(st)) {
+        const rc = await pub.waitForTransactionReceipt({ hash: sent.hash, timeout: WAIT })
+        const ok = rc.status === 'success'
+        proof(label, sent.hash, ok ? 'confirmed' : 'reverted', ok ? undefined : sent.error)
+        if (!ok) throw Object.assign(new Error(sent.error || 'The network refused it.'), { hash: sent.hash, reverted: true })
+        return { hash: sent.hash, events: parseEventLogs({ abi: vaultAbi, logs: rc.logs }) }
+      }
+    } catch (e) {
+      if (e.reverted || !unsure(e, SELECTORS)) { if (!e.reverted) proof(label, sent?.hash ?? null, 'failed', why(e)); throw e }
+      problem = e
+    }
+    // nobody listening (should not happen): look again by itself in 10 s
+    await new Promise(again => say ? say({ stage: 'stuck', again, error: problem, hash: sent?.hash }) : setTimeout(again, 10_000))
+    say?.({ stage: sent ? 'waiting' : 'sending' })
+  }
 }
+
+// For the "payments are paused" banner: relayer unreachable, its RPC down, or low on gas money. {} without a relayer.
+export async function relayerHealth() {
+  if (!RELAYER) return {}
+  const j = await fetch(`${RELAYER}/health`, { signal: AbortSignal.timeout(10_000) }).then(r => r.ok ? r.json() : null).catch(() => null)
+  return { down: !j || j.rpc === false || j.low === true }
+}
+
+const run = (label, functionName, args, sig) => track(label, () => submit(functionName, args, sig))
 
 const domain = () => ({ name: 'Holdfast', version: '1', chainId: chain.id, verifyingContract: D.vault })
 const PAY = { Pay: [{ name: 'to', type: 'address' }, { name: 'amount', type: 'uint256' }, { name: 'nonce', type: 'uint256' }, { name: 'deadline', type: 'uint256' }] }
@@ -175,13 +225,17 @@ export async function pay(to, amount, label) {
 
 // Q-Day beat: many signed intents fired back to back with consecutive nonces.
 export async function drain(to, amount, count, onProgress) {
-  const n0 = freshNonce(), hashes = []
+  const n0 = freshNonce(), sends = [], out = []
+  let refused
   for (let i = 0; i < count; i++) {
     const [msg, sig] = await signPay(to, amount, n0 + BigInt(i))
-    try { hashes.push(await submit('execute', [msg], sig)) } catch (e) { proof(`Drain #${i + 1}`, null, 'failed', why(e)); throw e }
+    try { sends.push(await submit('execute', [msg], sig)) } catch (e) { proof(`Drain #${i + 1}`, null, 'failed', why(e)); throw e }
     onProgress?.(i + 1)
   }
-  return Promise.all(hashes.map((h, i) => confirm(`Drain #${i + 1}: ${fmt(amount)} to ${short(to)}`, h)))
+  // one at a time, so a stuck one asks the screen once instead of 20 times; every one still lands in the proof log
+  for (const [i, s] of sends.entries()) out.push(await track(`Drain #${i + 1}: ${fmt(amount)} to ${short(to)}`, () => s).catch(e => { refused ??= e }))
+  if (refused) throw refused
+  return out
 }
 
 export async function undo(id) {
@@ -266,19 +320,20 @@ export async function addMoney(amount) {
 
 // Direct call from the owner key to any contract (demo setup and refusal beats).
 export async function direct(label, address, abi, functionName, args, { expectRevert } = {}) {
-  let reason = null
+  let reason = null, code = null
   if (expectRevert) {
-    try { await pub.simulateContract({ account: owner(), address, abi, functionName, args }) } catch (e) { reason = why(e) }
+    try { await pub.simulateContract({ account: owner(), address, abi, functionName, args }) } catch (e) { reason = why(e); code = errorName(e) }
   }
   let hash
   try {
     // fixed gas skips estimation so a refused call still lands on chain with a hash
     hash = await wallet().writeContract({ address, abi, functionName, args, ...(expectRevert && { gas: 300000n }) })
-  } catch (e) { proof(label, null, 'failed', why(e)); if (expectRevert) return { reason }; throw e }
+  } catch (e) { proof(label, null, 'failed', why(e)); if (expectRevert) return { reason, code }; throw e }
+  // sent once; a retry only looks again (a deposit has no nonce, so it is never resent)
+  if (!expectRevert) return track(label, () => ({ hash }))
   const rc = await pub.waitForTransactionReceipt({ hash })
   proof(label, hash, rc.status === 'success' ? 'confirmed' : 'reverted', reason)
-  if (!expectRevert && rc.status !== 'success') throw new Error('The network refused it.')
-  return { hash, reason, status: rc.status }
+  return { hash, reason, code, status: rc.status }
 }
 
 // ---------- guardian (Lamport, one-time keys chained by seed) ----------

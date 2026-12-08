@@ -1,0 +1,4 @@
+/* Action status (parts.jsx Status / useAction) and the "payments are paused" banner. */
+.status.wait { color: #4a2d00; background: var(--wait-bg); padding: 12px 14px; border-radius: 12px; }
+.status button { margin: 8px 0 0; display: block; }
+.paused-banner { margin: 0; padding: 12px 16px; background: var(--bad-bg); color: var(--bad); font-weight: 700; border-bottom: 3px solid var(--bad); }

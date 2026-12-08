@@ -1,39 +1,20 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { isHex } from 'viem'
-import { ready, pub, vaultAlerts, waitingSessions, fmt, clock, nameOf, usePoll, useNow, heldPayments, readVault, guardianCancelAll, guardianUnfreeze, guardianPkHash, guardianSeed, setGuardianSeed, setupGuardian, recoverOwner, finishRecovery, short, why } from './lib'
-import { HeldList, InvoiceSource, NotConnected, Status } from './parts'
+import { ready, pub, vaultAlerts, waitingSessions, fmt, clock, nameOf, usePoll, useNow, heldPayments, readVault, guardianCancelAll, guardianUnfreeze, guardianPkHash, guardianSeed, setGuardianSeed, setupGuardian, recoverOwner, finishRecovery, short } from './lib'
+import { HeldList, InvoiceSource, NotConnected, Status, useAction } from './parts'
 
 export default function Guardian() {
   const [held, , reload] = usePoll(heldPayments)
   const [frozen, , reloadFrozen] = usePoll(() => readVault('frozen'))
   const [gk, , reloadGk] = usePoll(() => readVault('guardianPkHash'), 10000)
   const unset = gk && /^0x0+$/.test(gk)
-  const [msg, setMsg] = useState(null)
-  const [busy, setBusy] = useState(false)
-
-  async function cancelAll() {
-    setBusy(true); setMsg({ text: 'Signing with your guardian key and stopping every waiting payment…' })
-    try {
-      const r = await guardianCancelAll()
-      setMsg({ tone: 'ok', text: `Done. ${r.count ?? 'All'} waiting payment(s) cancelled and the account is frozen. Your next guardian key is ready.` })
-      reload(); reloadFrozen()
-    } catch (x) { setMsg({ tone: 'bad', text: `That didn't work: ${why(x)}` }) }
-    finally { setBusy(false) }
-  }
-
-  async function approveUnfreeze() {
-    setBusy(true); setMsg({ text: 'Approving unfreeze with the owner…' })
-    try { await guardianUnfreeze(); setMsg({ tone: 'ok', text: 'Unfrozen. The owner can pay again.' }); reloadFrozen() }
-    catch (x) { setMsg({ tone: 'bad', text: `That didn't work: ${why(x)}` }) }
-    finally { setBusy(false) }
-  }
-
-  async function setUp() {
-    setBusy(true); setMsg({ text: 'The owner is approving this phone as guardian…' })
-    try { await setupGuardian(); setMsg({ tone: 'ok', text: 'You are now the guardian. It works right away.' }); reloadGk() }
-    catch (x) { setMsg({ tone: 'bad', text: `That didn't work: ${why(x)}` }) }
-    finally { setBusy(false) }
-  }
+  const a = useAction()
+  const cancelAll = () => a.go(guardianCancelAll, r => {
+    reload(); reloadFrozen()
+    return `Done. ${r.count ?? 'All'} waiting payment(s) cancelled and the account is frozen. Your next guardian key is ready.`
+  })
+  const approveUnfreeze = () => a.go(guardianUnfreeze, () => { reloadFrozen(); return 'Unfrozen. The owner can pay again.' })
+  const setUp = () => a.go(setupGuardian, () => { reloadGk(); return 'You are now the guardian. It works right away.' })
 
   return (
     <section aria-labelledby="h-g">
@@ -45,12 +26,12 @@ export default function Guardian() {
       <HeldList items={held} />
       <NewAssistants />
       {unset
-        ? <button className="primary" onClick={setUp} disabled={busy}>{busy ? 'Setting up…' : 'Set up guardian'}</button>
+        ? <button className="primary" onClick={setUp} disabled={a.busy}>{a.spinning ? 'Setting up…' : 'Set up guardian'}</button>
         : frozen
-        ? <button className="primary" onClick={approveUnfreeze} disabled={busy}>{busy ? 'Approving…' : 'Approve unfreeze'}</button>
-        : <button className="danger" onClick={cancelAll} disabled={busy}>{busy ? 'Cancelling…' : 'Cancel all & freeze'}</button>}
-      <Status msg={msg} />
-      {frozen && !unset && <Recover setMsg={setMsg} onDone={() => { reload(); reloadFrozen() }} />}
+        ? <button className="primary" onClick={approveUnfreeze} disabled={a.busy}>{a.spinning ? 'Approving…' : 'Approve unfreeze'}</button>
+        : <button className="danger" onClick={cancelAll} disabled={a.busy}>{a.spinning ? 'Cancelling…' : 'Cancel all & freeze'}</button>}
+      <Status msg={a.msg} ref={a.ref} />
+      {frozen && !unset && <Recover act={a} onDone={() => { reload(); reloadFrozen() }} />}
       <Alerts />
       <GuardianKey />
     </section>
@@ -86,17 +67,13 @@ function GuardianKey() {
 
 // The owner's key is lost or stolen: their recovery code plus this guardian key move the account to a new owner key.
 // Neither works alone. It waits the recall window, and cancel-all in that wait kills it.
-function Recover({ setMsg, onDone }) {
+function Recover({ act, onDone }) {
   const now = useNow()
   const [r, , reload] = usePoll(() => readVault('pendingRecovery'), 4000)
   const [code, setCode] = useState('')
-  const [busy, setBusy] = useState(false)
-  async function go(fn, text) {
-    setBusy(true); setMsg(null)
-    try { await fn(); setMsg({ tone: 'ok', text }); setCode(''); reload(); onDone() }
-    catch (x) { setMsg({ tone: 'bad', text: `That didn't work: ${why(x)}` }) }
-    finally { setBusy(false) }
-  }
+  const busy = act.busy
+  // shares the guardian screen's status line (above), so the result is announced in one place
+  const go = (fn, text) => act.go(fn, () => { setCode(''); reload(); onDone(); return text })
   const queued = r && !/^0x0+$/.test(r.newOwner)
   return (
     <div className="card calm" aria-labelledby="h-rec">

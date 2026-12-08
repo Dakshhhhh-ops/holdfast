@@ -1,9 +1,9 @@
 import { useState } from 'react'
 import {
   D, knownPayees, pay, drain, guardianCancelAll, guardianUnfreeze, direct, bankSecurity, thief,
-  regAbi, toUnits, fmt, short, why, ownerKey, ownerAddress, payeeInfo, addMoney, setupGuardian, readVault, guardianPkHash,
+  regAbi, toUnits, fmt, short, ownerKey, ownerAddress, payeeInfo, addMoney, setupGuardian, readVault, guardianPkHash,
 } from './lib'
-import { NotConnected, Status } from './parts'
+import { NotConnected, Status, useAction } from './parts'
 
 const addrOf = name => knownPayees.find(p => p.name === name)?.address
 const need = (a, what) => { if (!a) throw new Error(`Add ${what} to deployments.json`); return a }
@@ -13,7 +13,7 @@ export default function Demo() {
   const [showKey, setShowKey] = useState(false)
   return (
     <section aria-labelledby="h-d">
-      <h1 id="h-d">Demo</h1>
+      <h1 id="h-d">Try it</h1>
       <p className="lede">Five short scenes. Every button sends a real transaction; the proof strip below lists each one.</p>
       <NotConnected />
       <ol className="plainlist beats">
@@ -44,11 +44,11 @@ export default function Demo() {
         <Beat n="3" title="Lookalike name" story="An impostor tries to register “Kestre1 Haulage”, then to move the real Kestrel Haulage to a new account without its key.">
           <Act label="Register “Kestre1 Haulage”" run={async () => {
             const r = await direct('Register “Kestre1 Haulage” (expected refusal)', D.registry, regAbi, 'register', ['Kestre1 Haulage', toUnits(0.5)], { expectRevert: true })
-            return `Refused by the registry${r.reason ? `: ${r.reason}` : ''}.`
+            return `Refused by the registry${r.code ? ` (${r.code})` : ''}. ${r.reason || ''}`
           }} />
           <Act label="Move Kestrel Haulage without its key" run={async () => {
             const r = await direct('Rotate Kestrel Haulage without old key (expected refusal)', D.registry, regAbi, 'requestRotation', [thief], { expectRevert: true })
-            return `Refused${r.reason ? `: ${r.reason}` : ''}. Only the old key can ask, and even then it waits.`
+            return `Refused${r.code ? ` (${r.code})` : ''}. Only the old key can ask, and even then it waits.`
           }} />
         </Beat>
 
@@ -90,15 +90,11 @@ function Beat({ n, title, story, children }) {
 }
 
 function Act({ label, run, primary, danger }) {
-  const [busy, setBusy] = useState(false)
-  const [msg, setMsg] = useState(null)
-  async function go() {
-    setBusy(true); setMsg({ text: 'Working…' })
-    try { setMsg({ tone: 'ok', text: await run(text => setMsg({ text })) }) } catch (x) { setMsg({ tone: 'bad', text: why(x) }) } finally { setBusy(false) }
-  }
+  const a = useAction()
+  const go = () => a.go(() => run(text => a.setMsg({ text })), text => text)
   return <div>
-    <button className={danger ? 'danger' : primary ? 'primary' : 'secondary'} onClick={go} disabled={busy}>{label}</button>
-    <Status msg={msg} />
+    <button className={danger ? 'danger' : primary ? 'primary' : 'secondary'} onClick={go} disabled={a.busy}>{label}</button>
+    <Status msg={a.msg} ref={a.ref} />
   </div>
 }
 

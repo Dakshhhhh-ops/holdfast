@@ -1,5 +1,7 @@
-import { useEffect, useState } from 'react'
-import { ready, nameOf, short, fmt, clock, left, useNow, invoiceOf } from './lib'
+import { useEffect, useRef, useState } from 'react'
+import { ready, nameOf, short, fmt, clock, left, useNow, invoiceOf, why, listen, usePoll, relayerHealth } from './lib'
+import { OTHER } from './errors.js'
+import './status.css'
 
 export function NotConnected() {
   if (ready) return null
@@ -35,7 +37,8 @@ export function InvoiceSource({ id, hash }) {
   if (!inv) return null
   return <div className="invoice">
     <p className="muted">What your assistant read:</p>
-    {inv.text != null ? <pre>{inv.text}</pre> : <p className="muted">(The text is on the assistant's computer, not this phone.)</p>}
+    {/* focusable so keyboard users can scroll a long invoice */}
+    {inv.text != null ? <pre tabIndex={0} role="region" aria-label="What your assistant read">{inv.text}</pre> : <p className="muted">(The text is on the assistant's computer, not this phone.)</p>}
     <p className={`hint ${inv.text == null ? '' : inv.ok ? 'ok' : 'bad'}`}>
       {inv.text == null ? 'This text is fingerprinted on-chain' : inv.ok ? 'This text is fingerprinted on-chain ✓ It is exactly what the assistant read.' : "This text does NOT match the on-chain fingerprint."}
       {' '}<span className="mono">{short(inv.hash)}</span>
@@ -43,6 +46,43 @@ export function InvoiceSource({ id, hash }) {
   </div>
 }
 
-export function Status({ msg }) {
-  return <p className={`status ${msg?.tone || ''}`} role="status" aria-live="polite">{msg?.text || ''}</p>
+// Result of an action. Focusable (tabIndex -1) so useAction can move the keyboard and screen reader to it; a stuck
+// send shows its Try again / Check again button inside.
+export function Status({ msg, ref }) {
+  return <p ref={ref} tabIndex={-1} className={`status ${msg?.tone || ''}`} role="status" aria-live="polite">
+    {msg?.text || ''}
+    {msg?.again && <> <button type="button" className="small" onClick={msg.again}>{msg.hash ? 'Check again' : 'Try again'}</button></>}
+  </p>
+}
+
+const STAGE = {
+  sending: () => ({ text: 'Sending…' }),
+  waiting: () => ({ text: 'Waiting for the network…' }),
+  stuck: s => ({ tone: 'wait', text: s.hash ? OTHER.stillWaiting : why(s.error), again: s.again, hash: s.hash }),
+}
+
+// The one "send + track" for every button that sends a transaction: Sending -> Waiting for the network -> Done
+// (`done`: text, or a function of the result) / Refused (plain reason) / Still waiting (with Try again / Check again).
+// Focus moves to the Status (pass `ref`) when it ends or gets stuck. `busy` stays true while stuck so a second tap
+// can't sign a second payment; `spinning` is for "Sending…" button labels.
+export function useAction() {
+  const [msg, setMsg] = useState(null)
+  const [busy, setBusy] = useState(false)
+  const ref = useRef(null)
+  const focus = () => setTimeout(() => ref.current?.focus())
+  async function go(fn, done) {
+    setBusy(true); setMsg(STAGE.sending())
+    const stop = listen(s => { setMsg(STAGE[s.stage](s)); if (s.stage === 'stuck') focus() })
+    try { const r = await fn(); setMsg({ tone: 'ok', text: typeof done === 'function' ? done(r) : done }); return r }
+    catch (x) { setMsg({ tone: 'bad', text: why(x) }) }
+    finally { stop(); setBusy(false); focus() }
+  }
+  return { msg, setMsg, busy, spinning: busy && msg?.tone !== 'wait', go, ref }
+}
+
+// Relayer down, its RPC unreachable, or out of gas money: say so before anyone taps Send. Renders nothing without a relayer.
+export function PausedBanner() {
+  const [h] = usePoll(relayerHealth, 15000)
+  if (!h?.down) return null
+  return <p className="paused-banner" role="alert">{OTHER.paused}</p>
 }

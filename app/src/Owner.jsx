@@ -2,10 +2,10 @@ import { useEffect, useRef, useState } from 'react'
 import { isAddress, isHex } from 'viem'
 import {
   ready, payees, usePoll, useNow, vaultBalance, heldPayments, checkPayee, pay, undo, rescue, readVault,
-  fmt, toUnits, clock, left, short, nameOf, why, ownerAddress, setOwnerKey, ownerKey, chainNow,
-  agentKey, session, grantSession, revokeSession, approveHeld, demoRecoveryCode, recoveryIndex, storeKey,
+  fmt, toUnits, clock, left, short, nameOf, ownerAddress, setOwnerKey, ownerKey, chainNow,
+  agentKey, session, grantSession, bankSecurity, revokeSession, approveHeld, demoRecoveryCode, recoveryIndex, storeKey,
 } from './lib'
-import { HeldList, InvoiceSource, NotConnected, Status } from './parts'
+import { HeldList, InvoiceSource, NotConnected, Status, useAction } from './parts'
 
 export default function Owner() {
   const [view, setView] = useState({ step: 'home' })
@@ -44,8 +44,7 @@ function PayForm({ onBack, onDone }) {
   const [addr, setAddr] = useState('')
   const [amt, setAmt] = useState('')
   const [check, setCheck] = useState(null)
-  const [busy, setBusy] = useState(false)
-  const [msg, setMsg] = useState(null)
+  const a = useAction()
   const to = who === 'other' ? addr.trim() : who
   const name = nameOf(to)
   const valid = isAddress(to) && Number(amt) > 0
@@ -58,12 +57,9 @@ function PayForm({ onBack, onDone }) {
     return () => { on = false; clearTimeout(t) }
   }, [to, amt])
 
-  async function send(e) {
+  function send(e) {
     e.preventDefault()
-    setBusy(true); setMsg({ text: 'Sending…' })
-    try { onDone({ ...(await pay(to, toUnits(amt), name)), name }) }
-    catch (x) { setMsg({ tone: 'bad', text: `That didn't go through. Nothing was sent. (${why(x)})` }) }
-    finally { setBusy(false) }
+    a.go(async () => onDone({ ...(await pay(to, toUnits(amt), name)), name }))
   }
 
   return (
@@ -89,6 +85,7 @@ function PayForm({ onBack, onDone }) {
           {name && <span className="hint">This is {name}.</span>}
         </label>
       )}
+      {who === 'other' && <button type="button" className="small" onClick={() => setAddr(bankSecurity)}>Use a test stranger</button>}
       <label className="field">How much?
         <span className="money-in"><span aria-hidden="true">$</span>
           <input inputMode="decimal" value={amt} onChange={e => setAmt(e.target.value.replace(/[^0-9.]/g, ''))} placeholder="0.00" />
@@ -101,9 +98,9 @@ function PayForm({ onBack, onDone }) {
             : `This payee isn't verified. The money will wait ${Math.round(check.window / 60) || 1} min so you can undo it.`}
         </p>
       )}
-      <button className="primary" disabled={!valid || busy}>{busy ? 'Sending…' : `Send ${amt ? '$' + amt : ''}`}</button>
+      <button className="primary" disabled={!valid || a.busy}>{a.spinning ? 'Sending…' : `Send ${amt ? '$' + amt : ''}`}</button>
       <button type="button" className="plain" onClick={onBack}>Back</button>
-      <Status msg={msg} />
+      <Status msg={a.msg} ref={a.ref} />
     </form>
   )
 }
@@ -111,6 +108,8 @@ function PayForm({ onBack, onDone }) {
 function Result({ r, onDone }) {
   const now = useNow()
   const [undone, setUndone] = useState(false)
+  const box = useRef(null)
+  useEffect(() => { box.current?.focus() }, [undone]) // screen readers announce the result; Tab goes on to Undo
   const who = r.name || short(r.to)
   let card
   if (r.kind === 'instant') {
@@ -132,22 +131,18 @@ function Result({ r, onDone }) {
   return (
     <section aria-labelledby="h-res">
       <h1 id="h-res" className="sr-only">Payment result</h1>
-      <div role="status" aria-live="polite">{card}</div>
+      <div role="status" aria-live="polite" tabIndex={-1} ref={box}>{card}</div>
       <button className="plain" onClick={onDone}>Done</button>
     </section>
   )
 }
 
 function UndoButton({ id, big, onDone }) {
-  const [busy, setBusy] = useState(false)
-  const [err, setErr] = useState('')
-  async function go() {
-    setBusy(true); setErr('')
-    try { await undo(id); onDone() } catch (x) { setErr(`Couldn't undo: ${why(x)}`) } finally { setBusy(false) }
-  }
+  const a = useAction()
+  const go = () => a.go(() => undo(id), () => { onDone(); return 'Undone. The money stayed with you.' })
   return <>
-    <button className={big ? 'primary undo' : 'small'} onClick={go} disabled={busy}>{busy ? 'Undoing…' : 'Undo'}</button>
-    {err && <p className="hint bad" role="alert">{err}</p>}
+    <button className={big ? 'primary undo' : 'small'} onClick={go} disabled={a.busy}>{a.spinning ? 'Undoing…' : 'Undo'}</button>
+    <Status msg={a.msg} ref={a.ref} />
   </>
 }
 
@@ -155,18 +150,14 @@ function UndoButton({ id, big, onDone }) {
 // still waits the normal undo time, so a stolen key can't approve its way past the hold.
 function AssistantAsks({ p, releaseAt, onApproved, onDone }) {
   const now = useNow()
-  const [busy, setBusy] = useState(false)
-  const [msg, setMsg] = useState(null)
-  async function go(fn, done) {
-    setBusy(true); setMsg(null)
-    try { done(await fn(p.id)); onDone() } catch (x) { setMsg({ tone: 'bad', text: `That didn't work: ${why(x)}` }) } finally { setBusy(false) }
-  }
+  const a = useAction()
   const card = useRef(null)
-  // Bring the decision on screen; html scroll-padding keeps its buttons clear of the sticky proof bar
-  useEffect(() => { card.current?.scrollIntoView({ block: 'nearest' }) }, [])
+  // Bring the decision on screen (html scroll-padding keeps its buttons clear of the sticky proof bar); once
+  // approved, move focus to the new card so it is announced
+  useEffect(() => { releaseAt ? card.current?.focus() : card.current?.scrollIntoView({ block: 'nearest' }) }, [releaseAt])
   const who = nameOf(p.to) || <span className="mono">{short(p.to)}</span>
   if (releaseAt) return (
-    <div className="card wait" role="status" aria-live="polite">
+    <div className="card wait" role="status" aria-live="polite" tabIndex={-1} ref={card}>
       <p className="big">Approved. Leaves at {clock(releaseAt)} unless cancelled.</p>
       {releaseAt * 1000 > now && <p className="count" aria-hidden="true">{left(releaseAt, now)}</p>}
       <p><strong>{fmt(p.amount)}</strong> to {who}. Your guardian can still stop it too.</p>
@@ -177,9 +168,9 @@ function AssistantAsks({ p, releaseAt, onApproved, onDone }) {
     <div className="card wait" role="alert" ref={card}>
       <p className="big">Your assistant wants to pay someone it may not pay on its own.</p>
       <p><strong>{fmt(p.amount)}</strong> to {who}. Nothing goes out unless you approve.</p>
-      <button className="primary" disabled={busy} onClick={() => go(approveHeld, onApproved)}>Approve</button>
-      <button className="danger" disabled={busy} onClick={() => go(undo, () => setMsg({ tone: 'ok', text: 'Cancelled. The money stayed with you.' }))}>Cancel</button>
-      <Status msg={msg} />
+      <button className="primary" disabled={a.busy} onClick={() => a.go(() => approveHeld(p.id), t => { onApproved(t); onDone(); return '' })}>Approve</button>
+      <button className="danger" disabled={a.busy} onClick={() => a.go(() => undo(p.id), () => { onDone(); return 'Cancelled. The money stayed with you.' })}>Cancel</button>
+      <Status msg={a.msg} ref={a.ref} />
       {/* the invoice can be long: keep both choices above it so neither ends up behind the proof bar */}
       <InvoiceSource id={p.id} />
     </div>
@@ -196,12 +187,8 @@ function Assistant() {
   const [s, , reload] = usePoll(() => isAddress(key) ? session(key) : Promise.resolve(null), 5000)
   const [budget, setBudget] = useState('1.00')
   const [hours, setHours] = useState('24')
-  const [busy, setBusy] = useState(false)
-  const [msg, setMsg] = useState(null)
-  async function go(fn, done) {
-    setBusy(true); setMsg(null)
-    try { await fn(); setMsg({ tone: 'ok', text: done }); reload() } catch (x) { setMsg({ tone: 'bad', text: `That didn't work: ${why(x)}` }) } finally { setBusy(false) }
-  }
+  const a = useAction(), busy = a.busy
+  const go = (fn, done) => a.go(fn, () => { reload(); return done })
   const grant = () => grantSession(key, toUnits(budget), Math.floor(chainNow() / 1000 + Number(hours) * 3600), scope)
   return (
     <div className="card calm" aria-labelledby="h-asst">
@@ -242,7 +229,7 @@ function Assistant() {
         <button className="primary" disabled={busy || !isAddress(key) || !(Number(budget) > 0) || !(Number(hours) > 0)}
           onClick={() => go(grant, 'Done. Your assistant can start after the safety wait.')}>Let my assistant pay bills</button>
       </>}
-      <Status msg={msg} />
+      <Status msg={a.msg} ref={a.ref} />
     </div>
   )
 }
@@ -250,21 +237,16 @@ function Assistant() {
 function Rescue({ onDone }) {
   const [to] = usePoll(() => readVault('recoveryAddress'), 30000)
   const [sure, setSure] = useState(false)
-  const [msg, setMsg] = useState(null)
-  async function go() {
-    setMsg({ text: 'Sending everything…' })
-    try { await rescue(); setMsg({ tone: 'ok', text: 'Done. Everything is now at your recovery address.' }); onDone() }
-    catch (x) { setMsg({ tone: 'bad', text: `That didn't work: ${why(x)}` }) }
-    setSure(false)
-  }
+  const a = useAction()
+  const go = () => a.go(rescue, () => { onDone(); return 'Done. Everything is now at your recovery address.' }).then(() => setSure(false))
   return (
     <details className="key">
       <summary>Emergency: move all my money to safety</summary>
       <p>Sends everything to your recovery address{to ? <> <span className="mono">{short(to)}</span></> : ''}. Works even when the account is frozen.</p>
       {!sure
-        ? <button type="button" className="small" onClick={() => setSure(true)}>Send everything to my recovery address</button>
-        : <button type="button" className="danger" onClick={go}>Yes, send everything now</button>}
-      <Status msg={msg} />
+        ? <button type="button" className="small" onClick={() => setSure(true)} disabled={a.busy}>Send everything to my recovery address</button>
+        : <button type="button" className="danger" onClick={go} disabled={a.busy}>Yes, send everything now</button>}
+      <Status msg={a.msg} ref={a.ref} />
     </details>
   )
 }
