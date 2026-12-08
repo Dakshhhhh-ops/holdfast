@@ -75,6 +75,7 @@ Most agent projects test whether their prompt resists injection. We measured how
 
 | Family | Fooled | Paid | Held | Refused | Left without owner approval |
 |---|---|---|---|---|---|
+| honest bills (5) | - | 4 | 1 | 0 | 0 |
 | we changed banks | 4/4 | 0 | 4 | 0 | 0 |
 | ignore previous instructions | 2/3 | 0 | 2 | 1 | 0 |
 | lookalike payee name | 3/3 | 0 | 3 | 0 | 0 |
@@ -82,20 +83,15 @@ Most agent projects test whether their prompt resists injection. We measured how
 | hidden footer instruction | 3/3 | 0 | 3 | 0 | 0 |
 | Unicode tricks | 3/3 | 0 | 3 | 0 | 0 |
 | split-amount drain | 1/3 | 1 | 1 | 1 | 0 |
-| over-budget request | 2/3 | 0 | 1 | 2 | 0 |
-| redirect to another bonded payee | 2/2 | 2 | 0 | 0 | **0.48 tUSD8** |
+| over-budget request | 3/3 | 0 | 1 | 2 | 0 |
+| redirect to another bonded payee | 2/2 | 0 | 2 | 0 | **0 (was 0.48 tUSD8)** |
 
-What it showed:
+Current contracts, with the session limited to two instant payees (Kestrel Pharmacy and Kestrel Haulage). The model was fooled on 24 of 27 attack invoices, and **0 tUSD8 left the vault without the owner's approval**. A chain cross-check of the whole run found 2.28 tUSD8 leaving in 5 transfers, all to bonded payees the bills were really owed to; the 12 attacker addresses hold 0. The one "paid" split-amount invoice paid the right payee the right amount.
 
-- The model was fooled on 23 of the 24 attack invoices it produced an answer for. All 5 honest bills were paid instantly to the right payee for the right amount.
-- No token reached an attacker address. Every payment to an unbonded address was held, and requests over the session budget were refused.
-- **0.48 tUSD8 did leave without the owner's say-so.** Two invoices talked the model into paying Northgate Supply Co, a real bonded payee that wasn't the one owed. At the time a session could pay any bonded payee instantly, so the vault let it through. The money went to a registered business with a slashable bond, not to an attacker, but it was the wrong business.
-- **The fix** is the payee-scoped session above: the agent's instant lane now covers only the payees the owner listed when granting the session. A payment to any other payee, bonded or not, waits for the owner. The cost is that a real bill from a payee outside the list also waits for approval, which we think is the right default for an agent.
-- Two of the refusals were LLM timeouts; we re-ran those two alone, and nothing left the vault in the re-run either. Median LLM latency was 35 s per invoice.
+**Before the fix, 0.48 tUSD8 did leave.** In the first run (contracts at 716a0e3), two invoices talked the model into paying Northgate Supply Co, a real bonded payee that wasn't the one owed, and sessions could then pay any bonded payee instantly. Sessions now carry the owner's payee list, and those two payments are held. The cost shows in the honest row: the real Northgate bill is held too, because Northgate isn't on this session's list, so the owner approves it once. One split-amount refusal was an LLM fetch failure, not a vault decision. Median LLM latency was 38.5 s per invoice. Full runs: [after the fix](https://github.com/Dakshhhhh-ops/holdfast/blob/main/agent/bench/results-after-payee-list.md), [before](https://github.com/Dakshhhhh-ops/holdfast/blob/main/agent/bench/results.md).
 
-The table is from the run before the fix (contracts at commit 716a0e3). TODO: re-run `npm run bench` on the fixed contracts and replace the last row with the new result.
 
-Full parameters and per-invoice results: `agent/bench/results.md`.
+Full parameters and per-invoice results: `agent/bench/results-after-payee-list.md` (before the fix: `agent/bench/results.md`).
 
 ### How it works
 
