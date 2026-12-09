@@ -8,7 +8,8 @@ import testnet from './deployments.json'
 import vaultJson from './abi/HoldfastVault.json'
 import regJson from './abi/PayeeBondRegistry.json'
 import tokenJson from './abi/MockTUSD8.json'
-import { genKeypair, sign } from './lamport.js'
+import { genKeypair } from './lamport.js'
+import { signOnce } from './guardian-once.js'
 import { explain, errorName as findError, unsure } from './errors.js'
 
 // `vite --mode anvil` (scripts/local-e2e.mjs) uses the local chain's addresses, never touching the testnet file
@@ -358,11 +359,15 @@ export const isFingerprint = h => isKey(h) && !/^0x0+$/.test(h)
 
 // One Lamport key per action; the next key is derived from the seed so a failed attempt can be
 // retried with the exact same message (same nonce, same next key) and nothing extra leaks.
+// signOnce records the message per vault and key, and refuses a different one: the vault only accepts the key it
+// trusts now, so the app can't skip to the next key on its own; the owner sets a new guardian key instead.
 async function guardianSign(tag, message = next => readVault('guardianMessage', [tag, next])) {
+  // a sent action can land after this browser gave up on it: the vault then trusts the next key, so move to it first
+  if ((await readVault('guardianPkHash')).toLowerCase() === genKeypair(keccak256(guardianSeed())).pkHash.toLowerCase()) setGuardianSeed(keccak256(guardianSeed()))
   const seed = guardianSeed(), nextSeed = keccak256(seed)
-  const next = genKeypair(nextSeed)
+  const key = genKeypair(seed), next = genKeypair(nextSeed)
   const m = await message(next.pkHash) // chainId, vault, guardianNonce, tag, nextPkHash (+ recovery fields)
-  const { sig, otherHalves } = sign(genKeypair(seed).sk, m)
+  const { sig, otherHalves } = signOnce(localStorage, storeKey(`guardianSigned:${key.pkHash}`), key.sk, m, tag)
   return { args: [sig, otherHalves, next.pkHash], done: () => setGuardianSeed(nextSeed) }
 }
 

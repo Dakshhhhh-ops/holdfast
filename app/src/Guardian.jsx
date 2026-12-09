@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { isHex } from 'viem'
-import { ready, pub, vaultAlerts, waitingSessions, fmt, clock, nameOf, usePoll, useNow, heldPayments, readVault, guardianCancelAll, guardianUnfreeze, guardianPkHash, guardianSeed, setGuardianSeed, setupGuardian, recoverOwner, finishRecovery, short, D, pairGuardianKey } from './lib'
+import { ready, pub, vaultAlerts, waitingSessions, fmt, clock, left, nameOf, usePoll, useNow, heldPayments, readVault, guardianCancelAll, guardianUnfreeze, guardianPkHash, guardianSeed, setGuardianSeed, setupGuardian, recoverOwner, finishRecovery, short, D, pairGuardianKey } from './lib'
 import { Copy, HeldList, InvoiceSource, NotConnected, Status, useAction } from './parts'
 
 export default function Guardian() {
@@ -8,10 +8,11 @@ export default function Guardian() {
   const [frozen, , reloadFrozen] = usePoll(() => readVault('frozen'))
   const [gk, , reloadGk] = usePoll(() => readVault('guardianPkHash'), 10000)
   const unset = gk && /^0x0+$/.test(gk)
+  const total = held?.reduce((t, p) => t + p.amount, 0n)
   const a = useAction()
   const cancelAll = () => a.go(guardianCancelAll, r => {
     reload(); reloadFrozen()
-    return `Done. ${r.count ?? 'All'} waiting payment(s) cancelled and the account is frozen. Your next guardian key is ready.`
+    return `Done. ${r.count ?? 'All'} waiting payment(s) cancelled and the account is frozen. Your next guardian key is ready. Now call the owner.`
   })
   const approveUnfreeze = () => a.go(guardianUnfreeze, () => { reloadFrozen(); return 'Unfrozen. The owner can pay again.' })
   const setUp = () => a.go(setupGuardian, () => { reloadGk(); return 'You are now the guardian. It works right away.' })
@@ -21,9 +22,17 @@ export default function Guardian() {
       <h1 id="h-g">Guardian</h1>
       <p className="lede">You can stop waiting payments and freeze the account. You can never move money.</p>
       <NotConnected />
-      {frozen && <p className="card frozen" role="status">The account is frozen. Nothing goes out until you and the owner both approve unfreezing.</p>}
-      <h2>Waiting payments{held ? ` (${held.length})` : ''}</h2>
-      <HeldList items={held} />
+      {frozen
+        ? <div className="card frozen" role="status">
+          <p className="big">The account is frozen.</p>
+          <p>Nothing goes out until you and the owner both approve unfreezing. What to do next:</p>
+          <ol>
+            <li>Call the owner on a number you already know, not one from a message.</li>
+            <li>If the owner made these payments and all is well, approve unfreeze together.</li>
+            <li>If the owner's phone is lost or their key was stolen, use Help recover the account below.</li>
+          </ol>
+        </div>
+        : <Waiting held={held} total={total} />}
       <NewAssistants />
       {unset
         ? <>
@@ -32,8 +41,13 @@ export default function Guardian() {
         </>
         : frozen
         ? <button className="primary" onClick={approveUnfreeze} disabled={a.busy}>{a.spinning ? 'Approving…' : 'Approve unfreeze'}</button>
-        : <button className="danger" onClick={cancelAll} disabled={a.busy}>{a.spinning ? 'Cancelling…' : 'Cancel all & freeze'}</button>}
+        : <>
+          <button className="danger" onClick={cancelAll} disabled={a.busy} aria-describedby="cancel-what">{a.spinning ? 'Cancelling…' : 'Cancel all & freeze'}</button>
+          <p id="cancel-what" className="muted">This stops every waiting payment{held?.length ? ` (${held.length}, ${fmt(total)})` : ''} and every new assistant still in its wait, then freezes the account. Nothing goes out until you and the owner both approve unfreezing. The owner sends any real payment again.</p>
+        </>}
       <Status msg={a.msg} ref={a.ref} />
+      <h2>Waiting payments{held ? ` (${held.length})` : ''}</h2>
+      <HeldList items={held} />
       {frozen && !unset && <Recover act={a} onDone={() => { reload(); reloadFrozen() }} />}
       <Alerts />
       <GuardianKey />
@@ -56,16 +70,28 @@ export function Pair() {
       <NotConnected />
       {wrong ? <p className="card bad" role="alert">This link is for a different account ({short(vault)}). Ask the owner for a new link.</p> : <>
         <p className="lede">This phone made its own guardian key. The key never leaves this phone. The owner only needs its fingerprint.</p>
-        <h2 id="h-fp">Fingerprint</h2>
-        <p className="mono card" aria-labelledby="h-fp">{pk}</p>
-        <Copy text={pk} what="fingerprint" />
         <ol>
-          <li>Send the fingerprint to the owner, or read it out to them.</li>
-          <li>The owner pastes it on their phone: My money, Your guardian.</li>
-          <li>Keep this phone. From the Guardian screen it can cancel waiting payments and freeze the account.</li>
+          <li>
+            <h2 id="h-fp">Send this fingerprint to the owner</h2>
+            <p className="mono card" aria-labelledby="h-fp">{pk}</p>
+            <Copy text={pk} what="fingerprint" />
+            <p>Or read it out to them.</p>
+          </li>
+          <li>
+            <h2>The owner adds it</h2>
+            <p>On their phone: My money, Your guardian. They paste the fingerprint there.</p>
+            <p className={`hint ${paired ? 'ok' : ''}`} role="status">{paired ? 'Paired. The account trusts this phone as its guardian.' : 'Waiting for the owner to add this fingerprint.'}</p>
+          </li>
+          <li>
+            <h2>Back up this key</h2>
+            <p>On the <a href="#guardian">Guardian screen</a>: Guardian key, Show backup code. Write it on paper and keep it somewhere safe.</p>
+          </li>
+          <li>
+            <h2>Keep this phone</h2>
+            <p>From the Guardian screen it can cancel waiting payments and freeze the account. It can never move money.</p>
+          </li>
         </ol>
-        <p className={`hint ${paired ? 'ok' : ''}`} role="status">{paired ? 'Paired. The account trusts this phone as its guardian.' : 'Waiting for the owner to add this fingerprint.'}</p>
-        <p><a href="#guardian">Open the Guardian screen</a>. Back up this key there too: Guardian key, Show backup code.</p>
+        <p><a href="#guardian">Open the Guardian screen</a></p>
       </>}
     </section>
   )
@@ -126,6 +152,17 @@ function Recover({ act, onDone }) {
       </>}
     </div>
   )
+}
+
+// What is waiting and when the first one leaves, above the one button that stops it all.
+function Waiting({ held, total }) {
+  const now = useNow()
+  if (!held?.length) return null
+  const next = held.filter(p => !p.needsApproval && p.releaseAt * 1000 > now).sort((x, y) => Number(x.releaseAt - y.releaseAt))[0]
+  return <div className="card wait">
+    <p className="big">{held.length} payment{held.length === 1 ? '' : 's'} waiting, {fmt(total)} in all</p>
+    <p>{next ? <>The first leaves at {clock(next.releaseAt)}, in <strong>{left(next.releaseAt, now)}</strong>.</> : 'None will leave without the owner.'} If the owner didn't make these, cancel all now.</p>
+  </div>
 }
 
 // A session grant waits out the recall window: if the owner didn't make it, cancel-all kills it.
