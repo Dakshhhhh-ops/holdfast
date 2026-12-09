@@ -11,7 +11,9 @@ export const abi = name => { const j = json(`../app/src/abi/${name}.json`); retu
 const RPC = env.RPC_URL || dep.rpc || 'https://rpc-test.qday.info'
 export const chain = defineChain({ id: Number(env.CHAIN_ID || dep.chainId || 44005), name: 'QDay Aevum Testnet', nativeCurrency: { name: 'tQDAY', symbol: 'tQDAY', decimals: 18 }, rpcUrls: { default: { http: [RPC] } } })
 export const pub = createPublicClient({ chain, transport: http(RPC) })
-export const explorerUrl = hash => `${(dep.explorer || 'https://explorer-test.qday.info').replace(/\/$/, '')}/tx/${hash}`
+// a local chain has no explorer: show the bare hash rather than an Aevum link that leads nowhere
+const EXPLORER = (dep.explorer ?? (dep.chainId === 44005 ? 'https://explorer-test.qday.info' : '')).replace(/\/$/, '')
+export const explorerUrl = hash => EXPLORER ? `${EXPLORER}/tx/${hash}` : hash
 export const domain = () => ({ name: 'Holdfast', version: '1', chainId: chain.id, verifyingContract: dep.vault })
 export const randomNonce = () => BigInt('0x' + randomBytes(32).toString('hex'))
 export const deadline = () => BigInt(Math.floor(Date.now() / 1000) + 3600)

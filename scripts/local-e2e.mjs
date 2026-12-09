@@ -15,7 +15,7 @@
 // Run from the repo root: node scripts/local-e2e.mjs        (needs Foundry, app/node_modules, relayer/node_modules)
 import { spawn, execFileSync } from 'node:child_process'
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs'
-import { homedir } from 'node:os'
+import { homedir, tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { createRequire } from 'node:module'
@@ -31,6 +31,7 @@ const exe = n => {
   const p = join(homedir(), '.foundry', 'bin', n + (process.platform === 'win32' ? '.exe' : ''))
   try { readFileSync(p); return p } catch { return n }
 }
+const darkShots = join(tmpdir(), 'holdfast-dark'); mkdirSync(darkShots, { recursive: true })
 const RPC = 'http://127.0.0.1:8545', RELAYER = 'http://127.0.0.1:8787', APP = 'http://127.0.0.1:5174'
 
 const K = Object.fromEntries(['DEPLOYER_PK', 'RELAYER_PK', 'OWNER_PK', 'PHARMACY_PK', 'HAULAGE_PK', 'NORTHGATE_PK', 'GUARDIAN_SEED', 'OWNER_RECOVERY_SEED', 'AGENT_PK'].map(k => [k, generatePrivateKey()]))
@@ -139,6 +140,7 @@ try {
         await p.locator('h1').first().waitFor(); await sleep(1500) // first chain reads land
         await noSideScroll(p, `tab ${tab}${zoom}`)
         if (width === 390 || width === 1280) await axe(p, `tab ${tab}`)
+        if (width === 1280 || width === 320) await p.screenshot({ path: join(darkShots, `light-${tab}-${width}.png`), fullPage: true })
         const moving = await p.evaluate(() => [...document.querySelectorAll('*')].filter(e => { const c = getComputedStyle(e)
           return c.animationName !== 'none' || c.transitionDuration.split(',').some(d => parseFloat(d) > 0) }).map(e => e.tagName + '.' + e.className))
         if (moving.length) { console.log(`FAIL reduced motion, tab ${tab}: ${moving.join(' ')}`); a11yFails.push(`reduced motion: ${tab}`) }
@@ -152,9 +154,23 @@ try {
         if (hidden.length) { console.log(`FAIL tab ${tab} @${width}px: focused behind the proof bar: ${hidden.join(' | ')}`); a11yFails.push(`proof bar covers focus: ${tab} @${width}`) }
       }
       await ctx.close()
+      const dark = width === 390 || width === 1280
+      if (dark) { // the same tabs in dark mode: axe contrast and no sideways scroll; screenshots go to the OS temp dir for review
+        const dctx = await browser.newContext({ viewport: { width, height }, reducedMotion: 'reduce', colorScheme: 'dark' })
+        await dctx.addInitScript(() => localStorage.setItem('holdfast:introSeen', '1'))
+        const dp = await dctx.newPage()
+        for (const tab of [...TABS, 'live']) {
+          await dp.goto(`${APP}/#${tab}`)
+          await dp.locator('h1').first().waitFor(); await sleep(1500)
+          await noSideScroll(dp, `dark tab ${tab}`)
+          await axe(dp, `dark tab ${tab} @${width}px`)
+          await dp.screenshot({ path: join(darkShots, `${tab}-${width}.png`), fullPage: true })
+        }
+        await dctx.close()
+      }
       const ok = a11yFails.length === fails0 // failures are listed above; the run fails at the end
-      console.log(`${ok ? 'ok  ' : 'FAIL'} Layout @${width}px${zoom}: ${TABS.join(', ')} (sideways scroll, axe, proof bar, reduced motion)`)
-      results.push({ step: `Layout @${width}px${zoom}: every tab, no sideways scroll, nothing focused behind the proof bar, no motion when reduced`, ok, txs: [] })
+      console.log(`${ok ? 'ok  ' : 'FAIL'} Layout @${width}px${zoom}: ${TABS.join(', ')}${dark ? ', dark mode too' : ''} (sideways scroll, axe, proof bar, reduced motion)`)
+      results.push({ step: `Layout @${width}px${zoom}: every tab${dark ? ' in light and dark mode' : ''}, no sideways scroll, nothing focused behind the proof bar, no motion when reduced`, ok, txs: [] })
     }
   }
 

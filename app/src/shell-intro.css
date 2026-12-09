@@ -1,7 +1,7 @@
 /* shell: header row, nav, proof strip; and the first-visit intro */
 .shell-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 10px; }
 .shell-row .mark { margin: 0; }
-.shell-live { color: var(--brand-ink); font-weight: 600; text-decoration: none; border: 2px solid currentColor; border-radius: 999px; padding: 8px 14px; min-height: 44px; display: inline-flex; align-items: center; }
+.shell-live { color: var(--top-ink); font-weight: 600; text-decoration: none; border: 2px solid currentColor; border-radius: 999px; padding: 8px 14px; min-height: 44px; display: inline-flex; align-items: center; }
 .shell-live:hover { background: rgba(255, 255, 255, .12); }
 .shell-live[aria-current="page"] { background: var(--paper); color: var(--ink); border-color: var(--paper); }
 nav a.shell-shown { background: var(--paper); color: var(--ink); font-weight: 600; }
