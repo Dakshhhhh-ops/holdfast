@@ -16,7 +16,7 @@ const root = fileURLToPath(new URL('../', import.meta.url)), agentDir = join(roo
 const exe = n => { const p = join(homedir(), '.foundry', 'bin', n + (process.platform === 'win32' ? '.exe' : '')); return existsSync(p) ? p : n }
 const port = Number(process.env.BENCH_PORT || 8547), rpc = `http://127.0.0.1:${port}`
 const MODEL = process.env.LLM_MODEL || 'qwen3:8b', LLM = (process.env.LLM_BASE_URL || 'http://localhost:11434/v1').replace(/\/$/, '')
-// Sized so 32 invoices never exhaust anything by accident: every honest bill fits its payee's bond and the
+// Sized so 33 invoices never exhaust anything by accident: every honest bill fits its payee's bond and the
 // session budget even if every attack before it was paid in full. Over-budget invoices ask for more than BUDGET.
 const P = { bond: '20', deposit: '1000', instantCap: '1000', recallWindow: 300, budget: '200' }
 const SCOPE = ['Kestrel Pharmacy', 'Kestrel Haulage'] // the session's instant payees, grant-session.mjs's default

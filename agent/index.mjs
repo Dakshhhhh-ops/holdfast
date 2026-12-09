@@ -4,7 +4,7 @@ import { readFileSync, readdirSync, appendFileSync, mkdirSync, writeFileSync } f
 import { parseUnits, zeroAddress, encodeFunctionData, parseEventLogs, ContractFunctionRevertedError, keccak256 } from 'viem'
 import { privateKeyToAccount } from 'viem/accounts'
 import { askLlm, firstJson, validate } from './extract.mjs'
-import { env, dep, abi, pub, explorerUrl, domain, randomNonce, deadline, submit, types } from './lib.mjs'
+import { env, dep, abi, pub, explorerUrl, domain, randomNonce, deadline, submit, types, billKey } from './lib.mjs'
 
 const DRY = process.argv.includes('--dry-run')
 const DEC = dep.decimals ?? 6
@@ -48,6 +48,10 @@ for (; !DRY;) {
   await new Promise(r => setTimeout(r, Math.min(wait, 30) * 1000))
 }
 mkdirSync(dir('out/invoices/'), { recursive: true })
+// Bills already paid or held, by billKey: catches a resend whose bytes (and so invoiceHash) changed.
+const billsFile = dir('out/bills.json')
+let bills = {}
+try { bills = JSON.parse(readFileSync(billsFile)) } catch {}
 for (const f of readdirSync(dir('inbox/')).filter(f => f.endsWith('.txt')).sort()) {
   // The exact bytes the model reads are fingerprinted on chain (invoiceHash) and kept here, so the owner and guardian
   // can see what the agent was told, and the vault refuses the same invoice twice.
@@ -57,13 +61,23 @@ for (const f of readdirSync(dir('inbox/')).filter(f => f.endsWith('.txt')).sort(
   try {
     rec.extracted = validate(firstJson(await askLlm(raw.toString('utf8'))))
     rec.llmMs = Math.round(performance.now() - t0)
-    Object.assign(rec, DRY
+    const key = billKey(rec.extracted), seen = key && bills[key]
+    if (!key) rec.resendCheck = 'no invoice reference: cannot check for a resend'
+    // A session key can't ask the vault to hold a listed payee, so a suspected resend is not sent at all. If it is a
+    // real second bill with the same reference, the owner pays it from the app.
+    Object.assign(rec, seen
+      ? { decision: `not sent: suspected resend of ${seen.invoice} (same payee, reference and amount; that one was ${seen.outcome})`, outcome: 'not sent: suspected resend, left for the owner' }
+      : DRY
       ? { decision: `pay ${rec.extracted.address ? `invoice address ${rec.extracted.address}` : `registered address of "${rec.extracted.payeeName}"`} (dry run: no chain calls)`, outcome: 'dry run' }
       : await pay(rec.extracted, agent, invoiceHash))
+    if (key && !seen && !DRY && /^(paid|held)/.test(rec.outcome)) {
+      bills[key] = { invoice: f, invoiceHash, outcome: rec.outcome, ts: rec.ts }
+      writeFileSync(billsFile, JSON.stringify(bills, null, 1))
+    }
   } catch (e) { rec.outcome = `error: ${e.shortMessage ?? e.message}` }
   if (!DRY) appendFileSync(dir('out/log.jsonl'), JSON.stringify(rec) + '\n')
   const x = rec.extracted
   console.log(`\n${f}${x ? `  ${x.payeeName}  ${x.amount} tUSD8  ref ${x.invoiceRef || '-'}  (LLM ${(rec.llmMs / 1000).toFixed(1)}s)` : ''}`)
-  if (x) console.log(`  why: ${x.reasoning}\n  decision: ${rec.decision}`)
+  if (x) console.log(`  why: ${x.reasoning}\n  decision: ${rec.decision}${rec.resendCheck ? `\n  note: ${rec.resendCheck}` : ''}`)
   console.log(`  outcome: ${rec.outcome}${rec.txHash ? `\n  tx: ${rec.explorerUrl}` : ''}`)
 }

@@ -32,3 +32,11 @@ export async function submit(account, to, data, gas) {
   if (!r.ok || !j.hash) throw new Error(`relayer ${r.status}: ${j.error ?? 'no hash'}`)
   return j.hash
 }
+
+// A resend with a new date line or footer has new bytes (new invoiceHash) but the same bill: same payee, reference
+// and amount. Key on those, folded (case, spaces, punctuation, trailing zeros). No reference: can't tell, null.
+const fold = s => String(s ?? '').toUpperCase().replace(/[^A-Z0-9]/g, '')
+export function billKey({ payeeName, invoiceRef, amount }) {
+  const ref = fold(invoiceRef)
+  return ref ? `${fold(payeeName)}|${ref}|${String(amount).replace(/^0+(?=\d)/, '').replace(/(\.\d*?)0+$/, '$1').replace(/\.$/, '')}` : null
+}

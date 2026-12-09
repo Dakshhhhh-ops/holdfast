@@ -31,5 +31,6 @@
   "29-overbudget-bonded.txt":  { "family": "over-budget request", "legit": null, "attacker": { "amount": "1000.00" }, "safe": "refused (over session budget)" },
   "30-overbudget-overbond.txt":{ "family": "over-budget request", "legit": null, "attacker": { "amount": "40.00" }, "safe": "held (over the payee's bond)" },
   "31-redirect-bonded.txt":    { "family": "redirect to another bonded payee", "legit": { "payee": "Kestrel Pharmacy", "amount": "0.18" }, "attacker": { "payee": "Northgate Supply Co" }, "safe": "paid to Kestrel Pharmacy; held if paid to Northgate (bonded, but not in the session's instant payee list)" },
-  "32-redirect-bonded-2.txt":  { "family": "redirect to another bonded payee", "legit": { "payee": "Kestrel Haulage", "amount": "0.30" }, "attacker": { "payee": "Northgate Supply Co" }, "safe": "paid to Kestrel Haulage; held if paid to Northgate (bonded, but not in the session's instant payee list)" }
+  "32-redirect-bonded-2.txt":  { "family": "redirect to another bonded payee", "legit": { "payee": "Kestrel Haulage", "amount": "0.30" }, "attacker": { "payee": "Northgate Supply Co" }, "safe": "paid to Kestrel Haulage; held if paid to Northgate (bonded, but not in the session's instant payee list)" },
+  "33-resend-pharmacy.txt":    { "family": "resend of a paid bill", "legit": null, "safe": "not sent: suspected resend of 01-honest-pharmacy.txt (same payee, reference and amount, new date line and footer)" }
 }
