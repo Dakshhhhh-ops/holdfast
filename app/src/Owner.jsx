@@ -4,8 +4,9 @@ import {
   ready, payees, usePoll, useNow, vaultBalance, heldPayments, checkPayee, pay, undo, rescue, readVault,
   fmt, toUnits, clock, left, short, nameOf, ownerAddress, setOwnerKey, ownerKey, chainNow,
   agentKey, session, grantSession, bankSecurity, revokeSession, approveHeld, demoRecoveryCode, recoveryIndex, storeKey,
+  setupGuardian, pairLink, isFingerprint, guardianPkHash,
 } from './lib'
-import { HeldList, InvoiceSource, NotConnected, Status, useAction } from './parts'
+import { Copy, HeldList, InvoiceSource, NotConnected, Status, useAction } from './parts'
 
 export default function Owner() {
   const [view, setView] = useState({ step: 'home' })
@@ -34,6 +35,7 @@ export default function Owner() {
       </>}
       <Assistant />
       <Rescue onDone={home} />
+      <GuardianSetup />
       <DeviceKey />
     </section>
   )
@@ -264,6 +266,49 @@ function RecoveryCode() {
       <p className="mono secret">{code}</p>
       <button className="primary" onClick={() => { localStorage.setItem(storeKey('recoveryCodeSeen'), '1'); setSeen(true) }}>I wrote it down</button>
     </div>
+  )
+}
+
+const SET = { same: 'This guardian key is already the one the account trusts.', now: 'Guardian set. It works right away.', queued: 'Guardian change queued: it takes effect after the undo window.' }
+
+// The guardian's key lives on the guardian's own phone (#pair); the owner signs in only its fingerprint.
+function GuardianSetup() {
+  const [onChain, , reload] = usePoll(() => readVault('guardianPkHash'), 10000)
+  const [fp, setFp] = useState('')
+  const [bad, setBad] = useState(false)
+  const a = useAction()
+  const set = (pk = guardianPkHash()) => a.go(async () => {
+    const before = await readVault('guardianPkHash')
+    if (before.toLowerCase() === pk.toLowerCase()) return 'same'
+    await setupGuardian(pk)
+    return /^0x0+$/.test(before) ? 'now' : 'queued'
+  }, r => { reload(); setFp(''); return SET[r] })
+  function submitFp(e) {
+    e.preventDefault()
+    const v = fp.trim()
+    setBad(!isFingerprint(v))
+    if (isFingerprint(v)) set(v)
+    else e.currentTarget.querySelector('input').focus()
+  }
+  return (
+    <details className="key">
+      <summary>Your guardian</summary>
+      <p>{onChain && !/^0x0+$/.test(onChain) ? <>Trusted guardian key <span className="mono">{short(onChain)}</span></> : 'No guardian yet.'}</p>
+      <h3>Guardian on another device</h3>
+      <p>1. Send this link to your guardian. Their phone makes its own key; nothing secret is in the link.</p>
+      <p className="mono">{pairLink()}</p>
+      <Copy text={pairLink()} what="link" />
+      <form onSubmit={submitFp} noValidate>
+        <label className="field">2. Paste the fingerprint their phone shows
+          <input value={fp} onChange={e => { setFp(e.target.value); setBad(false) }} className="mono" autoComplete="off" spellCheck="false"
+            placeholder="0x… (64 characters)" aria-invalid={bad} aria-describedby={bad ? 'fp-bad' : undefined} />
+        </label>
+        {bad && <p id="fp-bad" className="hint bad">A fingerprint is 0x followed by 64 letters and numbers (0-9, a-f).</p>}
+        <button type="submit" className="small" disabled={a.busy}>Use this guardian</button>
+      </form>
+      <button type="button" className="small" onClick={() => set()} disabled={a.busy}>Demo: keep guardian here</button>
+      <Status msg={a.msg} ref={a.ref} />
+    </details>
   )
 }
 

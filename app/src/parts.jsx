@@ -3,6 +3,14 @@ import { ready, nameOf, short, fmt, clock, left, useNow, invoiceOf, why, listen,
 import { OTHER } from './errors.js'
 import './status.css'
 
+// Copy button with a spoken result. The text it copies is on screen too, so a failed copy can be done by hand.
+export function Copy({ text, what }) {
+  const [said, setSaid] = useState('')
+  const copy = () => Promise.resolve().then(() => navigator.clipboard.writeText(text))
+    .then(() => setSaid('Copied.'), () => setSaid('Could not copy here. Select the text and copy it.'))
+  return <p><button type="button" className="small" onClick={copy}>Copy {what}</button> <span className="hint" role="status">{said}</span></p>
+}
+
 export function NotConnected() {
   if (ready) return null
   return <p className="notice">Not connected to the network yet. Add the addresses to <code>deployments.json</code>.</p>

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import Owner from './Owner'
-import Guardian from './Guardian'
+import Guardian, { Pair } from './Guardian'
 import Registry from './Registry'
 import Demo from './Demo'
 import Intro from './Intro'
@@ -8,7 +8,9 @@ import { txUrl, short, gasless, storeKey, agentLog, usePoll } from './lib'
 import { PausedBanner } from './parts'
 
 const TABS = { owner: ['My money', Owner], guardian: ['Guardian', Guardian], registry: ['Payees', Registry], demo: ['Try it', Demo] }
-const route = () => (location.hash.slice(1) in TABS ? location.hash.slice(1) : 'owner')
+// #pair?vault=…&chain=… is the guardian's pairing screen, opened from a link; it is not in the nav
+const VIEWS = { ...TABS, pair: ['Pair', Pair] }
+const route = () => { const r = location.hash.slice(1).split('?')[0]; return r in VIEWS ? r : 'owner' }
 // On a wide screen My money and Guardian sit side by side, so one screen shows the hold and the cancel
 const WIDE = matchMedia('(min-width: 1100px)')
 
@@ -44,7 +46,7 @@ export default function App() {
         </nav>
       </header>
       <PausedBanner />
-      <main id="main">{shown.map(k => { const Screen = TABS[k][1]; return <Screen key={k} /> })}</main>
+      <main id="main">{shown.map(k => { const Screen = VIEWS[k][1]; return <Screen key={k} /> })}</main>
       <Proof log={all} />
     </div>
   )

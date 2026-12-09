@@ -84,7 +84,7 @@ cd app
 npm run dev
 ```
 
-Optional `app/.env` (gitignored): `VITE_RELAYER_URL=http://localhost:8787` for gasless calls, and for the testnet demo `VITE_DEMO_OWNER_PK` / `VITE_DEMO_GUARDIAN_SEED` / `VITE_DEMO_OWNER_RECOVERY_SEED` to prefill the seeded owner key and guardian seed in a fresh browser and show the owner's recovery code once. Vite puts `VITE_*` values into the bundle, so only use these for the faucet-funded demo (beat 4 shows the owner key on screen anyway). Routes: `#owner`, `#guardian`, `#registry`, `#demo`. Open it in a phone-sized window.
+Optional `app/.env` (gitignored): `VITE_RELAYER_URL=http://localhost:8787` for gasless calls, and for the testnet demo `VITE_DEMO_OWNER_PK` / `VITE_DEMO_GUARDIAN_SEED` / `VITE_DEMO_OWNER_RECOVERY_SEED` to prefill the seeded owner key and guardian seed in a fresh browser and show the owner's recovery code once. Vite puts `VITE_*` values into the bundle, so only use these for the faucet-funded demo (beat 4 shows the owner key on screen anyway). Routes: `#owner`, `#guardian`, `#registry`, `#demo`, and `#pair` (the guardian pairs its own phone; the link is on My money, Your guardian). Open it in a phone-sized window.
 
 **`app/src/deployments.json`**
 

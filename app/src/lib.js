@@ -345,6 +345,16 @@ export function guardianSeed() {
 }
 export const setGuardianSeed = s => localStorage.setItem(storeKey('guardianSeed'), s)
 export const guardianPkHash = () => genKeypair(guardianSeed()).pkHash
+// Guardian on its own phone: keep this phone's key if it has one, else make a fresh random one (never the demo seed).
+// Only the fingerprint (pkHash) is shown; the seed stays in this browser. shortcut: a browser that already rendered the
+// Guardian screen with VITE_DEMO_GUARDIAN_SEED set keeps that demo seed; open the pair link first on a real guardian phone.
+export function pairGuardianKey() {
+  if (!isKey(localStorage.getItem(storeKey('guardianSeed')))) setGuardianSeed(generatePrivateKey())
+  return guardianPkHash()
+}
+// Link the owner sends to the guardian's phone: this vault and chain, nothing secret.
+export const pairLink = () => `${location.origin}${location.pathname}#pair?vault=${D.vault}&chain=${D.chainId}`
+export const isFingerprint = h => isKey(h) && !/^0x0+$/.test(h)
 
 // One Lamport key per action; the next key is derived from the seed so a failed attempt can be
 // retried with the exact same message (same nonce, same next key) and nothing extra leaks.
@@ -357,11 +367,11 @@ async function guardianSign(tag, message = next => readVault('guardianMessage', 
 }
 
 // Owner signs updateSettings with the guardian's key fingerprint. A first guardian is "tightening", so the vault
-// applies it at once; replacing an existing guardian waits the recall window. shortcut: the demo holds both keys in
-// this browser; on two phones the guardian would hand the owner its fingerprint (QR/link).
-export async function setupGuardian() {
+// applies it at once; replacing an existing guardian waits the recall window. `pkHash`: a fingerprint pasted from the
+// guardian's own phone (#pair); without it, the guardian key kept in this browser (demo).
+export async function setupGuardian(pkHash = guardianPkHash()) {
   const [instantCap, recallWindow, recoveryAddress] = await Promise.all(['instantCap', 'recallWindow', 'recoveryAddress'].map(f => readVault(f)))
-  const s = { instantCap, recallWindow, guardianPkHash: guardianPkHash(), recoveryAddress, nonce: freshNonce(), deadline: soon() }
+  const s = { instantCap, recallWindow, guardianPkHash: pkHash, recoveryAddress, nonce: freshNonce(), deadline: soon() }
   return run('Owner: set up guardian key', 'updateSettings', [s], await ownerSign(SETTINGS, s))
 }
 

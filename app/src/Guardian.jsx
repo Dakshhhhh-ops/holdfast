@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { isHex } from 'viem'
-import { ready, pub, vaultAlerts, waitingSessions, fmt, clock, nameOf, usePoll, useNow, heldPayments, readVault, guardianCancelAll, guardianUnfreeze, guardianPkHash, guardianSeed, setGuardianSeed, setupGuardian, recoverOwner, finishRecovery, short } from './lib'
-import { HeldList, InvoiceSource, NotConnected, Status, useAction } from './parts'
+import { ready, pub, vaultAlerts, waitingSessions, fmt, clock, nameOf, usePoll, useNow, heldPayments, readVault, guardianCancelAll, guardianUnfreeze, guardianPkHash, guardianSeed, setGuardianSeed, setupGuardian, recoverOwner, finishRecovery, short, D, pairGuardianKey } from './lib'
+import { Copy, HeldList, InvoiceSource, NotConnected, Status, useAction } from './parts'
 
 export default function Guardian() {
   const [held, , reload] = usePoll(heldPayments)
@@ -26,7 +26,10 @@ export default function Guardian() {
       <HeldList items={held} />
       <NewAssistants />
       {unset
-        ? <button className="primary" onClick={setUp} disabled={a.busy}>{a.spinning ? 'Setting up…' : 'Set up guardian'}</button>
+        ? <>
+          <p>No guardian yet. The owner sends the guardian a pairing link (My money, Your guardian), or <a href="#pair">make a guardian key on this phone</a>.</p>
+          <button className="primary" onClick={setUp} disabled={a.busy}>{a.spinning ? 'Setting up…' : 'Demo: keep guardian here'}</button>
+        </>
         : frozen
         ? <button className="primary" onClick={approveUnfreeze} disabled={a.busy}>{a.spinning ? 'Approving…' : 'Approve unfreeze'}</button>
         : <button className="danger" onClick={cancelAll} disabled={a.busy}>{a.spinning ? 'Cancelling…' : 'Cancel all & freeze'}</button>}
@@ -34,6 +37,36 @@ export default function Guardian() {
       {frozen && !unset && <Recover act={a} onDone={() => { reload(); reloadFrozen() }} />}
       <Alerts />
       <GuardianKey />
+    </section>
+  )
+}
+
+// #pair?vault=…&chain=…, opened on the guardian's own phone. The key is made and kept here; only its fingerprint
+// (the guardianPkHash the vault stores) is shown, for the owner to paste. The link carries no secret.
+export function Pair() {
+  const q = new URLSearchParams(location.hash.split('?')[1] || '')
+  const vault = q.get('vault'), chainId = q.get('chain')
+  const wrong = (vault && vault.toLowerCase() !== (D.vault || '').toLowerCase()) || (chainId && Number(chainId) !== D.chainId)
+  const pk = useMemo(() => wrong ? null : pairGuardianKey(), [wrong])
+  const [onChain] = usePoll(() => readVault('guardianPkHash'), 5000)
+  const paired = pk && onChain?.toLowerCase() === pk.toLowerCase()
+  return (
+    <section aria-labelledby="h-pair">
+      <h1 id="h-pair">Be the guardian on this phone</h1>
+      <NotConnected />
+      {wrong ? <p className="card bad" role="alert">This link is for a different account ({short(vault)}). Ask the owner for a new link.</p> : <>
+        <p className="lede">This phone made its own guardian key. The key never leaves this phone. The owner only needs its fingerprint.</p>
+        <h2 id="h-fp">Fingerprint</h2>
+        <p className="mono card" aria-labelledby="h-fp">{pk}</p>
+        <Copy text={pk} what="fingerprint" />
+        <ol>
+          <li>Send the fingerprint to the owner, or read it out to them.</li>
+          <li>The owner pastes it on their phone: My money, Your guardian.</li>
+          <li>Keep this phone. From the Guardian screen it can cancel waiting payments and freeze the account.</li>
+        </ol>
+        <p className={`hint ${paired ? 'ok' : ''}`} role="status">{paired ? 'Paired. The account trusts this phone as its guardian.' : 'Waiting for the owner to add this fingerprint.'}</p>
+        <p><a href="#guardian">Open the Guardian screen</a>. Back up this key there too: Guardian key, Show backup code.</p>
+      </>}
     </section>
   )
 }
