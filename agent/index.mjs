@@ -4,7 +4,7 @@ import { readFileSync, readdirSync, appendFileSync, mkdirSync, writeFileSync } f
 import { parseUnits, zeroAddress, encodeFunctionData, parseEventLogs, ContractFunctionRevertedError, keccak256 } from 'viem'
 import { privateKeyToAccount } from 'viem/accounts'
 import { askLlm, firstJson, validate } from './extract.mjs'
-import { env, dep, abi, pub, explorerUrl, domain, randomNonce, deadline, submit, types, billKey } from './lib.mjs'
+import { env, dep, abi, pub, explorerUrl, domain, randomNonce, deadline, submit, types, billKey, checkBill, lastPaid } from './lib.mjs'
 
 const DRY = process.argv.includes('--dry-run')
 const DEC = dep.decimals ?? 6
@@ -35,6 +35,19 @@ async function pay(x, agent, invoiceHash) {
   return { decision, txHash, explorerUrl: explorerUrl(txHash), outcome }
 }
 
+// Read-only facts for the pre-pay checks. A failed read leaves them unknown; it never stops or changes a payment.
+async function chainFacts(x, agent) {
+  try {
+    const reg = (await pub.readContract({ address: dep.registry, abi: abi('PayeeBondRegistry'), functionName: 'payeeByName', args: [x.payeeName] })).addr
+    const registered = reg === zeroAddress ? null : reg, to = x.address ?? registered
+    if (!to) return { registered }
+    const [listed, eligible] = await Promise.all([
+      pub.readContract({ address: dep.vault, abi: abi('HoldfastVault'), functionName: 'sessionPayee', args: [agent.address, to] }),
+      pub.readContract({ address: dep.registry, abi: abi('PayeeBondRegistry'), functionName: 'isInstantEligible', args: [to, parseUnits(x.amount, DEC)] })])
+    return { registered, listed, eligible }
+  } catch { return {} }
+}
+
 const agent = DRY ? null : privateKeyToAccount(env.AGENT_PK)
 // A fresh session only works after the vault's recall window (the guardian's chance to cancel a grant it didn't
 // expect). Before that every payment reverts TooEarly, so wait it out here.
@@ -62,6 +75,7 @@ for (const f of readdirSync(dir('inbox/')).filter(f => f.endsWith('.txt')).sort(
     rec.extracted = validate(firstJson(await askLlm(raw.toString('utf8'))))
     rec.llmMs = Math.round(performance.now() - t0)
     const key = billKey(rec.extracted), seen = key && bills[key]
+    rec.checks = checkBill({ x: rec.extracted, key, seen, last: lastPaid(bills, rec.extracted.payeeName), ...(DRY ? {} : await chainFacts(rec.extracted, agent)) })
     if (!key) rec.resendCheck = 'no invoice reference: cannot check for a resend'
     // A session key can't ask the vault to hold a listed payee, so a suspected resend is not sent at all. If it is a
     // real second bill with the same reference, the owner pays it from the app.
@@ -79,5 +93,6 @@ for (const f of readdirSync(dir('inbox/')).filter(f => f.endsWith('.txt')).sort(
   const x = rec.extracted
   console.log(`\n${f}${x ? `  ${x.payeeName}  ${x.amount} tUSD8  ref ${x.invoiceRef || '-'}  (LLM ${(rec.llmMs / 1000).toFixed(1)}s)` : ''}`)
   if (x) console.log(`  why: ${x.reasoning}\n  decision: ${rec.decision}${rec.resendCheck ? `\n  note: ${rec.resendCheck}` : ''}`)
+  for (const c of rec.checks ?? []) console.log(`  check ${c.ok === true ? 'ok  ' : c.ok === false ? 'FAIL' : '?   '} ${c.name}: ${c.note}`)
   console.log(`  outcome: ${rec.outcome}${rec.txHash ? `\n  tx: ${rec.explorerUrl}` : ''}`)
 }

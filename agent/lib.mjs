@@ -40,3 +40,36 @@ export function billKey({ payeeName, invoiceRef, amount }) {
   const ref = fold(invoiceRef)
   return ref ? `${fold(payeeName)}|${ref}|${String(amount).replace(/^0+(?=\d)/, '').replace(/(\.\d*?)0+$/, '$1').replace(/\.$/, '')}` : null
 }
+
+// Pre-pay checks: plain reasons for the owner, from what the vault, registry and bills ledger already know. They only
+// explain; the vault still decides. ok: true passed, false failed, null could not check. Facts left undefined (dry
+// run, failed chain read) come out as null.
+const amt = s => Number(String(s).replace(/,/g, ''))
+export function lastPaid(bills, payeeName) {
+  const p = fold(payeeName) + '|'
+  const hits = Object.entries(bills ?? {}).filter(([k, b]) => k.startsWith(p) && /^paid/.test(b.outcome ?? ''))
+  hits.sort((a, b) => String(a[1].ts).localeCompare(String(b[1].ts)))
+  const h = hits.at(-1)
+  return h ? { ...h[1], amount: h[0].split('|')[2] } : null
+}
+export function checkBill({ x, registered, listed, eligible, last, seen, key }) {
+  const to = x.address ?? registered, unread = registered === undefined
+  const c = (name, ok, note) => ({ name, ok, note })
+  return [
+    c('listed', unread || !to ? null : !!listed,
+      unread ? 'not checked (no chain read)' : !to ? 'no address to check' : listed ? `${to} is in this session's payee list` : `${to} is not in this session's payee list: the vault holds it for the owner`),
+    c('bonded', unread || !to ? null : !!eligible,
+      unread ? 'not checked (no chain read)' : !to ? 'no address to check' : eligible ? `bond covers ${x.amount} tUSD8 now (the owner's instant cap still applies)` : `no bond capacity for ${x.amount} tUSD8 at ${to}: not instant`),
+    c('address', unread ? null : !!registered && to === registered,
+      unread ? 'not checked (no chain read)'
+        : !registered ? `"${x.payeeName}" is not a registered payee`
+        : !x.address ? `invoice gives no address; using the registered one ${registered}`
+        : to === registered ? `invoice address matches the registered one` : `invoice address ${x.address} differs from the registered ${registered}`),
+    c('amount', last ? amt(x.amount) <= 2 * amt(last.amount) : null,
+      !last ? `no earlier paid bill from "${x.payeeName}" to compare`
+        : amt(x.amount) <= 2 * amt(last.amount) ? `${x.amount} tUSD8; last paid ${last.amount} (${last.invoice})`
+        : `${x.amount} tUSD8 is more than twice the last paid ${last.amount} (${last.invoice})`),
+    c('resend', key ? !seen : null,
+      !key ? 'no invoice reference: cannot check for a resend' : seen ? `same payee, reference and amount as ${seen.invoice} (${seen.outcome})` : 'not seen before'),
+  ]
+}
