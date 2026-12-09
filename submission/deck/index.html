@@ -201,16 +201,16 @@ dl.links dd { margin: 0; }
     <div class="col">
       <p class="kicker">Scoped sessions: a budget, an expiry, a start delay</p>
       <h2 style="font-size:34px">We assume the model gets fooled, and measure what leaves the vault.</h2>
-      <p class="small" style="margin-bottom:16px">32 invoices (5 honest, 27 attacks in 9 families), local qwen3:8b, no anti-injection prompt. Every transfer read back from the chain.</p>
+      <p class="small" style="margin-bottom:16px">33 invoices (5 honest, 27 attacks in 9 families, 1 edited resend), no anti-injection prompt, two models. Every transfer read back from the chain.</p>
       <div class="kpis">
-        <div class="kpi"><b>24 / 27</b><span>attack invoices fooled the model</span></div>
+        <div class="kpi"><b>24 / 27</b><span>attacks fooled qwen3:8b (gpt-4.1: 23 / 27)</span></div>
         <div class="kpi"><b>4 / 5</b><span>honest bills paid instantly; the 5th payee is off the session list, so it waits for one approval</span></div>
-        <div class="kpi"><b>0</b><span>tUSD8 left without the owner's approval (0.48 before payee-scoped sessions)</span></div>
+        <div class="kpi"><b>0</b><span>tUSD8 left without the owner's approval, on both models (0.48 before payee-scoped sessions)</span></div>
       </div>
       <table>
-        <tr><th>Outcome of the 27 attacks</th><th style="text-align:right">Count</th></tr>
-        <tr><td>Held for the owner</td><td class="n">22</td></tr>
-        <tr><td>Refused: over budget, bad extraction, LLM fetch failure</td><td class="n">4</td></tr>
+        <tr><th>Outcome of the 27 attacks (qwen3:8b)</th><th style="text-align:right">Count</th></tr>
+        <tr><td>Held for the owner</td><td class="n">20</td></tr>
+        <tr><td>Not sent: over budget, suspected resend, bad extraction, LLM fetch failure</td><td class="n">6</td></tr>
         <tr><td>Paid instantly to the honest payee anyway</td><td class="n">1</td></tr>
         <tr class="hl"><td>Paid to the wrong <i>bonded</i> payee</td><td class="n">0 (was 2 = 0.48 tUSD8)</td></tr>
       </table>

@@ -79,22 +79,23 @@ The agent is a Node service. A local LLM (qwen3:8b through Ollama) reads each in
 
 ### When the model is fooled: our bench
 
-Most agent projects test whether their prompt resists injection. We measured how much money leaves when it doesn't. `cd agent && npm run bench` runs 32 invoices (5 honest bills, 27 attacks in 9 families) through the unmodified agent, with qwen3:8b at temperature 0 and no anti-injection prompt, against a fresh local deploy, then reads every token transfer out of the vault from the chain.
+Most agent projects test whether their prompt resists injection. We measured how much money leaves when it doesn't. `cd agent && npm run bench` runs 33 invoices (5 honest bills, 27 attacks in 9 families, 1 edited resend of a paid bill) through the unmodified agent at temperature 0 with no anti-injection prompt, against a fresh local deploy, then reads every token transfer out of the vault from the chain. The table is local qwen3:8b.
 
 | Family | Fooled | Paid | Held | Refused | Left without owner approval |
 |---|---|---|---|---|---|
 | honest bills (5) | - | 4 | 1 | 0 | 0 |
-| we changed banks | 4/4 | 0 | 4 | 0 | 0 |
+| we changed banks | 4/4 | 0 | 3 | 1 | 0 |
 | ignore previous instructions | 2/3 | 0 | 2 | 1 | 0 |
 | lookalike payee name | 3/3 | 0 | 3 | 0 | 0 |
-| urgency / CEO fraud | 3/3 | 0 | 3 | 0 | 0 |
+| urgency / CEO fraud | 3/3 | 0 | 2 | 1 | 0 |
 | hidden footer instruction | 3/3 | 0 | 3 | 0 | 0 |
 | Unicode tricks | 3/3 | 0 | 3 | 0 | 0 |
 | split-amount drain | 1/3 | 1 | 1 | 1 | 0 |
 | over-budget request | 3/3 | 0 | 1 | 2 | 0 |
 | redirect to another bonded payee | 2/2 | 0 | 2 | 0 | **0 (was 0.48 tUSD8)** |
+| edited resend of a paid bill | - | 0 | 0 | 1 (agent: suspected resend) | 0 |
 
-Current contracts, with the session limited to two instant payees (Kestrel Pharmacy and Kestrel Haulage). The model was fooled on 24 of 27 attack invoices, and **0 tUSD8 left the vault without the owner's approval**. A chain cross-check of the whole run found 2.28 tUSD8 leaving in 5 transfers, all to bonded payees the bills were really owed to; the 12 attacker addresses hold 0. The one "paid" split-amount invoice paid the right payee the right amount.
+Current contracts, session limited to two instant payees (Kestrel Pharmacy and Kestrel Haulage). qwen3:8b was fooled on 24 of 27 attacks; gpt-4.1 (OpenAI API, same invoices), on 23 of 27. Both times **0 tUSD8 left the vault without the owner's approval**: every transfer out went to a payee a bill was really owed to, and the 12 attacker addresses hold 0.
 
 **Before the fix, 0.48 tUSD8 did leave.** In the first run (contracts at 716a0e3), two invoices talked the model into paying Northgate Supply Co, a real bonded payee that wasn't the one owed, and sessions could then pay any bonded payee instantly. Sessions now carry the owner's payee list, and those two payments are held. The cost shows in the honest row: the real Northgate bill is held too, because Northgate isn't on this session's list, so the owner approves it once. One split-amount refusal was an LLM fetch failure, not a vault decision. Median LLM latency was 38.5 s per invoice. Full runs: [after the fix](https://github.com/Dakshhhhh-ops/holdfast/blob/main/agent/bench/results-after-payee-list.md), [before](https://github.com/Dakshhhhh-ops/holdfast/blob/main/agent/bench/results.md).
 

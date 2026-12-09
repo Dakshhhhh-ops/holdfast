@@ -47,7 +47,7 @@ We compared the two audiences on five questions. Scores are our judgment from th
 | How often do they pay a new or changed account? | Often: new suppliers, and "we changed banks" emails are the business email compromise pattern ($3.05B, #2 loss type) | Rarely; most payments go to the same few payees |
 | Would their payees post a bond? | Plausible: a supplier that wants to be paid at once has a reason, like a merchant paying a card fee | Less likely: a pharmacy or utility has thousands of customers and no reason to bond for one channel |
 | Do they hold stablecoins today? | Some do, for cross-border supplier payments. **We have no source for how many**; question 4 of interview guide A and survey question 4 test it | Rarely, as far as we know. Also untested |
-| Fit with this hackathon's agentic-payments theme | Strong: the bill-pay assistant, scoped sessions and the injection bench (24 of 27 attack invoices fooled the model, 0 tUSD8 left without approval) are built for this case | Weak: the assistant is a nice extra, not the core |
+| Fit with this hackathon's agentic-payments theme | Strong: the bill-pay assistant, scoped sessions and the injection bench (qwen3:8b fooled on 24 of 27 attacks, gpt-4.1 on 23 of 27; 0 tUSD8 left without approval on both) are built for this case | Weak: the assistant is a nice extra, not the core |
 | Who pays? | The business, from its own budget, or the payments or accounts-payable tool it already uses | The adult child or the saver; comparable: EverSafe charges $7.49 to $26.99 a month |
 
 **Choice: small businesses first.** Business email compromise is the clearest match to what the vault blocks, a supplier bond looks like a normal merchant fee, and the assistant bench is the strongest evidence we have.
