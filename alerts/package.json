@@ -4,7 +4,7 @@
   "private": true,
   "scripts": {
     "start": "node watcher.mjs",
-    "test": "node --test watcher.test.mjs"
+    "test": "node --test format.test.mjs watcher.test.mjs"
   },
   "license": "MIT",
   "type": "module",

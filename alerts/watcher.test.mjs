@@ -86,7 +86,7 @@ test('held payment: one Telegram message with amount, payee, release time, explo
   const m = msgs('held')
   assert.equal(m.length, 1)
   assert.equal(m[0].path, `/bot${TOKEN}/sendMessage`)
-  for (const s of ['A payment of 1.25 tUSD8 is on hold', to, 'NOT on the trusted payee list', 'UTC (in 5 minutes)', `http://explorer.test/tx/${hash}`, 'http://app.test/#guardian'])
+  for (const s of ['Holdfast: 1.25 tUSD8 to unverified', to, 'NOT on the trusted payee list', '(5 minutes left)', `http://explorer.test/tx/${hash}`, 'Guardian screen: http://app.test/#guardian'])
     assert.ok(m[0].text.includes(s), `message lacks "${s}":\n${m[0].text}`)
   t.diagnostic(m[0].text)
 })
@@ -121,6 +121,23 @@ test('RPC down: keeps running and logging, alerts once when the RPC is back', as
   assert.equal(msgs('down').length, 1)
   assert.ok(msgs('down')[0].text.includes(hash))
   assert.ok(!w.out.includes(TOKEN), 'token printed')
+  w.kill()
+})
+
+test('20 payments held in one block: one message with count, total and first release', async () => {
+  const w = watcher('batch')
+  await started(w)
+  await sleep(600)
+  const to = privateKeyToAddress(generatePrivateKey())
+  await rpc('evm_setAutomine', [false])
+  for (let i = 0; i < 20; i++) await pay(to, 5_000n) // the seeded vault has about 0.13 tUSD8 left unreserved here
+  await rpc('evm_mine')
+  await rpc('evm_setAutomine', [true])
+  await waitFor(() => msgs('batch').length, 'the batch alert', 15_000)
+  await sleep(1500)
+  const m = msgs('batch')
+  assert.equal(m.length, 1)
+  assert.match(m[0].text, /^Holdfast: 20 payments to unverified 0x\w{4}…\w{4} waiting, 0.1 tUSD8 total, first leaves at \d\d:\d\d UTC on \d+ \w+ \(5 minutes left\)\n/)
   w.kill()
 })
 
