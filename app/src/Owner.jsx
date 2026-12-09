@@ -6,15 +6,22 @@ import {
   agentKey, session, grantSession, bankSecurity, revokeSession, approveHeld, demoRecoveryCode, recoveryIndex, storeKey,
   setupGuardian, pairLink, isFingerprint, guardianPkHash,
 } from './lib'
-import { Copy, HeldList, InvoiceSource, NotConnected, Status, useAction } from './parts'
+import { Copy, InvoiceSource, NotConnected, Status, useAction } from './parts'
 
 export default function Owner() {
   const [view, setView] = useState({ step: 'home' })
   const [bal, , reloadBal] = usePoll(vaultBalance)
   const [held, , reloadHeld] = usePoll(heldPayments)
   const [frozen] = usePoll(() => readVault('frozen'))
+  const [win] = usePoll(() => readVault('recallWindow'), 60000)
   const [approved, setApproved] = useState({}) // assistant payments approved here: id -> releaseAt
   const home = () => { setView({ step: 'home' }); reloadBal(); reloadHeld() }
+  const waiting = held?.reduce((t, p) => t + p.amount, 0n) ?? 0n
+  const toUndo = held?.filter(p => !p.needsApproval && !approved[p.id])
+  const [undone, setUndone] = useState(null)
+  const undoneRef = useRef(null)
+  // the undone row disappears with its button: say so here and keep keyboard focus on the page
+  const afterUndo = () => { setUndone({ tone: 'ok', text: 'Undone. The money stayed with you.' }); home(); setTimeout(() => undoneRef.current?.focus()) }
 
   if (view.step === 'pay') return <PayForm onBack={home} onDone={r => setView({ step: 'result', r })} />
   if (view.step === 'result') return <Result r={view.r} onDone={home} />
@@ -22,23 +29,58 @@ export default function Owner() {
     <section aria-labelledby="h-owner">
       <h1 id="h-owner">Your money</h1>
       <p className="balance" aria-live="polite">{fmt(bal)}</p>
+      {waiting > 0n && bal != null && <p className="muted">{fmt(bal - waiting)} free to spend. {fmt(waiting)} is waiting to go out.</p>}
+      {bal === 0n && <p className="muted">Your account is empty.</p>}
       <NotConnected />
       {frozen
         ? <p className="card frozen" role="status"><strong>Frozen: waiting for guardian.</strong> No money can go out until your guardian approves.</p>
-        : <button className="primary" onClick={() => setView({ step: 'pay' })}>Pay someone</button>}
+        : <>
+          <button className="primary" onClick={() => setView({ step: 'pay' })}>Pay someone</button>
+          {win != null && <p className="hint">Verified payees are paid at once. Anyone else waits {mins(win)} min, so you can undo it.</p>}
+        </>}
       <a className="secondary" href="#live">Watch the live demo</a>
       <RecoveryCode />
       {held?.filter(p => p.needsApproval || approved[p.id]).map(p => <AssistantAsks key={String(p.id)} p={p} onDone={home}
         releaseAt={approved[p.id]} onApproved={t => setApproved(a => ({ ...a, [p.id]: t }))} />)}
-      {held?.some(p => !p.needsApproval && !approved[p.id]) && <>
+      {toUndo && <>
         <h2>Waiting to go out</h2>
-        <HeldList items={held.filter(p => !p.needsApproval && !approved[p.id])} action={p => <UndoButton id={p.id} onDone={home} />} />
+        <Status msg={undone} ref={undoneRef} />
+        {toUndo.length ? <WaitingList items={toUndo} onDone={afterUndo} />
+          : <p className="muted">Nothing is waiting. A payment to someone you haven't verified waits here first, so you can undo it.</p>}
       </>}
       <Assistant />
       <Rescue onDone={home} />
       <GuardianSetup />
       <DeviceKey />
     </section>
+  )
+}
+
+const mins = sec => Math.round(Number(sec) / 60) || 1
+
+// Plain reason a payment waits, from what this phone already knows: is the payee in the verified list?
+const whyHeld = to => nameOf(to)
+  ? `${nameOf(to)} is verified, but this is more than can be paid instantly.`
+  : "This account isn't a verified payee."
+
+function WaitingList({ items, onDone }) {
+  const now = useNow()
+  return (
+    <ul className="held">
+      {items.map(p => {
+        const open = p.releaseAt * 1000 > now
+        return (
+          <li key={String(p.id)} className="row">
+            <div>
+              <strong>{fmt(p.amount)}</strong> to {nameOf(p.to) || <span className="mono">{short(p.to)}</span>}
+              <div className="muted">{open ? <>{left(p.releaseAt, now)} left to undo · goes out at {clock(p.releaseAt)}</> : 'The wait is over. Undo still works until it is sent.'}</div>
+              <div className="muted">Why it waits: {whyHeld(p.to)}</div>
+            </div>
+            <UndoButton id={p.id} onDone={onDone} />
+          </li>
+        )
+      })}
+    </ul>
   )
 }
 
@@ -98,7 +140,7 @@ function PayForm({ onBack, onDone }) {
         <p className={`hint ${check.instant ? 'ok' : 'wait'}`}>
           {check.instant
             ? `${name || 'This payee'} is verified. The money arrives right away.`
-            : `This payee isn't verified. The money will wait ${Math.round(check.window / 60) || 1} min so you can undo it.`}
+            : `This payee isn't verified. The money will wait ${mins(check.window)} min so you can undo it.`}
         </p>
       )}
       <button className="primary" disabled={!valid || a.busy}>{a.spinning ? 'Sending…' : `Send ${amt ? '$' + amt : ''}`}</button>
@@ -122,9 +164,10 @@ function Result({ r, onDone }) {
   } else if (r.releaseAt * 1000 > now) {
     card = (
       <div className="card wait">
-        <p className="big">This payee isn't verified. You can undo until {clock(r.releaseAt)}.</p>
+        <p className="big">{r.name ? 'This payment waits.' : "This payee isn't verified."} You can undo until {clock(r.releaseAt)}.</p>
         <p className="count" aria-hidden="true">{left(r.releaseAt, now)}</p>
-        <p>{fmt(r.amount)} to {who} is waiting.</p>
+        <p>{fmt(r.amount)} to {who} is waiting. Why: {whyHeld(r.to)}</p>
+        {!r.name && <p>Did someone rush you to pay a new account? Undo now and call them on a number you already have.</p>}
         <UndoButton id={r.id} big onDone={() => setUndone(true)} />
       </div>
     )
