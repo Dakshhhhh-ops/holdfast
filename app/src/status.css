@@ -2,3 +2,14 @@
 .status.wait { color: #4a2d00; background: var(--wait-bg); padding: 12px 14px; border-radius: 12px; }
 .status button { margin: 8px 0 0; display: block; }
 .paused-banner { margin: 0; padding: 12px 16px; background: var(--bad-bg); color: var(--bad); font-weight: 700; border-bottom: 3px solid var(--bad); }
+/* Each state has its own edge style as well as its colour and words: solid (done), double (instant), dashed (held or
+   in progress), thick (not done). Colour is never the only cue. */
+.status.ok, .status.bad, .status.pending { padding: 10px 14px; border-radius: 12px; border-left: 6px solid; }
+.status.ok { background: var(--ok-bg); color: #0f3f27; border-color: var(--ok); }
+.status.instant { border-left-style: double; border-left-width: 9px; }
+.status.held, .status.pending { border-left-style: dashed; }
+.status.held { background: var(--wait-bg); color: #4a2d00; border-color: #c99a3e; }
+.status.pending { color: inherit; border-color: currentColor; }
+.status.bad { background: var(--bad-bg); color: #5e140f; border-color: var(--bad); border-left-width: 10px; }
+.status.wait { border-left: 6px dashed #c99a3e; }
+.notice p { margin: 0; } .notice p + p { margin-top: 8px; }
