@@ -7,9 +7,10 @@ import Intro from './Intro'
 import Live from './Live'
 import { txUrl, short, gasless, storeKey, agentLog, usePoll } from './lib'
 import { PausedBanner } from './parts'
+import './shell-intro.css'
 
 const TABS = { owner: ['My money', Owner], guardian: ['Guardian', Guardian], registry: ['Payees', Registry], demo: ['Try it', Demo] }
-// #pair?vault=…&chain=… is the guardian's pairing screen, opened from a link; #live is the wallet-free drill. Neither is in the nav
+// #pair?vault=…&chain=… is the guardian's pairing screen, opened from a link. #live, the wallet-free drill, is a header link, not a tab
 const VIEWS = { ...TABS, pair: ['Pair', Pair], live: ['Live demo', Live] }
 const route = () => { const r = location.hash.slice(1).split('?')[0]; return r in VIEWS ? r : 'owner' }
 // On a wide screen My money and Guardian sit side by side, so one screen shows the hold and the cancel
@@ -33,16 +34,21 @@ export default function App() {
     status: !r.txHash ? 'failed' : /^refused/.test(r.outcome) ? 'reverted' : 'confirmed', note: r.decision,
   }))].sort((a, b) => b.t - a.t)
   const pair = wide && (tab === 'owner' || tab === 'guardian')
+  useEffect(() => { document.title = `${VIEWS[tab][0]} · Holdfast` }, [tab])
   // always a keyed list, so resizing into or out of the pair keeps the open screen's state
   const shown = pair ? ['owner', 'guardian'] : [tab]
   return (
     <div className={pair ? 'phone pair' : 'phone'}>
       <Intro />
       <header className="top">
-        <p className="mark"><span className="knot" aria-hidden="true" />Holdfast</p>
+        <div className="shell-row">
+          <p className="mark"><span className="knot" aria-hidden="true" />Holdfast</p>
+          <a className="shell-live" href="#live" aria-current={tab === 'live' ? 'page' : undefined}>Live demo<span className="sr-only">, no wallet needed</span></a>
+        </div>
         <nav aria-label="Sections">
           {Object.entries(TABS).map(([k, [label]]) => (
-            <a key={k} href={`#${k}`} aria-current={tab === k ? 'page' : undefined}>{label}</a>
+            // side by side on a wide screen, both shown tabs look open; aria-current stays on the routed one
+            <a key={k} href={`#${k}`} aria-current={tab === k ? 'page' : undefined} className={pair && shown.includes(k) ? 'shell-shown' : undefined}>{label}</a>
           ))}
         </nav>
       </header>
@@ -54,12 +60,24 @@ export default function App() {
 }
 
 function Hash({ h }) {
-  if (!h) return <span>no hash</span>
+  if (!h) return <span className="proof-none">no hash</span>
   const url = txUrl(h)
-  return url ? <a className="mono" href={url} target="_blank" rel="noreferrer">{short(h)}</a> : <span className="mono" title={h}>{short(h)}</span>
+  return url
+    ? <a className="mono" href={url} target="_blank" rel="noreferrer" aria-label={`${short(h)}, view on explorer (opens new tab)`}>{short(h)}</a>
+    : <span className="mono" title={h}>{short(h)}</span>
 }
 
-const MARK = { confirmed: '✓', reverted: '✗ refused', failed: '✗ not sent' }
+const MARK = { confirmed: '✓ done', reverted: '✗ refused', failed: '✗ not sent' }
+const time = t => t ? new Date(t).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : ''
+
+// Status first, then what happened, then the tx link: easy to scan down a column
+function Row({ e }) {
+  return <>
+    <span className={`st ${e.status}`}>{MARK[e.status]}</span>
+    <span className="proof-label">{e.label}</span>
+    <span className="proof-meta"><Hash h={e.hash} /> {e.t ? <time dateTime={new Date(e.t).toISOString()}>{time(e.t)}</time> : null}</span>
+  </>
+}
 
 function Proof({ log }) {
   const last = log[0]
@@ -67,15 +85,15 @@ function Proof({ log }) {
     <footer className="proof" aria-label="Proof on chain">
       <p className="proof-last" aria-live="polite">
         <span className="proof-tag">{gasless ? 'Proof · gasless' : 'Proof'}</span>
-        {last ? <><span className="proof-label">{last.label}</span> <Hash h={last.hash} /> <span className={`st ${last.status}`}>{MARK[last.status]}</span></> : <span className="proof-label">Transactions will appear here.</span>}
+        {last ? <Row e={last} /> : <span className="proof-label">Every transaction appears here, with a link.</span>}
       </p>
       {log.length > 1 && (
         <details>
           <summary>All {log.length} transactions</summary>
-          <ol>
+          <ol className="proof-list">
             {log.map((e, i) => (
               <li key={i}>
-                <span>{e.label}</span> <Hash h={e.hash} /> <span className={`st ${e.status}`}>{MARK[e.status]}</span>
+                <Row e={e} />
                 {e.note && <div className="muted small-note">{e.note}</div>}
               </li>
             ))}
