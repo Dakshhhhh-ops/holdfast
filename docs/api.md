@@ -324,6 +324,16 @@ function MAX_WINDOW() external view returns (uint256)
 - Who may call: Anyone (read-only).
 - Note: unbounded windows overflow releaseAt/eta and brick the vault
 
+#### `MIN_WINDOW`
+
+```solidity
+function MIN_WINDOW() external view returns (uint256)
+```
+
+- Selector: `0x52b65c4b`
+- Who may call: Anyone (read-only).
+- Note: a 0 window lets a stolen owner key queue and execute a settings change in one tx
+
 #### `nextId`
 
 ```solidity

@@ -122,7 +122,7 @@ Not deployed yet: the deployer is waiting on testnet faucet funds. The deploy is
 
 Every demo step runs today on a local chain: `scripts/local-e2e.mjs` deploys, drives the real app in Chromium and confirms 48 steps with a transaction hash each (`app/screens/e2e-results.json`, screenshots in `app/screens/`). `docker compose up --build` runs the same stack for anyone who wants to try it.
 
-The Foundry suite (85 tests on 9 Dec, including 7 invariants and 13 fuzz tests) has a test for each step, plus the Lamport, recovery and session checks. `scripts/local-e2e.mjs` clicks through the whole app on a local chain and saves a screenshot and tx hash per step (`app/screens/`).
+The Foundry suite (89 tests on 9 Dec, including 7 invariants and 13 fuzz tests) has a test for each step, plus the Lamport, recovery and session checks. `scripts/local-e2e.mjs` clicks through the whole app on a local chain and saves a screenshot and tx hash per step (`app/screens/`).
 
 ### Judging criteria: where to look
 

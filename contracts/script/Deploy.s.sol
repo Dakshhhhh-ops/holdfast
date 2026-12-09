@@ -28,8 +28,8 @@ contract Deploy is Script {
         PayeeBondRegistry registry = new PayeeBondRegistry(
             IERC20(tusd8),
             arbiter,
-            vm.envOr("ROTATION_DELAY", uint256(120)),
-            vm.envOr("UNBOND_LOCK", uint256(300)),
+            vm.envOr("ROTATION_DELAY", uint256(1 days)),
+            vm.envOr("UNBOND_LOCK", uint256(30 days)), // must be >= CAP_WINDOW
             vm.envOr("CAP_WINDOW", uint256(30 days)),
             IERC8004Identity(identity)
         );

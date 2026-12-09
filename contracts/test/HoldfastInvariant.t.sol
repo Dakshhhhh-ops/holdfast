@@ -526,7 +526,7 @@ contract HoldfastInvariantTest is StdInvariant, Test {
         vm.warp(1_800_000_000);
         address owner = makeAddr("owner-0");
         token = new TrackedTUSD8();
-        registry = new PayeeBondRegistry(token, makeAddr("arbiter"), 120, 300, 30 days, IERC8004Identity(address(0)));
+        registry = new PayeeBondRegistry(token, makeAddr("arbiter"), 120, 30 days, 30 days, IERC8004Identity(address(0)));
         HoldfastFactory factory = new HoldfastFactory(token, registry);
         vm.prank(owner);
         vault = HoldfastVault(

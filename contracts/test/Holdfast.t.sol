@@ -39,7 +39,7 @@ contract HoldfastTest is Test {
         owner = vm.addr(ownerPk);
         token = new MockTUSD8();
         identity = new MockIdentity8004();
-        registry = new PayeeBondRegistry(token, arbiter, 120, 300, 30 days, IERC8004Identity(address(identity)));
+        registry = new PayeeBondRegistry(token, arbiter, 120, 30 days, 30 days, IERC8004Identity(address(identity)));
         factory = new HoldfastFactory(token, registry);
         vm.prank(owner);
         vault = HoldfastVault(factory.createVault(owner, 1000 * U, 600, LamportKey.pkHash(G0), recovery, keccak256(abi.encodePacked(S0))));
@@ -278,7 +278,7 @@ contract HoldfastTest is Test {
         vm.prank(pharmacy);
         vm.expectRevert(PayeeBondRegistry.TooEarly.selector);
         registry.completeUnbond();
-        vm.warp(block.timestamp + 300);
+        vm.warp(block.timestamp + 30 days);
         vm.prank(pharmacy);
         registry.completeUnbond();
         assertEq(token.balanceOf(pharmacy), 500 * U);
@@ -397,6 +397,27 @@ contract HoldfastTest is Test {
         vm.prank(owner);
         vm.expectRevert(HoldfastVault.BadParams.selector);
         factory.createVault(owner, 0, 90 days + 1, bytes32(0), recovery, bytes32(0));
+    }
+
+    /// A stolen owner key can't make settings changes land in the same transaction: the window has a floor.
+    function test_RecallWindowBelowMinimumRefused() public {
+        vm.prank(owner);
+        vm.expectRevert(HoldfastVault.BadParams.selector);
+        factory.createVault(owner, 0, 59, bytes32(0), recovery, bytes32(0));
+        uint256 cap = vault.instantCap();
+        bytes32 pk = vault.guardianPkHash();
+        vm.expectRevert(HoldfastVault.BadParams.selector);
+        this.settingsExt(cap, 0, pk);
+    }
+
+    function settingsExt(uint256 cap, uint256 window, bytes32 pkHash) external {
+        _settings(cap, window, pkHash);
+    }
+
+    /// The bond can't be withdrawn while instant payments it backs still count in the capacity window.
+    function test_UnbondLockShorterThanWindowRefused() public {
+        vm.expectRevert(bytes("unbond lock"));
+        new PayeeBondRegistry(token, arbiter, 120, 30 days - 1, 30 days, IERC8004Identity(address(0)));
     }
 
     // ---------- signatures ----------

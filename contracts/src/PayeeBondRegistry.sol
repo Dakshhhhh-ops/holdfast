@@ -91,6 +91,7 @@ contract PayeeBondRegistry is Ownable {
         IERC8004Identity identity_
     ) Ownable(msg.sender) {
         require(window_ >= BUCKETS, "window");
+        require(unbondLock_ >= window_, "unbond lock"); // the bond must outlive the window its instant payments count in, or it leaves before a slash
         token = token_;
         arbiter = arbiter_;
         rotationDelay = rotationDelay_;

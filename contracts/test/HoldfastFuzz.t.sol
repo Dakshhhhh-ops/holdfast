@@ -35,7 +35,7 @@ contract HoldfastFuzzTest is Test {
         vm.warp(T0);
         agent = vm.addr(AGENT_PK);
         token = new MockTUSD8();
-        registry = new PayeeBondRegistry(token, makeAddr("arbiter"), 120, 300, 30 days, IERC8004Identity(address(0)));
+        registry = new PayeeBondRegistry(token, makeAddr("arbiter"), 120, 30 days, 30 days, IERC8004Identity(address(0)));
         factory = new HoldfastFactory(token, registry);
         vault = _vault(1000 * U, 600);
         _register(pharmacy, "Kestrel Pharmacy", 500 * U);
@@ -144,7 +144,7 @@ contract HoldfastFuzzTest is Test {
 
     /// A held payment releases at exactly t0 + window, never one second earlier.
     function testFuzz_RecallWindowEdge(uint256 window, uint256 dt) public {
-        window = bound(window, 0, 90 days);
+        window = bound(window, 60, 90 days); // MIN_WINDOW
         dt = bound(dt, 0, window + 2);
         HoldfastVault v = _vault(1000 * U, window);
         uint256 id = _pay(v, scammer, 10 * U);
@@ -166,7 +166,7 @@ contract HoldfastFuzzTest is Test {
 
     /// An agent hold never releases until approved; after approval it waits a full window from the approval time.
     function testFuzz_ApprovedAgentHoldWindowEdge(uint256 window, uint256 delay) public {
-        window = bound(window, 1, 90 days);
+        window = bound(window, 60, 90 days);
         delay = bound(delay, 0, 60 days);
         HoldfastVault v = _vault(1000 * U, window);
         _grant(v, 100 * U, T0 + window + 1);
@@ -193,7 +193,7 @@ contract HoldfastFuzzTest is Test {
 
     /// A session pays only in [grant + window, expiry]: TooEarly before, SessionExpired after (expiry checked first).
     function testFuzz_SessionStartAndExpiryEdges(uint256 window, uint256 life, uint256 dt) public {
-        window = bound(window, 0, 30 days);
+        window = bound(window, 60, 30 days);
         life = bound(life, 1, 60 days);
         dt = bound(dt, 0, life + window + 2);
         HoldfastVault v = _vault(1000 * U, window);
@@ -210,7 +210,7 @@ contract HoldfastFuzzTest is Test {
     }
 
     function testFuzz_SessionStartExactSecond(uint256 window) public {
-        window = bound(window, 1, 30 days);
+        window = bound(window, 60, 30 days);
         HoldfastVault v = _vault(1000 * U, window);
         _grant(v, 100 * U, T0 + window + 1);
         vm.warp(T0 + window - 1);
@@ -247,7 +247,7 @@ contract HoldfastFuzzTest is Test {
     // ---------- queued changes ----------
 
     function testFuzz_SettingsLooseningEtaEdge(uint256 window, uint256 dt) public {
-        window = bound(window, 1, 90 days);
+        window = bound(window, 60, 90 days);
         dt = bound(dt, 0, window + 2);
         HoldfastVault v = _vault(1000 * U, window);
         vm.prank(owner);
@@ -269,7 +269,7 @@ contract HoldfastFuzzTest is Test {
     }
 
     function testFuzz_RecoveryEtaEdge(uint256 window, uint256 dt) public {
-        window = bound(window, 1, 90 days);
+        window = bound(window, 60, 90 days);
         dt = bound(dt, 0, window + 2);
         HoldfastVault v = _vault(1000 * U, window);
         _cancelAll(v); // freezes, guardian key -> G1

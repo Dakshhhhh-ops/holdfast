@@ -24,7 +24,7 @@ holdfast/
 - `normalize(string) -> bytes32`: lowercase ASCII, map lookalikes 0->o, 1->l, 3->e, 5->s, 7->t, @->a, $->s, | ->l, strip spaces/'-'/'.'/'_', then keccak. (Shortcut: ASCII only; full Unicode confusables = roadmap.)
 - `instantCapacity(address payee) -> uint256` = bond - sum of instant inflow in the trailing 30 days (bucket by day; 30 daily buckets ring buffer). Vault calls `recordInstant(payee, amount)` (only authorized vaults; registry owner calls `setVault(addr,bool)`).
 - `requestRotation(address newAddr)` called by current payee address (old key signs by being msg.sender) → pending with `eta = now + ROTATION_DELAY`. `executeRotation()` after eta. `flagRotation(payee)` by arbiter cancels it. Event `RotationRequested(name, old, new, eta)` public.
-- `requestUnbond()` → unbond after `UNBOND_LOCK` (30 days); payee is no longer instant-eligible from the moment of request.
+- `requestUnbond()` → unbond after `UNBOND_LOCK` (30 days; the constructor refuses a lock shorter than the capacity window); payee is no longer instant-eligible from the moment of request.
 - `slash(address payee, address to, uint256 amount)` — arbiter only. Event `Slashed`.
 - `setCustodial(payee,bool)` arbiter-only; custodial payees get NO instant lane.
 - `isInstantEligible(payee, amount) view -> bool` = registered && !unbonding && !custodial && amount <= instantCapacity.
@@ -39,7 +39,7 @@ holdfast/
   - else → create pending {to, amount, releaseAt = now + recallWindow}, event `Held(id, to, amount, releaseAt)`.
 - `release(id)` anyone after releaseAt (if not cancelled, not frozen) → transfer, event `Released`.
 - `recall(id)` owner via EIP-712 `Recall(id, nonce)` or direct msg.sender==owner → cancel, funds stay in vault, event `Recalled`.
-- Settings: `instantCap`, `recallWindow`, `guardianPkHash`. Tightening (lower cap, longer window) applies immediately and drops any pending change; loosening goes into a pending settings change with `eta = now + recallWindow`. EIP-712 `Settings(...)` signed by owner.
+- Settings: `instantCap`, `recallWindow` (60 s to 90 days), `guardianPkHash`. Tightening (lower cap, longer window) applies immediately and drops any pending change; loosening goes into a pending settings change with `eta = now + recallWindow`. EIP-712 `Settings(...)` signed by owner.
 - Guardian (Lamport, quantum-safe), cancel-only:
   - `guardianCancelAll(bytes32[256] sig, bytes32[256] otherHalves, bytes32 nextPkHash)`:
     message `m = keccak256(abi.encode(address(this), guardianNonce, "CANCEL_ALL", nextPkHash))`.

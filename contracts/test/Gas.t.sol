@@ -30,7 +30,7 @@ contract GasTest is Test {
         owner = vm.addr(ownerPk);
         token = new MockTUSD8();
         registry = new PayeeBondRegistry(
-            token, makeAddr("arbiter"), 120, 300, 30 days, IERC8004Identity(address(new MockIdentity8004()))
+            token, makeAddr("arbiter"), 120, 30 days, 30 days, IERC8004Identity(address(new MockIdentity8004()))
         );
         HoldfastFactory factory = new HoldfastFactory(token, registry);
         vm.prank(owner);

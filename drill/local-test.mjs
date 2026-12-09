@@ -62,7 +62,7 @@ fs_permissions = [{ access = "read-write", path = "./deployments.anvil.json" }]
 
   // 3. drill setup + server (all config via env, so drill/.env is not read for anything that matters)
   const denv = { ...process.env, DRILL_OWNER_PK: K.DRILL_OWNER_PK, DRILL_AGENT_PK: K.DRILL_AGENT_PK, DRILL_RELAYER_PK: K.DRILL_RELAYER_PK, DRILL_GUARDIAN_SEED: K.DRILL_GUARDIAN_SEED,
-    RPC_URL: RPC, CHAIN_ID: '31337', EXPLORER_URL: '', DEPLOYMENTS: deployments, ABI_DIR: abiDir, DRILL_STATE: join(tmp, 'state.json'), DRILL_RECALL_WINDOW: '10', PORT: String(PORT) }
+    RPC_URL: RPC, CHAIN_ID: '31337', EXPLORER_URL: '', DEPLOYMENTS: deployments, ABI_DIR: abiDir, DRILL_STATE: join(tmp, 'state.json'), DRILL_RECALL_WINDOW: '60', PORT: String(PORT) }
   console.log('\n$ node setup.mjs')
   execFileSync(process.execPath, ['setup.mjs'], { cwd: DRILL, env: denv, stdio: 'inherit' })
   const srv = start(process.execPath, ['server.mjs'], { cwd: DRILL, env: denv })

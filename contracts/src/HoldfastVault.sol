@@ -100,6 +100,7 @@ contract HoldfastVault is EIP712, ReentrancyGuard {
     bytes32 public constant APPROVE_TYPEHASH = keccak256("Approve(uint256 id,uint256 nonce)");
     uint256 public constant PERIOD = 30 days;
     uint256 public constant MAX_WINDOW = 90 days; // unbounded windows overflow releaseAt/eta and brick the vault
+    uint256 public constant MIN_WINDOW = 60; // a 0 window lets a stolen owner key queue and execute a settings change in one tx
     uint256 public constant MAX_SESSION_PAYEES = 16;
 
     address public owner; // replaced only by recoverOwner + executeRecovery
@@ -188,7 +189,7 @@ contract HoldfastVault is EIP712, ReentrancyGuard {
         address recoveryAddress_,
         bytes32 ownerRecoveryHash_
     ) EIP712("Holdfast", "1") {
-        if (recoveryAddress_ == address(0) || recallWindow_ > MAX_WINDOW) revert BadParams();
+        if (recoveryAddress_ == address(0) || recallWindow_ < MIN_WINDOW || recallWindow_ > MAX_WINDOW) revert BadParams();
         owner = owner_;
         token = token_;
         registry = registry_;
@@ -331,7 +332,7 @@ contract HoldfastVault is EIP712, ReentrancyGuard {
             sig
         );
         if (frozen) revert Frozen();
-        if (s.recoveryAddress == address(0) || s.recallWindow > MAX_WINDOW) revert BadParams();
+        if (s.recoveryAddress == address(0) || s.recallWindow < MIN_WINDOW || s.recallWindow > MAX_WINDOW) revert BadParams();
         bool tightening = s.instantCap <= instantCap && s.recallWindow >= recallWindow
             && s.recoveryAddress == recoveryAddress
             && (s.guardianPkHash == guardianPkHash || (guardianPkHash == 0 && s.guardianPkHash != 0));

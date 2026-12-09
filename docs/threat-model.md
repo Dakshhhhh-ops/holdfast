@@ -45,8 +45,9 @@ The arbiter decides slashes, flags rotations and marks custodial payees. On test
 
 ## Settings bounds
 
-- `recallWindow` is capped at 90 days, at creation and in every settings change. Without a cap, a huge window overflows `releaseAt` and bricks the vault.
-- A first guardian counts as tightening and applies at once. Changing an existing guardian, raising the cap, shortening the window or changing the recovery address is loosening and waits one recall window.
+- `recallWindow` is between 60 seconds and 90 days, at creation and in every settings change. Without a cap, a huge window overflows `releaseAt` and bricks the vault. Without a floor, a vault made with a 0 window would let a stolen owner key queue a new recovery address, execute it and `rescue()` to itself in one transaction, before the guardian sees a block.
+- The registry refuses an `unbondLock` shorter than the capacity window (30 days), so a bonded scammer can't take payments and pull the bond before the arbiter can slash it. Deploy defaults are a 30-day unbond lock and a 1-day rotation delay.
+- A first guardian counts as tightening and applies at once. So on a vault made without a guardian, a stolen owner key can install its own; funds can still only leave through held payments or `rescue()` to the preset recovery address. Changing an existing guardian, raising the cap, shortening the window or changing the recovery address is loosening and waits one recall window.
 - A tightening change also drops any queued change. A queued change stores all four settings as they were when it was signed, so without this it would undo a later tightening when it ran: a raise queued before the first guardian was added would set the guardian back to none. Test: `test_TighteningDropsStaleQueuedSettings`.
 
 ## Recovery address and test money

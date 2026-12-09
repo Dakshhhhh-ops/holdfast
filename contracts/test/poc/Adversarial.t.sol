@@ -30,7 +30,7 @@ contract AdversarialPoC is Test {
         vm.warp(1_800_000_000);
         owner = vm.addr(ownerPk);
         token = new MockTUSD8();
-        registry = new PayeeBondRegistry(token, arbiter, 120, 300, 30 days, IERC8004Identity(address(0)));
+        registry = new PayeeBondRegistry(token, arbiter, 120, 30 days, 30 days, IERC8004Identity(address(0)));
         factory = new HoldfastFactory(token, registry);
         vm.prank(owner);
         vault = HoldfastVault(factory.createVault(owner, 1000 * U, 600, LamportKey.pkHash(G0), recovery, bytes32(0)));
@@ -143,9 +143,9 @@ contract AdversarialPoC is Test {
         address atk = vm.addr(0xBAD);
         vm.prank(atk);
         vm.expectRevert(HoldfastFactory.NotOwner.selector);
-        factory.createVault(owner, 0, 1, bytes32(0), atk, bytes32(0));
+        factory.createVault(owner, 0, 60, bytes32(0), atk, bytes32(0));
         vm.prank(atk);
-        HoldfastVault v = HoldfastVault(factory.createVault(atk, 0, 1, bytes32(0), atk, bytes32(0)));
+        HoldfastVault v = HoldfastVault(factory.createVault(atk, 0, 60, bytes32(0), atk, bytes32(0)));
         assertTrue(factory.isVault(address(v)));
         assertFalse(registry.vaults(address(v)));
     }
