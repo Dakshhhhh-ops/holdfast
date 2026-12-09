@@ -13,7 +13,10 @@ export function Copy({ text, what }) {
 
 export function NotConnected() {
   if (ready) return null
-  return <p className="notice">Not connected to the network yet. Add the addresses to <code>deployments.json</code>.</p>
+  return <div className="notice" role="note">
+    <p><strong>Not connected to a Holdfast network yet.</strong> Nothing can be sent or shown here, and no money has moved.</p>
+    <p>If someone gave you a link to try Holdfast, open that link instead. If you run this app yourself: deploy the contracts, run <code>node scripts/deployments.mjs</code> to fill <code>app/src/deployments.json</code>, then reload this page.</p>
+  </div>
 }
 
 // Held payments with a live countdown; `action` renders the per-row button (Owner: Undo).
@@ -55,9 +58,16 @@ export function InvoiceSource({ id, hash }) {
 }
 
 // Result of an action. Focusable (tabIndex -1) so useAction can move the keyboard and screen reader to it; a stuck
-// send shows its Try again / Check again button inside.
+// send shows its Try again / Check again button inside. A failed or stuck result starts with a word label, so the state
+// never rests on colour alone; done texts already start with their state (Held, Paid instantly, Refused...).
+const LABEL = { bad: 'Not done.', wait: 'Not finished yet.' }
+const kind = m => !m?.text ? '' : !m.tone ? 'pending' : m.tone !== 'ok' ? m.tone
+  : /^Held/.test(m.text) ? 'ok held' : /^Paid instantly/.test(m.text) ? 'ok instant' : /^Refused/.test(m.text) ? 'ok refused' : 'ok'
+
 export function Status({ msg, ref }) {
-  return <p ref={ref} tabIndex={-1} className={`status ${msg?.tone || ''}`} role="status" aria-live="polite">
+  const k = kind(msg)
+  return <p ref={ref} tabIndex={-1} className={`status ${k}`} role="status" aria-live="polite">
+    {LABEL[msg?.tone] && <><strong>{LABEL[msg.tone]}</strong> </>}
     {msg?.text || ''}
     {msg?.again && <> <button type="button" className="small" onClick={msg.again}>{msg.hash ? 'Check again' : 'Try again'}</button></>}
   </p>
