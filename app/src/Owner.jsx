@@ -26,6 +26,7 @@ export default function Owner() {
       {frozen
         ? <p className="card frozen" role="status"><strong>Frozen: waiting for guardian.</strong> No money can go out until your guardian approves.</p>
         : <button className="primary" onClick={() => setView({ step: 'pay' })}>Pay someone</button>}
+      <a className="secondary" href="#live">Watch the live demo</a>
       <RecoveryCode />
       {held?.filter(p => p.needsApproval || approved[p.id]).map(p => <AssistantAsks key={String(p.id)} p={p} onDone={home}
         releaseAt={approved[p.id]} onApproved={t => setApproved(a => ({ ...a, [p.id]: t }))} />)}

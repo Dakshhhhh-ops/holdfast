@@ -136,3 +136,15 @@ details.key .small { margin: 6px 0 12px; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
 }
+
+/* #live: the public Q-Day drill */
+a.secondary { box-sizing: border-box; min-height: 52px; padding: 12px 18px; border: 2px solid var(--brand); border-radius: 14px; text-align: center; text-decoration: none; }
+.live-step h2 { margin: 6px 0 4px; font-size: 1.15rem; }
+.live-step p { margin: 4px 0; }
+.badge.pending { background: #eef2f4; color: var(--muted); }
+.badge.sending { background: var(--wait-bg); color: var(--wait); }
+.badge.done, .badge.reverted { background: var(--ok-bg); color: var(--ok); }
+.badge.failed { background: var(--bad-bg); color: var(--bad); }
+.live-step.done, .live-step.reverted { border-color: var(--ok); }
+.live-step.failed { border-color: var(--bad); }
+a.plain { box-sizing: border-box; padding: 12px 0; text-align: center; }

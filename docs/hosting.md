@@ -49,7 +49,10 @@ Point the app at the relayer. This is a repository **variable**, not a secret, b
 
 ```sh
 gh variable set VITE_RELAYER_URL --repo Dakshhhhh-ops/holdfast --body "https://holdfast-relayer.onrender.com"
+gh variable set VITE_DRILL_URL --repo Dakshhhhh-ops/holdfast --body "https://holdfast-drill.onrender.com"
 ```
+
+`VITE_DRILL_URL` powers the `#live` page ("Watch the live demo"). Without it the page links to the recorded local run instead. The drill allows any origin by default (`CORS_ORIGIN` unset), so the Pages site can call it.
 
 (Browser: Settings → Secrets and variables → Actions → Variables → New repository variable.)
 
@@ -62,7 +65,7 @@ gh run watch --repo Dakshhhhh-ops/holdfast
 
 The variable is read at build time, so after changing it, run the workflow again.
 
-Open https://dakshhhhh-ops.github.io/holdfast/ . Tabs are hash routes: `#owner`, `#guardian`, `#registry`, `#demo`.
+Open https://dakshhhhh-ops.github.io/holdfast/ . Tabs are hash routes: `#owner`, `#guardian`, `#registry`, `#demo`. The live demo is `#live`.
 
 ## Notes
 

@@ -25,6 +25,7 @@ export default function Intro() {
       <p id="intro-p">{CARDS[i][1]}</p>
       <button className="primary" onClick={last ? close : () => setI(i + 1)}>{last ? 'Start' : 'Next'}</button>
       {!last && <button className="plain" onClick={close}>Skip</button>}
+      {last && <a className="plain" href="#live" onClick={close}>Or watch the live demo, no wallet needed</a>}
     </dialog>
   )
 }

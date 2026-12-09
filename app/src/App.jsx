@@ -4,12 +4,13 @@ import Guardian, { Pair } from './Guardian'
 import Registry from './Registry'
 import Demo from './Demo'
 import Intro from './Intro'
+import Live from './Live'
 import { txUrl, short, gasless, storeKey, agentLog, usePoll } from './lib'
 import { PausedBanner } from './parts'
 
 const TABS = { owner: ['My money', Owner], guardian: ['Guardian', Guardian], registry: ['Payees', Registry], demo: ['Try it', Demo] }
-// #pair?vault=…&chain=… is the guardian's pairing screen, opened from a link; it is not in the nav
-const VIEWS = { ...TABS, pair: ['Pair', Pair] }
+// #pair?vault=…&chain=… is the guardian's pairing screen, opened from a link; #live is the wallet-free drill. Neither is in the nav
+const VIEWS = { ...TABS, pair: ['Pair', Pair], live: ['Live demo', Live] }
 const route = () => { const r = location.hash.slice(1).split('?')[0]; return r in VIEWS ? r : 'owner' }
 // On a wide screen My money and Guardian sit side by side, so one screen shows the hold and the cancel
 const WIDE = matchMedia('(min-width: 1100px)')

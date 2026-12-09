@@ -37,6 +37,7 @@ jobs:
       - run: npx vite build --base /holdfast/
         env:
           VITE_RELAYER_URL: ${{ vars.VITE_RELAYER_URL }}
+          VITE_DRILL_URL: ${{ vars.VITE_DRILL_URL }}
       - uses: actions/upload-pages-artifact@v3
         with:
           path: app/dist

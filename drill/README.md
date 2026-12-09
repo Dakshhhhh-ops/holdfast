@@ -2,6 +2,7 @@
 
 A small public service that lets anyone run Holdfast's Q-Day scenario on chain with one click and no wallet.
 The demo keys live on the server; the browser only ever gets transaction hashes and explorer links.
+The app's `#live` page ("Watch the live demo") calls it when the app is built with `VITE_DRILL_URL`, and fills in each step from the stream as it happens.
 
 One drill, on a dedicated drill vault:
 
