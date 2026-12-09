@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { short } from './lib'
+import { short, chain } from './lib'
 
 // Public Q-Day drill service (drill/server.mjs). Unset: the page explains and links to the recorded local run.
 const DRILL = (import.meta.env.VITE_DRILL_URL || '').replace(/\/$/, '')
@@ -148,7 +148,7 @@ export default function Live() {
   return (
     <section aria-labelledby="h-live">
       <h1 id="h-live">Live demo</h1>
-      <p className="lede">No wallet, no funds: a real attack on a demo vault on Aevum testnet, stopped by one guardian signature.</p>
+      <p className="lede">No wallet, no funds: a real attack on a demo vault on {chain.name}, stopped by one guardian signature.</p>
       {!DRILL ? (
         <p className="notice">The live demo goes up once the testnet deploy is done. Until then, see the <a href={PROOF} target="_blank" rel="noreferrer">recorded local run</a> with every transaction hash.</p>
       ) : <>

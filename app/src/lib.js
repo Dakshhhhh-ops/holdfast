@@ -28,7 +28,7 @@ export const gasless = !!RELAYER
 const DEC = D.decimals ?? 6
 
 export const chain = defineChain({
-  id: D.chainId || 1, name: 'Aevum testnet',
+  id: D.chainId || 1, name: D.chainId === 44005 ? 'Aevum testnet' : 'a local test chain',
   nativeCurrency: { name: 'Ether', symbol: 'ETH', decimals: 18 },
   rpcUrls: { default: { http: [D.rpc || 'http://127.0.0.1:8545'] } },
 })
