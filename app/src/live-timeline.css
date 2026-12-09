@@ -1,0 +1,29 @@
+/* #live: the drill as a vertical timeline, mobile first */
+.live-money { display: grid; gap: 10px; margin: 0 0 14px; }
+.live-money div { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+.live-money dt { font-weight: 600; }
+.live-money dd { margin: 0; font-variant-numeric: tabular-nums; font-weight: 700; }
+.live-money div:first-child dd { font-size: 1.6rem; }
+.live-money dd.zero { color: var(--ok); }
+.live-money dd.lost { color: var(--bad); }
+.live-money dd.unknown { color: var(--muted); font-size: 1rem; font-weight: 600; }
+
+.live-wait progress { width: 100%; height: 12px; accent-color: var(--wait); }
+.live-wait p { margin: 0 0 8px; }
+
+.live-steps { position: relative; padding-left: 28px; }
+.live-steps::before { content: ''; position: absolute; left: 9px; top: 8px; bottom: 8px; width: 2px; background: var(--line); }
+.live-steps .live-step { position: relative; }
+.live-steps .live-step::before { content: ''; position: absolute; left: -26px; top: 22px; width: 16px; height: 16px; border-radius: 50%; background: var(--card); border: 2px solid var(--line); box-sizing: border-box; }
+.live-step.done::before, .live-step.reverted::before { background: var(--ok); border-color: var(--ok); }
+.live-step.failed::before { background: var(--bad); border-color: var(--bad); }
+.live-step.sending::before { border-color: var(--wait); border-width: 4px; }
+.live-step.sending { border-color: var(--wait); }
+.live-step.done, .live-step.reverted, .live-step.failed { animation: live-in .3s ease-out; }
+@keyframes live-in { from { transform: translateY(4px); } to { transform: none; } }
+
+.live-end { font-size: 1.1rem; }
+.live-end:focus { outline: 3px solid var(--ok); outline-offset: 3px; }
+
+@media (min-width: 640px) { .live-money { grid-template-columns: repeat(3, 1fr); } .live-money div { flex-direction: column; } }
+@media (prefers-reduced-motion: reduce) { .live-step { animation: none !important; } }
