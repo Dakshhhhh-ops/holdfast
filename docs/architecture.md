@@ -37,7 +37,7 @@ Keeps the list of payees that can receive instant payments, and limits how much 
 | `executeRotation()` | current payee address | Completes it after `eta` and clears any ERC-8004 link. |
 | `flagRotation(payee)` | arbiter | Cancels a pending rotation. |
 | `requestUnbond()` / `completeUnbond()` | payee | Instant eligibility ends at request; bond returns after `unbondLock`. |
-| `slash(payee, to, amount)` | arbiter | Sends part of the bond to a victim. |
+| `slash(payee, vault, amount)` | arbiter | Refunds a vault from the bond, up to what that vault paid the payee instantly (`paidBy`). |
 | `setCustodial(payee, bool)` | arbiter | Custodial payees never get the instant lane. |
 | `setVault(vault, bool)` | registry owner | Allows a vault to call `recordInstant`. The relayer reads the same list. |
 | `linkAgent(agentId)` | payee | Links the payee to an ERC-8004 agent in QDay's registry. Only works if that agent's `agentWallet` is the caller. |
@@ -81,14 +81,14 @@ One per user. Holds the user's tUSD8 and decides, per payment, whether to pay no
 - `rescue(nonce, deadline, sig)`: owner, any time, including while frozen. Sends the whole balance to `recoveryAddress` and nothing else. Bumps `cancelEpoch`, so pending payments and agent sessions die with it.
 - `deposit(amount)`: pulls tUSD8 from the sender.
 
-**Owner cap.** `instantCap` counts per fixed 30-day period (`block.timestamp / 30 days`), not a trailing window. That keeps it to two storage words, but it means the cap can be spent twice in quick succession across a period boundary. It's listed as a known limit in the threat model.
+**Owner cap.** `instantCap` counts a trailing window: a ring of 11 buckets of 3 days each, where a bucket counts while it is at most 10 buckets old. Any 30-day span sees all of its spend, so the cap can't be spent twice across an edge; spend leaves the count after 30 to 33 days. Reading the ring costs about 24k gas per instant payment, and it is read only after the cheap checks pass, so held payments don't pay for it.
 
 **Storage**
 
 - `owner`, `token`, `registry` (immutable)
 - `nonceUsed[nonce]` (owner and session messages use random nonces), `guardianNonce`
 - `instantCap`, `recallWindow`, `guardianPkHash`, `recoveryAddress`, `frozen`
-- `spentPeriod`, `spentInPeriod`
+- `_spent[11]` (amount and bucket number per slot); `instantSpent()` returns the current total
 - `cancelEpoch`
 - `held`: total reserved by live held payments, so a new payment can't promise money that's already promised
 - `_pending[id]`: `{to, amount, releaseAt, status, epoch}`, plus `needsApproval` and the session key for agent payments; live ids per epoch for `pendingIds()`
@@ -161,6 +161,8 @@ A Lamport signature only relies on the hash function being hard to invert. The b
 - On chain we store only `guardianPkHash = keccak256(pk[0][0] ‖ pk[0][1] ‖ pk[1][0] ‖ ... ‖ pk[255][1])`, one 32-byte word.
 
 The app derives the guardian's keys in the browser and keeps them on the guardian's phone.
+
+Pairing a guardian on its own phone: the owner's My money screen (Your guardian) shows a link, `#pair?vault=<vault>&chain=<chainId>`, with nothing secret in it. On the guardian's phone that screen checks the vault and chain match the app's deployment, makes a fresh random seed in that browser's storage, and shows only `guardianPkHash`. The owner pastes it (checked as `0x` plus 64 hex characters) and signs `updateSettings` with it, the same call the demo uses: a first guardian applies at once, a change waits the recall window. The Guardian screen on that phone then signs cancel-all and recovery with its own key. The demo's "keep guardian here" option still holds both keys in one browser.
 
 ### Signing
 

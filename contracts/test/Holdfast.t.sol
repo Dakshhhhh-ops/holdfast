@@ -289,12 +289,50 @@ contract HoldfastTest is Test {
     }
 
     function test_SlashArbiterOnly() public {
+        assertEq(_pay(haulage, 300 * U), 0);
         vm.expectRevert(PayeeBondRegistry.NotArbiter.selector);
-        registry.slash(haulage, scammer, 1);
+        registry.slash(haulage, address(vault), 1);
+        uint256 before = token.balanceOf(address(vault));
         vm.prank(arbiter);
-        registry.slash(haulage, arbiter, 300 * U);
-        assertEq(token.balanceOf(arbiter), 300 * U);
-        assertEq(registry.instantCapacity(haulage), 1700 * U);
+        registry.slash(haulage, address(vault), 300 * U);
+        assertEq(token.balanceOf(address(vault)), before + 300 * U);
+        assertEq(registry.instantCapacity(haulage), 1400 * U); // bond 1700, 300 still in the window
+    }
+
+    /// A stolen arbiter key can only refund vaults that paid the payee instantly, up to what they paid.
+    function test_SlashOnlyRefundsPayingVault() public {
+        vm.startPrank(arbiter);
+        vm.expectRevert(PayeeBondRegistry.BadAmount.selector);
+        registry.slash(haulage, arbiter, 1); // never paid by this address
+        vm.expectRevert(PayeeBondRegistry.BadAmount.selector);
+        registry.slash(haulage, address(vault), 1); // vault has not paid haulage yet
+        vm.stopPrank();
+        assertEq(_pay(haulage, 300 * U), 0);
+        assertEq(registry.paidBy(registry.idOf(haulage), address(vault)), 300 * U);
+        vm.startPrank(arbiter);
+        vm.expectRevert(PayeeBondRegistry.BadAmount.selector);
+        registry.slash(haulage, scammer, 1);
+        vm.expectRevert(PayeeBondRegistry.BadAmount.selector);
+        registry.slash(haulage, address(vault), 300 * U + 1);
+        registry.slash(haulage, address(vault), 200 * U);
+        registry.slash(haulage, address(vault), 100 * U);
+        vm.expectRevert(PayeeBondRegistry.BadAmount.selector);
+        registry.slash(haulage, address(vault), 1); // fully refunded
+        vm.stopPrank();
+    }
+
+    /// The owner's instantCap covers any 30-day span: spending it just before a 30-day boundary doesn't free it after.
+    function test_InstantCapTrailingWindow() public {
+        vm.warp((block.timestamp / 30 days + 1) * 30 days - 1);
+        assertEq(_pay(haulage, 1000 * U), 0);
+        assertEq(vault.instantSpent(), 1000 * U);
+        vm.warp(block.timestamp + 2);
+        assertGt(_pay(haulage, 1), 0); // the old per-period counter would have reset here
+        vm.warp(block.timestamp + 29 days);
+        assertGt(_pay(haulage, 1), 0);
+        vm.warp(block.timestamp + 4 days); // past the 33-day worst case
+        assertEq(vault.instantSpent(), 0);
+        assertEq(_pay(haulage, 1000 * U), 0);
     }
 
     function test_UnauthorizedVaultFallsBackToHold() public {
@@ -645,7 +683,7 @@ contract HoldfastTest is Test {
         assertEq(budget, 100 * U);
         assertEq(spent, 18 * U);
         assertTrue(active);
-        assertEq(vault.spentInPeriod(), 18 * U); // counts toward the owner's instantCap
+        assertEq(vault.instantSpent(), 18 * U); // counts toward the owner's instantCap
     }
 
     function test_Agent_UnbondedPayeeHeldNeverAutoReleases_OwnerApproves() public {

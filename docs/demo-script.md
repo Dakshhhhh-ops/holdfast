@@ -123,7 +123,7 @@ With a 90-second window, any held payment you leave alone can be released 90 s a
 - **Why isn't ERC-8004 in the payment path?** The organisers said QDay's registry isn't open for this challenge, it's an upgradeable proxy QDay controls, and its names aren't unique. So our bonded registry decides, and the ERC-8004 link is a checked, display-only extra. A rotation clears it.
 - **What if the guardian turns hostile?** They can freeze, never take funds. The owner can `rescue()` the whole balance at any time, frozen or not, but only to the recovery address fixed when the vault was made.
 - **Couldn't a thief with the owner key grant itself a session and pay at once?** No. A session starts one recall window after the grant (`TooEarly` before that), the guardian is alerted on `SessionGranted`, and cancel-all kills it. Test: `test_Agent_StolenOwnerKeyCannotBypassHoldViaSession`.
-- **Known limits?** The owner's monthly cap is per calendar period, so it can be spent twice across a boundary. Lookalike folding is ASCII only. The arbiter is one key on testnet. All in `docs/threat-model.md`.
+- **Known limits?** The owner's instant cap is a trailing window, so spend leaves it after 30 to 33 days, not exactly 30. Lookalike folding is ASCII only. The arbiter is one key on testnet. All in `docs/threat-model.md`.
 
 ## 60-second fallback
 

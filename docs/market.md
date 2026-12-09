@@ -8,7 +8,7 @@ Every figure below has a source and a date in the [sources table](#sources). Num
 - Regulators already made banks add these controls: a lock (Hong Kong Money Safe, Singapore Money Lock), a delay (UK, up to 4 business days), a payee-name check (EU Verification of Payee) and a liability rule that makes banks pay for push-payment scams (UK PSR, £173m returned in year one). Stablecoins have none of these by default, and Hong Kong licensed its first stablecoin issuers on 10 Apr 2026.
 - First audience: small businesses that pay suppliers in stablecoins, with a bill-pay assistant. Second: families of older savers.
 - Paying customers could be the business (a monthly fee), payees (a bond plus an instant-lane fee), or a wallet or issuer that licenses it as a feature. All prices are proposals.
-- A typical month for one vault is about 3.7M gas, which is about 0.0037 tQDAY at Aevum's 1 gwei.
+- A typical month for one vault is about 4.0M gas, which is about 0.0040 tQDAY at Aevum's 1 gwei.
 - Bonds as built today are too big for large payees. We model it below, keep the contract unchanged for this submission, and put the fix (owner-trusted payees with a cooling-off window) first on the roadmap.
 
 ## 1. The problem, in 2025 numbers
@@ -72,20 +72,20 @@ Measured gas (execution gas from `forge test --match-contract GasTest -vv` on 9 
 
 | Transaction | Execution gas | Calldata | Total gas |
 |---|---|---|---|
-| Instant payment to a bonded payee | 262,249 | 292 bytes, 2,380 gas | 285,629 |
-| Held payment | 281,757 | 292 bytes, 2,380 gas | 305,137 |
+| Instant payment to a bonded payee | 286,841 | 292 bytes, 2,380 gas | 310,221 |
+| Held payment | 279,487 | 292 bytes, 2,380 gas | 302,867 |
 | Release of a held payment (upper bound from `forge test --gas-report`, max 103,650) | 103,650 | small | about 125,000 |
-| Guardian cancel-all (any number held) | 668,752 | 16,420 bytes, 261,916 gas | about 951,700 |
+| Guardian cancel-all (any number held) | 668,774 | 16,420 bytes, 261,916 gas | about 951,700 |
 
 Aevum gas price: `eth_gasPrice` on chain 44005 returned 1 gwei (1,000,000,000 wei) on 9 Dec 2026 (block 5,229,785).
 
 Formula: monthly cost = (sum of gas for the month's transactions) x gas price x price of the native token.
 
 Typical month (**illustration**: 10 instant payments, 2 held and released, no cancel):
-10 x 285,629 + 2 x 305,137 + 2 x 125,000 = **3,716,564 gas = 0.0037 tQDAY at 1 gwei**.
-With one guardian cancel that month: 4,668,264 gas = 0.0047 tQDAY.
+10 x 310,221 + 2 x 302,867 + 2 x 125,000 = **3,957,944 gas = 0.0040 tQDAY at 1 gwei**.
+With one guardian cancel that month: 4,909,634 gas = 0.0049 tQDAY.
 
-tQDAY is a testnet token with no price. On a mainnet, the cost is 0.0037 times the native token's price in dollars, per vault per month, at 1 gwei. The relayer pays this gas for every vault it serves, so the relayer's cost per vault is the same number; a subscription or payee fee has to cover it.
+tQDAY is a testnet token with no price. On a mainnet, the cost is 0.0040 times the native token's price in dollars, per vault per month, at 1 gwei. The relayer pays this gas for every vault it serves, so the relayer's cost per vault is the same number; a subscription or payee fee has to cover it.
 
 ## 5. Bond economics
 
@@ -145,9 +145,10 @@ Stages, by channel type. We name no partners because we have none.
 | CI on every push (contracts, relayer, alerts, agent, app) | Done |
 | Out-of-app alerts: Telegram watcher for holds, session grants, settings and recovery | Done for one vault and one chat; phone push notifications planned |
 | External audit | Planned |
-| Arbiter as a multisig, public dispute window, slashing paid only to the defrauded vault | Planned (today one ECDSA key, and `slash` can pay any address) |
-| Guardian pairing on two devices | In progress: the Guardian screen can import its own key on a second device, but the demo keeps owner and guardian keys in one browser |
-| Trailing window for `instantCap` | Planned (from the bond analysis) |
+| Slashing paid only to a vault that paid the payee, up to what it paid | Done (`slash(payee, vault, amount)`, tests in `Holdfast.t.sol`) |
+| Arbiter as a multisig with a public dispute window | Planned (today one ECDSA key) |
+| Guardian pairing on two devices | Done for setup, cancel-all and recovery: the guardian's phone makes its key from a `#pair` link and the owner pastes its fingerprint. Unfreeze across two phones is still planned; the demo keeps both keys in one browser |
+| Trailing window for `instantCap` | Done (11 three-day buckets; no 30-day span can exceed the cap) |
 | Owner-trusted payees with a cooling-off window (option E) | Planned |
 | Post-quantum owner key (ML-DSA) | Planned |
 | Unicode confusables table (TR39) for payee names | Planned (today an ASCII fold list that refuses other bytes) |

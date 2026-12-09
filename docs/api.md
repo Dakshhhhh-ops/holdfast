@@ -285,6 +285,16 @@ function instantCap() external view returns (uint256)
 - Selector: `0x42e84da7`
 - Who may call: Anyone (read-only).
 
+#### `instantSpent`
+
+```solidity
+function instantSpent() external view returns (uint256 used)
+```
+
+- Selector: `0x23b1160f`
+- Who may call: Anyone (read-only).
+- Notice: Instant spend counted against instantCap right now (trailing 30 to 33 days).
+
 #### `invoiceSeen`
 
 ```solidity
@@ -518,24 +528,6 @@ function SETTINGS_TYPEHASH() external view returns (bytes32)
 ```
 
 - Selector: `0x62148313`
-- Who may call: Anyone (read-only).
-
-#### `spentInPeriod`
-
-```solidity
-function spentInPeriod() external view returns (uint256)
-```
-
-- Selector: `0x97337cb2`
-- Who may call: Anyone (read-only).
-
-#### `spentPeriod`
-
-```solidity
-function spentPeriod() external view returns (uint256)
-```
-
-- Selector: `0x65cae2c2`
 - Who may call: Anyone (read-only).
 
 #### `token`
@@ -820,11 +812,12 @@ function setVault(address vault, bool allowed) external
 #### `slash`
 
 ```solidity
-function slash(address payee, address to, uint256 amount) external
+function slash(address payee, address vault, uint256 amount) external
 ```
 
 - Selector: `0xe74f8239`
 - Who may call: Arbiter only (`NotArbiter` otherwise).
+- Notice: Refunds a vault from the payee's bond, up to what that vault paid the payee instantly. So a stolen arbiter key can only move bonds back to vaults that paid, never to an address of its choosing.
 
 #### `transferOwnership`
 
@@ -912,6 +905,16 @@ function owner() external view returns (address)
 - Selector: `0x8da5cb5b`
 - Who may call: Anyone (read-only).
 - Dev: Returns the address of the current owner.
+
+#### `paidBy`
+
+```solidity
+function paidBy(bytes32, address) external view returns (uint256)
+```
+
+- Selector: `0x594428a5`
+- Who may call: Anyone (read-only).
+- Note: payee id => vault => instant total not yet refunded
 
 #### `payeeByName`
 
@@ -1003,7 +1006,7 @@ struct Payee { string name; address addr; uint256 bond; uint64 registeredAt; uin
 | `RotationExecuted(string name, address indexed oldAddr, address indexed newAddr)` | `0x2630f53023947fc66e367a9957c7118c0b5ec8356ae62a9c0e9fb9574fbc9d73` |  |
 | `RotationFlagged(string name, address indexed oldAddr, address indexed newAddr)` | `0x12553ec9affff7fc71187daa84d5211f77ec38a910b7383f6f50286f4aa98e3a` |  |
 | `RotationRequested(string name, address indexed oldAddr, address indexed newAddr, uint256 eta)` | `0x58dcada560cf818e2c092e668576afe24a158b47bb9bb3d8df4abb97e2747334` |  |
-| `Slashed(address indexed payee, address indexed to, uint256 amount)` | `0x96e0041f14ae401fab2384e3c29da20cb0263ef760c47847db1f13403cea654c` |  |
+| `Slashed(address indexed payee, address indexed vault, uint256 amount)` | `0x96e0041f14ae401fab2384e3c29da20cb0263ef760c47847db1f13403cea654c` |  |
 | `Unbonded(address indexed payee, uint256 amount)` | `0xd24dbf5e9299ce53c3aa9f7227ff1cc8441c2faae04509aa370ca3703385d6b4` |  |
 | `UnbondRequested(address indexed payee, uint256 unbondAt)` | `0x04493d861f5601842d8c33f67345d846cdb41ea2849fc63bd9076092debd2c6e` |  |
 | `VaultSet(address indexed vault, bool allowed)` | `0x79a58dadb454da39ecff92b439454719a80ea78743990d0f0dd2343a7e7bb91a` |  |

@@ -24,9 +24,9 @@ In 2025, US victims reported losing **$20.9 billion** to internet crime, $11.4 b
 | Liability | UK firms refunded £173m of push-payment scams in year one, split 50/50 between banks | Why a wallet or issuer would pay for prevention |
 
 - Who pays, as our proposal (not validated): a monthly fee per vault (EverSafe: $7.49 to $26.99 a month for family alerts on bank accounts), payees' refundable bonds plus a small instant-lane fee, or a wallet or issuer licensing it, as Hong Kong and Singapore banks give their locks away free.
-- Running one vault takes about 3.7M gas for a typical month (10 instant, 2 held and released), 0.0037 tQDAY at Aevum's 1 gwei.
+- Running one vault takes about 4.0M gas for a typical month (10 instant, 2 held and released), 0.0040 tQDAY at Aevum's 1 gwei.
 - Distribution: accounts-payable tools that already pay suppliers in stablecoins, then wallets offering "protected savings" as an opt-in, then payees bonding to be paid instantly. Hong Kong and Singapore first: regulators there already push these controls, and Hong Kong licensed stablecoin issuers on 10 Apr 2026.
-- Still to do before mainnet: an external audit, a multisig arbiter, two-device guardian pairing and smaller bonds ([status](docs/market.md#7-path-to-mainnet)).
+- Still to do before mainnet: an external audit, a multisig arbiter, two-device unfreeze and smaller bonds ([status](docs/market.md#7-path-to-mainnet)).
 
 ## What survives Q-Day, and what doesn't
 
@@ -44,11 +44,11 @@ Measured with `forge test --match-contract GasTest -vv` ([contracts/test/Gas.t.s
 
 | Action | Gas |
 |---|---|
-| Instant payment to a bonded payee (`execute`, owner's ECDSA signature) | 262,249 execution |
-| Held payment to an unverified payee | 281,757 execution |
-| Guardian cancel-all with 1, 100 or 1,000 held payments | 668,752 execution, the same for all three |
+| Instant payment to a bonded payee (`execute`, owner's ECDSA signature) | 286,841 execution |
+| Held payment to an unverified payee | 279,487 execution |
+| Guardian cancel-all with 1, 100 or 1,000 held payments | 668,774 execution, the same for all three |
 | Lamport cancel calldata | 16,420 bytes (67 of them zero), 261,916 gas at 16 per non-zero and 4 per zero byte |
-| Whole guardian cancel transaction | about 951,700 (21,000 + 261,916 + 668,752) |
+| Whole guardian cancel transaction | about 951,700 (21,000 + 261,916 + 668,774) |
 | A PQ signature on every payment, for comparison | about 3.7M gas per payment (third-party ML-DSA-65 verifier on Aevum; not measured by us) |
 
 The cancel costs the same for 1 or 1,000 payments because it bumps an epoch counter instead of looping. And the Lamport cost is paid once, in an emergency, not on every payment.
@@ -152,12 +152,12 @@ Current contracts, with the session limited to two instant payees (Kestrel Pharm
 - **The owner key is still ECDSA**, as are the relayer, arbiter, payee and agent keys. Recovery moves the vault to a new key after Q-Day, but that key is ECDSA too.
 - **Not everything waits.** A Q-Day attacker with the owner key can still pay bonded payees instantly, up to the owner's instant cap and each payee's remaining bond. That money goes to registered businesses, unless the attacker posted a (slashable) bond of their own.
 - **A recall only helps if someone notices.** If nobody cancels, held payments release when the window ends. The Guardian screen alerts while it is open, and `alerts/` sends a Telegram message for every hold, session grant, settings change and recovery ([setup](docs/setup.md#telegram-alerts-for-the-guardian)). It watches one vault and only helps while it runs.
-- **Bonds are not Q-Day safe.** The arbiter is one ECDSA key and `slash()` can send a bond to any address, so a broken arbiter key can drain every bond. A broken payee key can also redirect that payee's future payments after the public rotation delay. Roadmap: Lamport-signed arbiter, slash only to the defrauded vault.
+- **Bonds are not Q-Day safe.** The arbiter is one ECDSA key. `slash()` can only refund a vault, up to what that vault paid the payee instantly, so a broken arbiter key can't steal bonds, but it can refund the wrong paying vault. A broken payee key can also redirect that payee's future payments after the public rotation delay. Roadmap: multisig, Lamport-signed arbiter.
 - **Bonds grow with every customer.** Capacity is shared by all of a payee's Holdfast customers, so all-instant needs about a month of their payments as bond (illustrations: $18.6k for a pharmacy, $1.65M for a biller; up to 2x if all pay on one date). The rest arrives one recall window later. Model and the post-deadline fix: [market.md](docs/market.md#5-bond-economics).
 - **The agent's key sits in a local `.env` file**, not a KMS or enclave.
 - **Lookalike detection is ASCII only**; other characters are refused rather than folded.
-- **The owner's instant cap is per calendar period**, so it can be spent twice across a boundary (bonded payees only).
 - **Mock-token bonds are free.** Only the real-tUSD8 deployment backs the bond claims.
+- **Two-device unfreeze isn't wired up.** The guardian can pair from its own phone (a `#pair` link; only the key's fingerprint leaves the phone) and cancel or help recover from there, but unfreeze still signs both halves in one browser. The demo keeps both keys in one browser.
 - **Demo delays are minutes, not days. Testnet only, not audited.**
 
 Full list and roadmap: [docs/threat-model.md](docs/threat-model.md).

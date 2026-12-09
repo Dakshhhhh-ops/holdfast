@@ -9,7 +9,6 @@ import {HoldfastFactory} from "../../src/HoldfastFactory.sol";
 import {LamportKey} from "../LamportKey.sol";
 
 /// Security-review PoCs, kept as regression tests: each test now asserts the attack FAILS.
-/// Exception: test_poc_instantCapDoubledAtPeriodBoundary still passes; that edge is documented in README limits.
 contract AdversarialPoC is Test {
     uint256 constant U = 1e6;
     bytes32 constant G0 = keccak256("guardian-0");
@@ -102,14 +101,14 @@ contract AdversarialPoC is Test {
         assertEq(token.balanceOf(p), bond);
     }
 
-    // ---- (a) vault instantCap is per calendar period: 2x cap in 2 seconds with a stolen key ----
-    function test_poc_instantCapDoubledAtPeriodBoundary() public {
+    // ---- (a) vault instantCap was per calendar period: 2x cap in 1 second with a stolen key. Now a trailing window ----
+    function test_poc_instantCapDoubledAtPeriodBoundaryRefused() public {
         uint256 P = vault.PERIOD();
         vm.warp((block.timestamp / P + 1) * P - 1);
         assertEq(_pay(vault, ownerPk, haulage, 1000 * U), 0);
         vm.warp(block.timestamp + 1);
-        assertEq(_pay(vault, ownerPk, haulage, 1000 * U), 0);
-        assertEq(token.balanceOf(haulage), 2000 * U); // 2x instantCap within 1 second
+        assertGt(_pay(vault, ownerPk, haulage, 1000 * U), 0, "second cap-sized payment across the edge is held");
+        assertEq(token.balanceOf(haulage), 1000 * U);
     }
 
     // ---- settings: unbounded "tightening" of recallWindow bricks the held lane and all loosening ----

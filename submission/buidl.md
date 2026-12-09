@@ -42,11 +42,11 @@ Measured with `forge test --match-contract GasTest -vv` (`contracts/test/Gas.t.s
 
 | Action | Gas |
 |---|---|
-| Instant payment to a bonded payee (owner's ECDSA signature) | 262,249 execution |
-| Held payment to an unverified payee | 281,757 execution |
-| Guardian cancel-all with 1, 100 or 1,000 held payments | 668,752 execution in all three cases |
+| Instant payment to a bonded payee (owner's ECDSA signature) | 286,841 execution |
+| Held payment to an unverified payee | 279,487 execution |
+| Guardian cancel-all with 1, 100 or 1,000 held payments | 668,774 execution in all three cases |
 | Lamport cancel calldata | 16,420 bytes, 261,916 gas |
-| Whole guardian cancel transaction | about 951,700 (21,000 + 261,916 + 668,752) |
+| Whole guardian cancel transaction | about 951,700 (21,000 + 261,916 + 668,774) |
 | A PQ signature on every payment, for comparison | about 3.7M per payment (a third-party ML-DSA-65 verifier on Aevum; not measured by us) |
 
 The cancel costs the same with 1 or 1,000 payments waiting because it bumps an epoch counter instead of looping. The Lamport cost is paid once, in an emergency, not on every payment.
@@ -141,11 +141,10 @@ The Foundry suite (85 tests on 9 Dec, including 7 invariants and 13 fuzz tests) 
 - **Not everything waits.** A Q-Day attacker with the owner key can still pay bonded payees instantly, up to the owner's instant cap and each payee's remaining bond. That money goes to registered businesses, not the attacker, unless the attacker posted a bond of their own, which can be slashed.
 - **A recall only helps if someone notices.** If nobody cancels, held payments release when the window ends. The Guardian screen alerts while it's open; nothing reaches a closed phone yet.
 - **Lamport signatures are large and one-time.** 16 KB per guardian action. If the guardian's device is lost, the owner has to set a new guardian, which is a delayed change.
-- **Bonds are not Q-Day safe.** The arbiter is one ECDSA key and `slash()` can send a bond anywhere, so a broken arbiter key can drain every bond. A broken payee key can redirect that payee's future payments after the public rotation delay.
+- **Bonds are not Q-Day safe.** The arbiter is one ECDSA key. `slash()` can only refund a vault, up to what that vault paid the payee instantly, so a broken arbiter key can't steal bonds. A broken payee key can redirect that payee's future payments after the public rotation delay.
 - **Bond economics are untested.** A payee locks collateral equal to a month of instant payments from all customers; many won't, and their bills will be held. The bond size is a guess.
 - **The agent key sits in a local `.env`**, not a KMS or enclave.
 - **Lookalike detection is ASCII only**; other characters are refused rather than folded.
-- **The owner's instant cap is per calendar period**, so it can be spent twice across a boundary (bonded payees only).
 - **Demo delays are minutes, not days. Testnet only, not audited.**
 
 Full list and roadmap: `docs/threat-model.md`.

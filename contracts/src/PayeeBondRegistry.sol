@@ -48,6 +48,7 @@ contract PayeeBondRegistry is Ownable {
     mapping(bytes32 => Rotation) public rotations;
     mapping(bytes32 => Bucket[31]) internal _inflow;
     mapping(address => bool) public vaults;
+    mapping(bytes32 => mapping(address => uint256)) public paidBy; // payee id => vault => instant total not yet refunded
     mapping(bytes32 => uint256) internal _agentPlus1; // agentId + 1, because agentId 0 exists
 
     event Registered(bytes32 indexed id, string name, address indexed addr, uint256 bond);
@@ -56,7 +57,7 @@ contract PayeeBondRegistry is Ownable {
     event RotationFlagged(string name, address indexed oldAddr, address indexed newAddr);
     event UnbondRequested(address indexed payee, uint256 unbondAt);
     event Unbonded(address indexed payee, uint256 amount);
-    event Slashed(address indexed payee, address indexed to, uint256 amount);
+    event Slashed(address indexed payee, address indexed vault, uint256 amount);
     event CustodialSet(address indexed payee, bool custodial);
     event VaultSet(address indexed vault, bool allowed);
     event InstantRecorded(address indexed payee, uint256 amount);
@@ -166,6 +167,7 @@ contract PayeeBondRegistry is Ownable {
         Bucket storage b = _inflow[id][cur % SLOTS];
         if (b.epoch != cur) (b.epoch, b.amount) = (uint64(cur), 0);
         b.amount += uint192(amount);
+        paidBy[id][msg.sender] += amount;
         emit InstantRecorded(payee, amount);
     }
 
@@ -242,12 +244,16 @@ contract PayeeBondRegistry is Ownable {
 
     // ---- arbiter / owner ----
 
-    function slash(address payee, address to, uint256 amount) external onlyArbiter {
-        Payee storage p = _payees[_idOrRevert(payee)];
-        if (amount > p.bond) revert BadAmount();
+    /// Refunds a vault from the payee's bond, up to what that vault paid the payee instantly. So a stolen arbiter key
+    /// can only move bonds back to vaults that paid, never to an address of its choosing.
+    function slash(address payee, address vault, uint256 amount) external onlyArbiter {
+        bytes32 id = _idOrRevert(payee);
+        Payee storage p = _payees[id];
+        if (amount > p.bond || amount > paidBy[id][vault]) revert BadAmount();
         p.bond -= amount;
-        token.safeTransfer(to, amount);
-        emit Slashed(payee, to, amount);
+        paidBy[id][vault] -= amount;
+        token.safeTransfer(vault, amount);
+        emit Slashed(payee, vault, amount);
     }
 
     function setCustodial(address payee, bool custodial) external onlyArbiter {

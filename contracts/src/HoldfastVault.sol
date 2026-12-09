@@ -115,8 +115,16 @@ contract HoldfastVault is EIP712, ReentrancyGuard {
     bool public frozen;
     bytes32 public ownerRecoveryHash; // keccak256(s); s is a one-time secret from the owner's backup seed
 
-    uint256 public spentPeriod;
-    uint256 public spentInPeriod;
+    // Instant spend in a trailing window: ring of CAP_SLOTS buckets of PERIOD / CAP_BUCKETS each (3 days). A bucket
+    // counts while it is at most CAP_BUCKETS old, so any 30-day span sees all of its spend: no 2x cap across a period edge.
+    struct Spent {
+        uint192 amount;
+        uint64 bucket;
+    }
+
+    uint256 constant CAP_BUCKETS = 10;
+    uint256 constant CAP_SLOTS = 11;
+    Spent[11] internal _spent;
     uint256 public held; // total reserved by live Held payments
     uint256 public nextId = 1;
     mapping(uint256 => Pending) internal _pending;
@@ -512,18 +520,28 @@ contract HoldfastVault is EIP712, ReentrancyGuard {
         if (err != ECDSA.RecoverError.NoError || signer != owner) revert BadSignature();
     }
 
-    /// Instant lane: `allowed` (sessions: payee in its list), bonded payee within capacity and the owner's monthly
+    /// Instant spend counted against instantCap right now (trailing 30 to 33 days).
+    function instantSpent() public view returns (uint256 used) {
+        uint256 cur = block.timestamp / (PERIOD / CAP_BUCKETS);
+        for (uint256 i; i < CAP_SLOTS; ++i) {
+            if (cur - _spent[i].bucket <= CAP_BUCKETS) used += _spent[i].amount;
+        }
+    }
+
+    /// Instant lane: `allowed` (sessions: payee in its list), bonded payee within capacity and the owner's trailing 30-day
     /// instantCap (owner and sessions share it). The checks before that run either way.
     function _tryInstant(address to, uint256 amount, bool allowed) internal returns (bool) {
         if (frozen) revert Frozen();
         if (to == address(0) || amount == 0) revert BadParams();
         if (token.balanceOf(address(this)) < held + amount) revert Insufficient();
-        uint256 period = block.timestamp / PERIOD;
-        uint256 spent = period == spentPeriod ? spentInPeriod : 0;
-        if (!allowed || spent + amount > instantCap || !registry.vaults(address(this)) || !registry.isInstantEligible(to, amount)) {
+        // Cheap checks first: a payee that isn't bonded is held without reading the 11 spend buckets.
+        if (!allowed || amount > instantCap || !registry.vaults(address(this)) || !registry.isInstantEligible(to, amount) || instantSpent() + amount > instantCap) {
             return false;
         }
-        (spentPeriod, spentInPeriod) = (period, spent + amount);
+        uint256 cur = block.timestamp / (PERIOD / CAP_BUCKETS);
+        Spent storage b = _spent[cur % CAP_SLOTS];
+        if (b.bucket != cur) (b.bucket, b.amount) = (uint64(cur), 0);
+        b.amount += uint192(amount);
         registry.recordInstant(to, amount);
         token.safeTransfer(to, amount);
         return true;
