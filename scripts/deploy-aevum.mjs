@@ -4,8 +4,11 @@
 // Re-running skips whatever is already done (checked against the deployments file and on-chain reads).
 //
 //   node scripts/deploy-aevum.mjs             live: chain 44005, keys from the root .env, AGENT_PK from agent/.env
+//   node scripts/deploy-aevum.mjs --small     same, on about 1.4 tUSD8 + 0.35 tQDAY: smaller bonds, deposit and demo
+//                                             buttons. Every scene still works once; video retakes use up the pharmacy bond.
 //   node scripts/deploy-aevum.mjs --dry-run   same flow on a fresh local anvil with throwaway keys and a mock token
 //                                             treated as the real one; checks preflight refusal and a no-op re-run.
+//                                             Add --small to dry-run the small budget.
 // Needs Foundry, contracts/lib (forge install) and agent/node_modules (cd agent && npm install).
 import { spawn, execFileSync } from 'node:child_process'
 import { readFileSync, writeFileSync, appendFileSync, mkdirSync, existsSync, rmSync } from 'node:fs'
@@ -16,6 +19,13 @@ import { createRequire } from 'node:module'
 
 const root = fileURLToPath(new URL('../', import.meta.url))
 const DRY = process.argv.includes('--dry-run')
+const SMALL = process.argv.includes('--small')
+// Small budget. Bonds still cover the assistant's demo invoices (pharmacy 0.18, haulage 0.30); Northgate's bond stays
+// under its 0.05 demo payment so that payment is held. Env values set by hand still win.
+if (SMALL) {
+  for (const [k, v] of Object.entries({ PHARMACY_BOND: '200000', HAULAGE_BOND: '300000', NORTHGATE_BOND: '40000', DEPOSIT: '800000', OWNER_DEMO: '0.05', GAS_DROP: '2000000000000000' })) process.env[k] ??= v
+  process.env.DEMO_AMOUNTS ??= JSON.stringify({ add: 0.05, scam: 0.05, pharmacy: 0.02, northgate: 0.05, drain: 0.01 })
+}
 const agentDir = join(root, 'agent')
 if (!existsSync(join(agentDir, 'node_modules/viem'))) { console.error('Missing agent/node_modules: run  cd agent && npm install'); process.exit(1) }
 const req = createRequire(join(agentDir, 'package.json'))
@@ -38,8 +48,10 @@ const BONDS = { pharmacy: BigInt(process.env.PHARMACY_BOND || 500_000), haulage:
 const DEPOSIT = BigInt(process.env.DEPOSIT || 2_500_000)
 const OWNER_DEMO = U(process.env.OWNER_DEMO || '1.0')
 // tQDAY each account is topped up to. Deploy + Seed cost well under 0.05 at Aevum's 1 gwei.
-const GAS = { relayer: parseEther('0.3'), owner: parseEther('0.05'), pharmacy: parseEther('0.05'), haulage: parseEther('0.05'), northgate: parseEther('0.05'), agent: parseEther('0.05') }
-const DEPLOY_GAS_RESERVE = parseEther('0.05')
+const [g1, g2] = SMALL ? ['0.1', '0.02'] : ['0.3', '0.05']
+// the owner pays createVault, the deposit and scene 3 itself, so it keeps 0.05 even on the small budget
+const GAS = { relayer: parseEther(g1), owner: parseEther('0.05'), pharmacy: parseEther(g2), haulage: parseEther(g2), northgate: parseEther(g2), agent: parseEther(g2) }
+const DEPLOY_GAS_RESERVE = parseEther(SMALL ? '0.1' : '0.05') // forge reserves gas limit x price per tx up front, so keep headroom
 
 class Missing extends Error {}
 
@@ -189,7 +201,7 @@ async function live() {
 // path (transfers, not mints), MockIdentity8004 code placed at QDay's registry address so register-identity runs unchanged.
 async function dryRun() {
   const port = 8546, rpc = `http://127.0.0.1:${port}`
-  const anvil = spawn(exe('anvil'), ['--port', String(port), '--hardfork', 'shanghai', '--silent'], { stdio: 'ignore' })
+  const anvil = spawn(exe('anvil'), ['--port', String(port), '--hardfork', 'shanghai', '--silent', '--gas-price', '1000000000', '--base-fee', '0'], { stdio: 'ignore' }) // Aevum's measured eth_gasPrice is 1 gwei
   process.on('exit', () => anvil.kill())
   const idFile = join(agentDir, 'out/identity.json'), idBackup = existsSync(idFile) ? readFileSync(idFile) : null, hadOut = existsSync(join(agentDir, 'out'))
   const outDir = join(root, 'contracts/broadcast/deploy-aevum/31337')
@@ -216,10 +228,11 @@ async function dryRun() {
     try { await deploy(cfg); throw new Error('preflight did not refuse an unfunded deployer') }
     catch (e) { if (!(e instanceof Missing)) throw e; console.log(`refused as expected: ${e.message}`) }
 
-    console.log('\n=== dry run 2: fund exactly what a faucet gives (5 tUSD8, 1 tQDAY), full flow')
+    const [fundQ, fundU] = SMALL ? ['0.35', '1.4'] : ['1', '5']
+    console.log(`\n=== dry run 2: fund ${fundU} tUSD8 and ${fundQ} tQDAY${SMALL ? ' (small budget)' : ' (what a faucet gives)'}, full flow`)
     const dep = privateKeyToAddress(env.DEPLOYER_PK)
-    await raw('anvil_setBalance', [dep, '0x' + parseEther('1').toString(16)])
-    await pub.waitForTransactionReceipt({ hash: await w.writeContract({ address: tusd8, abi: erc20, functionName: 'mint', args: [dep, U('5')] }) })
+    await raw('anvil_setBalance', [dep, '0x' + parseEther(fundQ).toString(16)])
+    await pub.waitForTransactionReceipt({ hash: await w.writeContract({ address: tusd8, abi: erc20, functionName: 'mint', args: [dep, U(fundU)] }) })
     const first = await deploy(cfg)
     if (first < 5) throw new Error(`expected a full run, only ${first} steps sent`)
 

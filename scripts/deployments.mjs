@@ -16,6 +16,7 @@ const out = {
   chainId: c.chainId, rpc, explorer, tUSD8: c.tUSD8, mockToken: c.mockToken, registry: c.registry, identity: c.identity, factory: c.factory,
   vault: c.vault, owner: c.owner, recoveryAddress: c.recoveryAddress, decimals: 6, startBlock: c.startBlock,
   agent: process.env.AGENT_ADDRESS || (prev.vault === c.vault ? prev.agent : undefined), // the bill-pay agent's session key (public address only)
+  demo: process.env.DEMO_AMOUNTS ? JSON.parse(process.env.DEMO_AMOUNTS) : prev.vault === c.vault ? prev.demo : undefined, // Try-it amounts on a small-budget deploy
   payees: [
     { name: 'Kestrel Pharmacy', address: c.pharmacy },
     { name: 'Kestrel Haulage', address: c.haulage },
