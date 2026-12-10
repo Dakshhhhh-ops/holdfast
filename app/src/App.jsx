@@ -39,7 +39,7 @@ export default function App() {
   // always a keyed list, so resizing into or out of the pair keeps the open screen's state
   const shown = pair ? ['owner', 'guardian'] : [tab]
   return (
-    <div className={pair ? 'phone pair' : 'phone'}>
+    <div className={pair ? 'phone pair' : wide && tab === 'live' ? 'phone wide-live' : 'phone'}>
       <Intro />
       <header className="top">
         <div className="shell-row">

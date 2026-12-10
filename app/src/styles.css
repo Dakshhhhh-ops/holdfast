@@ -200,6 +200,11 @@ details.key .small { margin: 6px 0 12px; }
 /* wide screens: My money and Guardian side by side */
 @media (min-width: 1100px) {
   .phone.pair { max-width: 1080px; }
+  /* #live on a wide screen: the full statement width, steps in two ledger columns */
+  .phone.wide-live { max-width: 1080px; }
+  .phone.wide-live main { padding: 28px 36px 36px; }
+  .phone.wide-live .live-steps { columns: 2; column-gap: 40px; } /* reads down, then across, so time order holds */
+  .phone.wide-live .live-step { break-inside: avoid; }
   .phone.pair main { display: grid; grid-template-columns: 1fr 1fr; gap: 0 40px; align-items: start; padding: 28px 36px 36px; }
   .phone.pair main > section + section { border-left: 1px solid var(--line); padding-left: 40px; }
 }
