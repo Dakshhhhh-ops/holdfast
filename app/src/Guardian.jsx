@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { isHex } from 'viem'
 import { ready, pub, vaultAlerts, waitingSessions, fmt, clock, left, nameOf, usePoll, useNow, heldPayments, readVault, guardianCancelAll, guardianUnfreeze, guardianPkHash, guardianSeed, setGuardianSeed, setupGuardian, recoverOwner, finishRecovery, short, D, pairGuardianKey } from './lib'
-import { Copy, HeldList, InvoiceSource, NotConnected, Status, useAction } from './parts'
+import { Copy, Fig, HeldList, InvoiceSource, NotConnected, Roll, Status, useAction } from './parts'
 
 export default function Guardian() {
   const [held, , reload] = usePoll(heldPayments)
@@ -46,7 +46,7 @@ export default function Guardian() {
           <p id="cancel-what" className="muted">This stops every waiting payment{held?.length ? ` (${held.length}, ${fmt(total)})` : ''} and every new assistant still in its wait, then freezes the account. Nothing goes out until you and the owner both approve unfreezing. The owner sends any real payment again.</p>
         </>}
       <Status msg={a.msg} ref={a.ref} />
-      <h2>Waiting payments{held ? ` (${held.length})` : ''}</h2>
+      <h2 className="ledger-h">Waiting payments{held ? ` (${held.length})` : ''}</h2>
       <HeldList items={held} />
       {frozen && !unset && <Recover act={a} onDone={() => { reload(); reloadFrozen() }} />}
       <Alerts />
@@ -138,7 +138,7 @@ function Recover({ act, onDone }) {
     <div className="card calm" aria-labelledby="h-rec">
       <h2 id="h-rec">Help recover the account</h2>
       {queued ? <>
-        <p className="big">Moving to a new owner key at {clock(r.eta)}</p>
+        <p className="big">Moving to a new owner key at <Fig>{clock(r.eta)}</Fig></p>
         <p>New key <span className="mono">{short(r.newOwner)}</span>. Until then the account stays frozen. If the owner didn't ask for this, stop it now.</p>
         {Number(r.eta) * 1000 <= now
           ? <button className="primary" disabled={busy} onClick={() => go(finishRecovery, 'Done. The new key owns the account and it is unfrozen. Old signatures no longer work.')}>Finish recovery</button>
@@ -160,8 +160,8 @@ function Waiting({ held, total }) {
   if (!held?.length) return null
   const next = held.filter(p => !p.needsApproval && p.releaseAt * 1000 > now).sort((x, y) => Number(x.releaseAt - y.releaseAt))[0]
   return <div className="card wait">
-    <p className="big">{held.length} payment{held.length === 1 ? '' : 's'} waiting, {fmt(total)} in all</p>
-    <p>{next ? <>The first leaves at {clock(next.releaseAt)}, in <strong>{left(next.releaseAt, now)}</strong>.</> : 'None will leave without the owner.'} If the owner didn't make these, cancel all now.</p>
+    <p className="big">{held.length} payment{held.length === 1 ? '' : 's'} waiting, <Fig>{fmt(total)}</Fig> in all</p>
+    <p>{next ? <>The first leaves at <Fig>{clock(next.releaseAt)}</Fig>, in <strong><Roll text={left(next.releaseAt, now)} /></strong>.</> : 'None will leave without the owner.'} If the owner didn't make these, cancel all now.</p>
   </div>
 }
 
@@ -170,7 +170,7 @@ function NewAssistants() {
   const [list] = usePoll(waitingSessions, 5000)
   if (!list?.length) return null
   return <div className="card wait" role="alert">
-    {list.map(s => <p key={s.key}>A new assistant <span className="mono">{short(s.key)}</span> may spend up to <strong>{fmt(s.budget)}</strong> from {clock(s.start)}. If the owner didn't set this up, cancel all now.</p>)}
+    {list.map(s => <p key={s.key}>A new assistant <span className="mono">{short(s.key)}</span> may spend up to <strong className="fig">{fmt(s.budget)}</strong> from <Fig>{clock(s.start)}</Fig>. If the owner didn't set this up, cancel all now.</p>)}
   </div>
 }
 

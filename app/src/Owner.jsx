@@ -6,7 +6,7 @@ import {
   agentKey, session, grantSession, bankSecurity, revokeSession, approveHeld, demoRecoveryCode, recoveryIndex, storeKey,
   setupGuardian, pairLink, isFingerprint, guardianPkHash,
 } from './lib'
-import { Copy, InvoiceSource, NotConnected, Status, useAction } from './parts'
+import { Copy, Fig, InvoiceSource, NotConnected, Roll, Status, useAction } from './parts'
 
 export default function Owner() {
   const [view, setView] = useState({ step: 'home' })
@@ -43,7 +43,7 @@ export default function Owner() {
       {held?.filter(p => p.needsApproval || approved[p.id]).map(p => <AssistantAsks key={String(p.id)} p={p} onDone={home}
         releaseAt={approved[p.id]} onApproved={t => setApproved(a => ({ ...a, [p.id]: t }))} />)}
       {toUndo && <>
-        <h2>Waiting to go out</h2>
+        <h2 className="ledger-h">Waiting to go out</h2>
         <Status msg={undone} ref={undoneRef} />
         {toUndo.length ? <WaitingList items={toUndo} onDone={afterUndo} />
           : <p className="muted">Nothing is waiting. A payment to someone you haven't verified waits here first, so you can undo it.</p>}
@@ -70,10 +70,10 @@ function WaitingList({ items, onDone }) {
       {items.map(p => {
         const open = p.releaseAt * 1000 > now
         return (
-          <li key={String(p.id)} className="row">
+          <li key={String(p.id)} className="row waiting">
             <div>
-              <strong>{fmt(p.amount)}</strong> to {nameOf(p.to) || <span className="mono">{short(p.to)}</span>}
-              <div className="muted">{open ? <>{left(p.releaseAt, now)} left to undo · goes out at {clock(p.releaseAt)}</> : 'The wait is over. Undo still works until it is sent.'}</div>
+              <strong className="fig">{fmt(p.amount)}</strong> to {nameOf(p.to) || <span className="mono">{short(p.to)}</span>}
+              <div className="muted">{open ? <><Roll text={left(p.releaseAt, now)} /> left to undo · goes out at <Fig>{clock(p.releaseAt)}</Fig></> : 'The wait is over. Undo still works until it is sent.'}</div>
               <div className="muted">Why it waits: {whyHeld(p.to)}</div>
             </div>
             <UndoButton id={p.id} onDone={onDone} />
@@ -158,21 +158,24 @@ function Result({ r, onDone }) {
   const who = r.name || short(r.to)
   let card
   if (r.kind === 'instant') {
-    card = <div className="card ok"><p className="big">Paid instantly to {who} ✓</p><p>{fmt(r.amount)} has arrived.</p></div>
+    card = <div className="card ok"><p className="big">Paid instantly to {who} ✓</p><p><Fig>{fmt(r.amount)}</Fig> has arrived.</p></div>
   } else if (undone) {
-    card = <div className="card calm"><p className="big">Payment undone.</p><p>{fmt(r.amount)} stayed in your account.</p></div>
+    card = <div className="card calm">
+      <p className="entry" aria-hidden="true"><span className="struck">{fmt(r.amount)} to {who}</span></p>
+      <p className="big">Payment undone.</p><p><Fig>{fmt(r.amount)}</Fig> stayed in your account.</p>
+    </div>
   } else if (r.releaseAt * 1000 > now) {
     card = (
       <div className="card wait">
-        <p className="big">{r.name ? 'This payment waits.' : "This payee isn't verified."} You can undo until {clock(r.releaseAt)}.</p>
-        <p className="count" aria-hidden="true">{left(r.releaseAt, now)}</p>
-        <p>{fmt(r.amount)} to {who} is waiting. Why: {whyHeld(r.to)}</p>
+        <p className="big">{r.name ? 'This payment waits.' : "This payee isn't verified."} You can undo until <Fig>{clock(r.releaseAt)}</Fig>.</p>
+        <p className="count" aria-hidden="true"><Roll text={left(r.releaseAt, now)} /></p>
+        <p><Fig>{fmt(r.amount)}</Fig> to {who} is waiting. Why: {whyHeld(r.to)}</p>
         {!r.name && <p>Did someone rush you to pay a new account? Undo now and call them on a number you already have.</p>}
         <UndoButton id={r.id} big onDone={() => setUndone(true)} />
       </div>
     )
   } else {
-    card = <div className="card calm"><p className="big">The undo time has ended.</p><p>{fmt(r.amount)} to {who} will go out.</p></div>
+    card = <div className="card calm"><p className="big">The undo time has ended.</p><p><Fig>{fmt(r.amount)}</Fig> to {who} will go out.</p></div>
   }
   return (
     <section aria-labelledby="h-res">
@@ -204,16 +207,16 @@ function AssistantAsks({ p, releaseAt, onApproved, onDone }) {
   const who = nameOf(p.to) || <span className="mono">{short(p.to)}</span>
   if (releaseAt) return (
     <div className="card wait" role="status" aria-live="polite" tabIndex={-1} ref={card}>
-      <p className="big">Approved. Leaves at {clock(releaseAt)} unless cancelled.</p>
-      {releaseAt * 1000 > now && <p className="count" aria-hidden="true">{left(releaseAt, now)}</p>}
-      <p><strong>{fmt(p.amount)}</strong> to {who}. Your guardian can still stop it too.</p>
+      <p className="big">Approved. Leaves at <Fig>{clock(releaseAt)}</Fig> unless cancelled.</p>
+      {releaseAt * 1000 > now && <p className="count" aria-hidden="true"><Roll text={left(releaseAt, now)} /></p>}
+      <p><strong className="fig">{fmt(p.amount)}</strong> to {who}. Your guardian can still stop it too.</p>
       <UndoButton id={p.id} big onDone={onDone} />
     </div>
   )
   return (
     <div className="card wait" role="alert" ref={card}>
       <p className="big">Your assistant wants to pay someone it may not pay on its own.</p>
-      <p><strong>{fmt(p.amount)}</strong> to {who}. Nothing goes out unless you approve.</p>
+      <p><strong className="fig">{fmt(p.amount)}</strong> to {who}. Nothing goes out unless you approve.</p>
       <button className="primary" disabled={a.busy} onClick={() => a.go(() => approveHeld(p.id), t => { onApproved(t); onDone(); return '' })}>Approve</button>
       <button className="danger" disabled={a.busy} onClick={() => a.go(() => undo(p.id), () => { onDone(); return 'Cancelled. The money stayed with you.' })}>Cancel</button>
       <Status msg={a.msg} ref={a.ref} />
@@ -240,12 +243,12 @@ function Assistant() {
     <div className="card calm" aria-labelledby="h-asst">
       <h2 id="h-asst">Your assistant</h2>
       {s?.active && s.start * 1000 > now ? <>
-        <p className="big">Starts at {clock(s.start)} (after the safety wait)</p>
+        <p className="big">Starts at <Fig>{clock(s.start)}</Fig> (after the safety wait)</p>
         <p>Until then it can't pay anything. If you didn't set this up, your guardian can cancel it.</p>
         <button className="danger" disabled={busy} onClick={() => go(() => revokeSession(key), 'Stopped. Your assistant can no longer pay.')}>Stop my assistant</button>
       </> : s?.active ? <>
         <p>It can pay bills for you. The payees you picked are paid at once; anyone else waits for your OK.</p>
-        <p className="big">{fmt(s.left)} left to spend</p>
+        <p className="big"><Fig>{fmt(s.left)}</Fig> left to spend</p>
         <p>Allowed until {new Date(s.expiry * 1000).toLocaleString([], { weekday: 'short', hour: 'numeric', minute: '2-digit' })}</p>
         <button className="danger" disabled={busy} onClick={() => go(() => revokeSession(key), 'Stopped. Your assistant can no longer pay.')}>Stop my assistant</button>
       </> : <>

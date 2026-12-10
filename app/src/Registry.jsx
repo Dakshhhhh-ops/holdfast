@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { isAddress } from 'viem'
 import { D, ready, payees, usePoll, useNow, readReg, rotations, fmt, short, left, clock, addrUrl, why } from './lib'
-import { NotConnected } from './parts'
+import { Fig, NotConnected, Roll } from './parts'
 import { payeeDetail, windowLabel, nameKey } from './registry-read'
 import { trust } from './registry-trust'
 
@@ -54,13 +54,13 @@ export default function Registry() {
 
       <NameCheck />
 
-      <h2>Account changes waiting</h2>
+      <h2 className="ledger-h">Account changes waiting</h2>
       {!rots?.length ? <p className="muted">None right now.</p> : (
         <ul className="plainlist">
           {rots.map(r => (
             <li key={r.hash} className="card wait">
               <p><strong>{r.name}</strong> asked to move to a new account <span className="mono">{short(r.newAddr)}</span>.</p>
-              <p>{r.eta * 1000 > now ? <>Takes effect at {clock(r.eta)} · <strong>{left(r.eta, now)}</strong> left to object</> : 'Waiting time is over.'}</p>
+              <p>{r.eta * 1000 > now ? <>Takes effect at <Fig>{clock(r.eta)}</Fig> · <strong><Roll text={left(r.eta, now)} /></strong> left to object</> : 'Waiting time is over.'}</p>
             </li>
           ))}
         </ul>
@@ -81,12 +81,12 @@ function PayeeCard({ p, span, rotating }) {
       <p className={`badge ${t.instant ? 'ok' : 'wait'}`}>{t.badge}</p>
       <p><strong>{t.head}</strong></p>
       {p.registered && <>
-        <p>Bond <strong>{fmt(p.bond)}</strong></p>
+        <p>Bond <strong className="fig">{fmt(p.bond)}</strong></p>
         <div className="bar" role="meter" aria-label="Instant room left" aria-describedby={id} aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct}
           aria-valuetext={`${fmt(p.capacity)} of ${fmt(p.bond)} left`}>
           <span style={{ width: `${pct}%` }} />
         </div>
-        <p className="muted" id={id}>{fmt(p.capacity)} of {fmt(p.bond)} left for instant payments. {fmt(used)} used{span ? ` in the last ${span}` : ''}.</p>
+        <p className="muted" id={id}><Fig>{fmt(p.capacity)}</Fig> of <Fig>{fmt(p.bond)}</Fig> left for instant payments. <Fig>{fmt(used)}</Fig> used{span ? ` in the last ${span}` : ''}.</p>
       </>}
       {t.warn.map(w => <p key={w} className="hint wait"><strong>Check first.</strong> {w}</p>)}
       {p.agent?.linked && <p>
