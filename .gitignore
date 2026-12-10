@@ -13,3 +13,4 @@ contracts/deployments.relayertest.json
 contracts/deployments.alertstest.json
 alerts/state.json
 alerts/state.json.tmp
+.design-refs/
