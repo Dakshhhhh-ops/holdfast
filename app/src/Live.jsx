@@ -138,8 +138,8 @@ export default function Live() {
 
   return (
     <section aria-labelledby="h-live">
-      <h1 id="h-live">Live demo</h1>
-      <p className="lede">No wallet, no funds: a real attack on a demo vault on {chain.name}, stopped by one guardian signature.</p>
+      <h1 id="h-live">{DRILL ? 'Live demo' : 'What happened on chain'}</h1>
+      {DRILL && <p className="lede">No wallet, no funds: a real attack on a demo vault on {chain.name}, stopped by one guardian signature.</p>}
       {!DRILL ? (
         <Proof />
       ) : <>
@@ -257,6 +257,7 @@ function Proof() {
         <div><dt>In the vault now</dt><dd className={st.balance == null ? 'unknown' : ''}>{st.balance == null ? 'Not read' : fmt(st.balance)}</dd></div>
       </dl>
     )}
+    {phase === 'done' && <p className="muted">Payments held is money sent to an account the vault did not know. It waited first, so it could be undone or cancelled.</p>}
     {list && (
       <ol className="plainlist live-steps" aria-label="What happened on the vault">
         {list.map((e, i) => (
@@ -268,6 +269,7 @@ function Proof() {
         ))}
       </ol>
     )}
-    <p className="muted">The full six-step attack runs on a local server. See the <a href={PROOF} target="_blank" rel="noreferrer">recorded local run</a> with every transaction hash.</p>
+    <p><a href="story.html">See the whole attack, step by step</a></p>
+    <p className="muted">Or check the <a href={PROOF} target="_blank" rel="noreferrer">raw proof</a>: every transaction hash, as JSON.</p>
   </>
 }

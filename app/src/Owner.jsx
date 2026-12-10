@@ -4,12 +4,15 @@ import {
   ready, payees, usePoll, useNow, vaultBalance, heldPayments, checkPayee, pay, undo, rescue, readVault,
   fmt, toUnits, clock, left, short, nameOf, ownerAddress, setOwnerKey, ownerKey, chainNow,
   agentKey, session, grantSession, bankSecurity, revokeSession, approveHeld, demoRecoveryCode, recoveryIndex, storeKey,
-  setupGuardian, pairLink, isFingerprint, guardianPkHash,
+  setupGuardian, pairLink, isFingerprint, guardianPkHash, sharedDemo,
 } from './lib'
 import { Copy, Fig, InvoiceSource, NotConnected, Roll, Status, useAction } from './parts'
 
 export default function Owner() {
-  const [view, setView] = useState({ step: 'home' })
+  // #owner?stranger (the intro's Try it link) opens the pay form filled in with a test stranger
+  const tryLink = () => location.hash === '#owner?stranger'
+  const [view, setView] = useState(() => tryLink() ? { step: 'pay', stranger: true } : { step: 'home' })
+  useEffect(() => { const f = () => tryLink() && setView({ step: 'pay', stranger: true }); addEventListener('hashchange', f); return () => removeEventListener('hashchange', f) }, [])
   const [bal, , reloadBal] = usePoll(vaultBalance)
   const [held, , reloadHeld] = usePoll(heldPayments)
   const [frozen] = usePoll(() => readVault('frozen'))
@@ -23,7 +26,7 @@ export default function Owner() {
   // the undone row disappears with its button: say so here and keep keyboard focus on the page
   const afterUndo = () => { setUndone({ tone: 'ok', text: 'Undone. The money stayed with you.' }); home(); setTimeout(() => undoneRef.current?.focus()) }
 
-  if (view.step === 'pay') return <PayForm onBack={home} onDone={r => setView({ step: 'result', r })} />
+  if (view.step === 'pay') return <PayForm stranger={view.stranger} onBack={home} onDone={r => setView({ step: 'result', r })} />
   if (view.step === 'result') return <Result r={view.r} onDone={home} />
   return (
     <section aria-labelledby="h-owner">
@@ -45,6 +48,7 @@ export default function Owner() {
       {toUndo && <>
         <h2 className="ledger-h">Waiting to go out</h2>
         <Status msg={undone} ref={undoneRef} />
+        {sharedDemo && toUndo.length > 0 && <p className="muted">Shared demo vault: earlier visitors' payments show here.</p>}
         {toUndo.length ? <WaitingList items={toUndo} onDone={afterUndo} />
           : <p className="muted">Nothing is waiting. A payment to someone you haven't verified waits here first, so you can undo it.</p>}
       </>}
@@ -73,7 +77,7 @@ function WaitingList({ items, onDone }) {
           <li key={String(p.id)} className="row waiting">
             <div>
               <strong className="fig">{fmt(p.amount)}</strong> to {nameOf(p.to) || <span className="mono">{short(p.to)}</span>}
-              <div className="muted">{open ? <><Roll text={left(p.releaseAt, now)} /> left to undo · goes out at <Fig>{clock(p.releaseAt)}</Fig></> : 'The wait is over. Undo still works until it is sent.'}</div>
+              <div className="muted">{open ? <><Roll text={left(p.releaseAt, now)} /> left to undo · goes out at <Fig>{clock(p.releaseAt)}</Fig></> : 'Not sent yet. It goes out only when someone sends it, and Undo still works.'}</div>
               <div className="muted">Why it waits: {whyHeld(p.to)}</div>
             </div>
             <UndoButton id={p.id} onDone={onDone} />
@@ -84,10 +88,11 @@ function WaitingList({ items, onDone }) {
   )
 }
 
-function PayForm({ onBack, onDone }) {
-  const [who, setWho] = useState(payees[0]?.address || 'other')
-  const [addr, setAddr] = useState('')
-  const [amt, setAmt] = useState('')
+function PayForm({ stranger, onBack, onDone }) {
+  const [who, setWho] = useState(stranger ? 'other' : payees[0]?.address || 'other')
+  const [addr, setAddr] = useState(stranger ? bankSecurity : '')
+  const [amt, setAmt] = useState(stranger ? '0.01' : '')
+  const useStranger = () => { setWho('other'); setAddr(bankSecurity); setAmt('0.01') }
   const [check, setCheck] = useState(null)
   const a = useAction()
   const to = who === 'other' ? addr.trim() : who
@@ -123,6 +128,7 @@ function PayForm({ onBack, onDone }) {
           <span>Someone else</span>
         </label>
       </fieldset>
+      <button type="button" className="small" onClick={useStranger}>Use a test stranger</button>
       {who === 'other' && (
         <label className="field">Their account number
           <input value={addr} onChange={e => setAddr(e.target.value)} placeholder="Paste it here (starts with 0x)" autoComplete="off" spellCheck="false" className="mono" />
@@ -130,7 +136,6 @@ function PayForm({ onBack, onDone }) {
           {name && <span className="hint">This is {name}.</span>}
         </label>
       )}
-      {who === 'other' && <button type="button" className="small" onClick={() => setAddr(bankSecurity)}>Use a test stranger</button>}
       <label className="field">How much?
         <span className="money-in"><span aria-hidden="true">$</span>
           <input inputMode="decimal" value={amt} onChange={e => setAmt(e.target.value.replace(/[^0-9.]/g, ''))} placeholder="0.00" />

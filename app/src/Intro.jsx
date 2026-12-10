@@ -35,10 +35,12 @@ export default function Intro() {
       {!last && <button className="primary" onClick={() => setI(i + 1)}>Next</button>}
       {!last && <button className="plain" onClick={close}>Skip</button>}
       {last && <>
-        <a className="primary intro-go" href="#live" onClick={close} aria-describedby="intro-live">Watch the live demo</a>
-        <p id="intro-live" className="muted intro-sub">No wallet needed. A stolen key pays a stranger, the payment is held, and one guardian signature cancels everything.</p>
-        <a className="secondary intro-go" href="#demo" onClick={close}>Try it with test money</a>
-        <a className="plain intro-go" href="#owner" onClick={close}>Start with My money</a>
+        {/* #owner?stranger opens the pay form filled in with a test stranger and $0.01 */}
+        <a className="primary intro-go" href="#owner?stranger" onClick={close} aria-describedby="intro-try">Try it: send 0.01 test dollars to a stranger, then undo</a>
+        <p id="intro-try" className="muted intro-sub">No wallet needed. The payment waits, and Undo keeps the money with you.</p>
+        <a className="secondary intro-go" href="#live" onClick={close} aria-describedby="intro-live">Watch the live demo</a>
+        <p id="intro-live" className="muted intro-sub">The vault's real history on chain.</p>
+        <a className="plain intro-go" href="#demo" onClick={close}>Try every scene with test money</a>
       </>}
     </dialog>
   )

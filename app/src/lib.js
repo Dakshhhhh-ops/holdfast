@@ -62,6 +62,8 @@ export const thief = D.thief || privateKeyToAddress(keccak256(toHex('holdfast-de
 export const storeKey = k => `hf2:${D.chainId}:${(D.vault || '').toLowerCase()}:${k}`
 for (const k of ['hf.ownerKey', 'hf.guardianSeed', 'hf.proof']) localStorage.removeItem(k)
 const isKey = k => /^0x[0-9a-fA-F]{64}$/.test(k || '')
+// Built with the shared demo owner key and guardian seed: every visitor drives the same vault.
+export const sharedDemo = isKey(import.meta.env.VITE_DEMO_OWNER_PK) && isKey(import.meta.env.VITE_DEMO_GUARDIAN_SEED)
 
 // ---------- owner key (demo: kept in this browser) ----------
 // Testnet demo only: app/.env (gitignored) may set VITE_DEMO_OWNER_PK to the owner key Seed used, so this browser

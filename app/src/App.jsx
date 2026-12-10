@@ -5,8 +5,8 @@ import Registry from './Registry'
 import Demo from './Demo'
 import Intro from './Intro'
 import Live from './Live'
-import { txUrl, short, gasless, storeKey, agentLog, usePoll } from './lib'
-import { PausedBanner } from './parts'
+import { txUrl, short, gasless, storeKey, agentLog, usePoll, readVault, guardianUnfreeze, sharedDemo } from './lib'
+import { PausedBanner, Status, useAction } from './parts'
 import './shell-intro.css'
 
 const TABS = { owner: ['My money', Owner], guardian: ['Guardian', Guardian], registry: ['Payees', Registry], demo: ['Try it', Demo] }
@@ -54,8 +54,25 @@ export default function App() {
         </nav>
       </header>
       <PausedBanner />
+      {sharedDemo && <FrozenBanner />}
       <main id="main">{shown.map(k => { const Screen = VIEWS[k][1]; return <Screen key={k} /> })}</main>
       <Proof log={all} />
+    </div>
+  )
+}
+
+// Shared demo vault left frozen by an earlier visitor: let the next one reset it from any tab.
+function FrozenBanner() {
+  const [frozen, , reload] = usePoll(() => readVault('frozen'))
+  const a = useAction()
+  if (!frozen) return null // once unfrozen the open screen shows it: Pay someone is back
+  return (
+    <div className="paused-banner">
+      <p role="status">This demo vault is frozen: a visitor stopped mid-demo.</p>
+      <button type="button" className="small" onClick={() => a.go(guardianUnfreeze, () => { reload(); return 'Unfrozen. You can pay again.' })} disabled={a.busy}>
+        {a.spinning ? 'Unfreezing…' : 'Reset the demo: unfreeze (owner + guardian)'}
+      </button>
+      <Status msg={a.msg} ref={a.ref} />
     </div>
   )
 }
