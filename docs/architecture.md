@@ -127,7 +127,7 @@ Pure library that rebuilds a Lamport public key hash from a signature. Has its o
 
 ### MockTUSD8
 
-ERC-20 with 6 decimals and a public `mint`, used in tests and local runs. On Aevum the deployment uses the real tUSD8 at `0x456569838f1d43009A91ebA4263147Afd7233483`.
+ERC-20 with 6 decimals and a public `mint`, used in tests and local runs. The current Aevum deployment also uses it (`0x0b784B0795e5CFa47cE575de75A6eB3Dbd5F6359`), because the tUSD8 faucet was out of reach; without `--mock-token` the deploy uses the real tUSD8 at `0x456569838f1d43009A91ebA4263147Afd7233483`.
 
 ## EIP-712 messages
 

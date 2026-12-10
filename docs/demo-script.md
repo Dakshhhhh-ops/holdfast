@@ -16,9 +16,9 @@ The story: Margaret pays her bills from a Holdfast vault. Her son is her guardia
 
 ## Before the call
 
-Amounts are sized to the faucet: one Discord faucet run gives 5 tUSD8, and the seed uses 3.7 of it.
+Amounts were sized to the faucet (one Discord faucet run gives 5 tUSD8; the seed uses 3.7). The live deploy uses our MockTUSD8, so the amounts are the same but the money is minted.
 
-- [ ] Deployed on Aevum with real tUSD8 and a **90-second recall window**: `RECALL_WINDOW=90 node scripts/deploy-aevum.mjs`. Seed done: bonds Kestrel Pharmacy 0.50, Kestrel Haulage 0.50, Northgate Supply Co 0.20; vault deposit 2.50; owner `instantCap` 1.00. The default 300-second window doesn't suit a 3-minute slot: the "undo until" countdown would outlast the demo.
+- [ ] Live call only: a vault with a **90-second recall window**. The Aevum deploy (10 Dec, MockTUSD8) uses the default 300 seconds, which outlasts a 3-minute slot. Seed: bonds Kestrel Pharmacy 0.50, Kestrel Haulage 0.50, Northgate Supply Co 0.20; vault deposit 2.50; owner `instantCap` 1.00.
 - [ ] Payees linked to their ERC-8004 agents in QDay's registry (`0xF45E7f39Caba1d2055f613970575a7e7069636Be`); the Registry screen shows their agentIds.
 - [ ] Open the app once before the call and close the first-visit intro (it shows once per browser). On a screen 1100 px or wider, My money and Guardian sit side by side, so the hold and the cancel are on one screen.
 - [ ] Agent session granted (`npm run grant` in `agent/`) at least 90 s (one recall window) before the call: a new session only starts after that safety wait. Budget smaller than 5.00 so the Northgate invoice is refused. The agent's own ERC-8004 agentId is in `agent/out/identity.json`.

@@ -53,7 +53,7 @@ The arbiter decides slashes, flags rotations and marks custodial payees. On test
 ## Recovery address and test money
 
 - `rescue()` can only pay `recoveryAddress`. Make it a fresh address that has never sent a transaction (or another Holdfast vault). An EOA that has signed anything has exposed its public key, so on Q-Day an attacker could derive its private key and the rescue would hand them the funds.
-- With `MockTUSD8` anyone can mint, so bonds cost nothing and "bonded" means nothing. Only a deployment on the real tUSD8 backs the bond claims.
+- With `MockTUSD8` anyone can mint, so bonds cost nothing and "bonded" means nothing. The current Aevum deployment uses it; only a deployment on the real tUSD8 backs the bond claims.
 
 ## Out of scope
 

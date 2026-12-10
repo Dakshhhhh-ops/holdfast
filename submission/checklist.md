@@ -14,7 +14,7 @@ Status key: **done** (checked and true now), **TODO** (ours to do), **blocked** 
 | 2 | Repo is public and opens in a logged-out browser | done (public); TODO (logged-out check) | `gh repo view Dakshhhhh-ops/holdfast` returns `"visibility":"PUBLIC"`. Open it once in a private window before submitting. |
 | 3 | No private keys, `.env` files or API keys in the repo or commit history | done, re-check after the last push | `git ls-files` lists only `.env.example` files (empty values; `relayer/.env.example` has the placeholder `0x_relayer_private_key_funded_with_tQDAY`). `git log --all --diff-filter=A --name-only` shows no `.env` ever added. `git log --all -p` searched for key-like names with 64-hex values, hard-coded `privateKeyToAccount('0x…')`, mnemonics and the anvil default key: no hits. The only 64-hex "seed" in history is the Lamport test vector in `contracts/test/vectors.json`. The local `.env` and `agent/.env` exist and are ignored (`git check-ignore`). Re-run these after the final commits, which add `render.yaml` and `.github/workflows/pages.yml` (both read before committing: no keys, only `sync: false` placeholders). |
 | 4 | README lets a stranger run the project | done, TODO (clean-clone run) | README has a Quickstart (install, `forge test`, `local-e2e`, deploy dry run, deploy) and links `docs/setup.md`. README is 167 lines / 2,955 words (Quickstart starts with Docker). On 9 Dec: `forge test` 85 passed, `node scripts/local-e2e.mjs` 48/48 steps, and CI runs the contract, relayer, alerts, agent and app tests on every push from a fresh checkout. Still to do: one manual run from a fresh clone. |
-| 5 | Contract/app deployed on the official testnet (Aevum, chain 44005), not another network | TODO | No `docs/deployment.md` yet, and `app/src/deployments.json` has empty addresses (`chainId: 0`). Run `node scripts/deploy-aevum.mjs` with funded keys. Blocked on faucet funds if the deployer hasn't got 5 tQDAY + 5 tUSD8 (Discord `/faucet`). |
+| 5 | Contract/app deployed on the official testnet (Aevum, chain 44005), not another network | done | `node scripts/deploy-aevum.mjs --mock-token` on 10 Dec 2026. `docs/deployment.md` lists every contract, account and setup tx with explorer links; `app/src/deployments.json` has `chainId: 44005` and the vault `0xF8597B6B1Fdf197678E8104f18079EAB12eB55ED`. Factory `0xD9B2…2c13`, payee registry `0xbB5b…C499`, MockTUSD8 `0x0b78…6359`. Gas came from a transfer; test money is our MockTUSD8 (see #14). |
 | 6 | Demo video link works without login | TODO / optional | No video yet. Not required by the deliverables (top 5 present live), but if we add a link it must open in a private window. Plan: `submission/video-plan.md`. |
 | 7 | All team members are listed and registered | TODO (confirm) | `submission/buidl.md` "Team" lists Daksh (Dakshhhhh-ops). Add any teammates, and make sure every member has a DoraHacks account, is registered for the hackathon and is on the BUIDL. |
 
@@ -23,8 +23,8 @@ Status key: **done** (checked and true now), **TODO** (ours to do), **blocked** 
 | # | Deliverable | Status | Evidence / what's left |
 |---|---|---|---|
 | 8 | Open source codebase: public GitHub repo with clean, readable code | done | Public repo, MIT `LICENSE` at the root ("MIT License, Copyright (c) 2026 Holdfast contributors"). Uncommitted vault changes (payee-scoped sessions, invoice hash) must be committed and pushed before the deadline. |
-| 9 | Aevum integration: evidence the app uses QDay infrastructure (contracts, ERC-8004, QDay dapps) | TODO (blocked on #5) | Real tUSD8 `0x4565…3483` and QDay's ERC-8004 Identity Registry `0xF45E…36Be` are wired in, but the evidence judges want is our own contract addresses and tx hashes on the Aevum explorer, which come from the deploy. Then fill the README "Proof of live execution" table and the BUIDL "What is live on Aevum" table. |
-| 10 | Live deployment: a functional demo, prototype interface, or a packaged Docker image | done (Docker); hosted app TODO | `Dockerfile` + `docker-compose.yml` committed. Tested 9 Dec from a clean image: `docker compose up --build` exits 0, deploy container exits 0, relayer `/health` 200, app at :8080 loads in Chromium and shows the seeded vault ($2.50) with no page errors; `find` in the image finds no `.env` or key file. README Quickstart links `docs/docker.md`. Hosted app (Pages + Render) waits for the Aevum deploy. |
+| 9 | Aevum integration: evidence the app uses QDay infrastructure (contracts, ERC-8004, QDay dapps) | done, one gap | Our contracts and txs are on the Aevum explorer (README "Proof of execution", BUIDL "What is live on Aevum"). QDay's ERC-8004 Identity Registry `0xF45E…36Be` holds the payee and agent identities (agentId 1876, tx in `docs/deployment.md`). Gap: the money is our MockTUSD8, not QDay's tUSD8 `0x4565…3483`, because its faucet needed mainnet holdings or Discord verification. The code is wired for real tUSD8; switching is a redeploy without `--mock-token`. |
+| 10 | Live deployment: a functional demo, prototype interface, or a packaged Docker image | done (Docker); hosted app TODO | `Dockerfile` + `docker-compose.yml` committed. Tested 9 Dec from a clean image: `docker compose up --build` exits 0, deploy container exits 0, relayer `/health` 200, app at :8080 loads in Chromium and shows the seeded vault ($2.50) with no page errors; `find` in the image finds no `.env` or key file. README Quickstart links `docs/docker.md`. Aevum deploy done; hosted app (Pages + Render) still TODO. |
 
 ## Documentation and presentation (section 5)
 
@@ -38,7 +38,7 @@ Status key: **done** (checked and true now), **TODO** (ours to do), **blocked** 
 | # | Rule | Status | Evidence |
 |---|---|---|---|
 | 13 | All code developed in the build window (16 Nov to 11 Dec) | done | First commit 8 Dec 2026 22:09 IST; all 19 commits are from 8 to 9 Dec. |
-| 14 | Smart contracts run on Aevum testnet with test tokens only | TODO (blocked on #5) | Deploy script checks the RPC is chain 44005 and uses real tUSD8. MockTUSD8 is only for local runs. |
+| 14 | Smart contracts run on Aevum testnet with test tokens only | done, with a caveat | Deploy script checks the RPC is chain 44005; gas is tQDAY. The test money is our own MockTUSD8 `0x0b78…6359` on Aevum (6 decimals, public mint), not QDay's tUSD8: test tokens only, but anyone can mint it, so the payee bonds on this deploy are free (README Limits says so). Real tUSD8 is a redeploy with `--mock-token` removed. |
 | 15 | Solo or a team of 2 to 4 | TODO | Confirm and list the team (#7). |
 | 16 | Commits by the team only, no tool attribution | done | `git log` authors: Dakshhhhh-ops only (19 commits); no `Co-authored-by` trailers; no mention of AI tools in tracked files (`git grep`). |
 
@@ -64,13 +64,13 @@ From the starter kit, section 6. "Where" is what a judge should open.
 | README gas table updated to the 9 Dec numbers after the trailing cap and slash change (286,841 / 279,487 / 668,774) | Done |
 | README and BUIDL describe payee-scoped sessions and invoice fingerprints the same way | done (README "How it works" 4 and 5) |
 | Bench re-run on the fixed contracts; last row of the bench table updated in README, BUIDL and `agent/bench/results.md` | TODO |
-| Deploy on Aevum; addresses, agentIds and tx hashes pasted into README and BUIDL | TODO |
+| Deploy on Aevum; addresses, agentIds and tx hashes pasted into README and BUIDL | done (10 Dec 2026, MockTUSD8) |
 | Agent run on Aevum: `agent/out/log.jsonl` has paid, held and refused outcomes with hashes | TODO |
 | Hosted app tested on a phone, logged out | TODO |
 | The owner key shown in the Q-Day beat is a throwaway testnet key | TODO (confirm after deploy) |
-| No TODO left in the pasted BUIDL text | TODO (Team filled; deployment addresses still pending) |
+| No TODO left in the pasted BUIDL text | TODO (Team filled; deployment table filled, check no `{...}` placeholder is left) |
 | History secret scan re-run after the final push (#3) | TODO |
 
 ## Still unmet (needs a decision, not just time)
 
-- **Live deployment and proof of execution.** Nothing is on Aevum yet. This is the biggest gap: the judging asks for live on-chain activity, and two deliverables depend on it.
+- **Live deployment and proof of execution.** Done on Aevum (10 Dec 2026) with our MockTUSD8, not QDay's tUSD8. Held, recall and guardian cancel-all are on testnet with tx links. What is left: the hosted app. Moving to real tUSD8 needs faucet money and a redeploy.

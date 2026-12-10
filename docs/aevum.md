@@ -42,7 +42,7 @@ Checked 8 Dec 2026. "RPC-verified" means I queried https://rpc-test.qday.info my
 | EIP-2612 permit | **Yes.** The implementation bytecode has selectors for `permit` (`d505accf`), `nonces` and `DOMAIN_SEPARATOR`. `DOMAIN_SEPARATOR()` = `0x7838e6c4...658022`. EIP-712 domain: name `tUSD8`, version `2` (inferred from FiatToken). | RPC-verified |
 | EIP-3009 | **Yes.** `transferWithAuthorization`, `receiveWithAuthorization`, `cancelAuthorization` and `authorizationState` are present, including the v2.2 `bytes signature` overloads. `TRANSFER_WITH_AUTHORIZATION_TYPEHASH` = `0x7c7c6cdb...1c2267`. | RPC-verified |
 | Other | Includes FiatToken `blacklist`/`isBlacklisted` and `pause`. Minting is limited to configured minters, so we cannot mint it ourselves; use the faucet. Total supply is about 3.23M tUSD8. | RPC-verified (selectors, `totalSupply`) |
-| How to get it | Discord `/faucet` (5 tUSD8, once). Ask the organizers or other builders for more. Use MockTUSD8 locally. | [qday.io/builder-challenge](https://qday.io/builder-challenge) |
+| How to get it | Discord `/faucet` (5 tUSD8, once; needs Discord verification). The web faucet needs mainnet ETH/USDT/USDC holdings. Ask the organizers or other builders for more. Without it, deploy with `--mock-token` (our MockTUSD8, as the current deployment does). | [qday.io/builder-challenge](https://qday.io/builder-challenge) |
 
 Holdfast impact: MockTUSD8 should use **6 decimals**. Vault deposits could use `permit` or EIP-3009 `receiveWithAuthorization` to make them gasless.
 

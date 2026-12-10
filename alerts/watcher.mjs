@@ -50,12 +50,14 @@ const save = c => { writeFileSync(STATE + '.tmp', JSON.stringify(c)); renameSync
 let cur
 try { cur = JSON.parse(readFileSync(STATE)) } catch {}
 const sleep = ms => new Promise(r => setTimeout(r, ms))
-console.log(`watching vault ${VAULT}, alerts to Telegram chat ${CHAT}`)
+let announced = false
 
 for (let wait = POLL; ; await sleep(wait)) {
   try {
     const head = Number(await client.getBlockNumber())
     if (!cur) save(cur = { block: head + 1, log: 0 }) // first run: from now on, no history
+    // only now is "from now on" a real block, so a payment made right after this line is never skipped
+    if (!announced) { console.log(`watching vault ${VAULT} from block ${cur.block}, alerts to Telegram chat ${CHAT}`); announced = true }
     const to = Math.min(head, cur.block + 999) // shortcut: 1000-block pages, may need fewer on RPCs with tighter getLogs limits
     if (to >= cur.block) {
       const logs = await client.getLogs({ address: VAULT, events, fromBlock: BigInt(cur.block), toBlock: BigInt(to) })
