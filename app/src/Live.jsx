@@ -1,9 +1,11 @@
 import { useEffect, useReducer, useRef, useState } from 'react'
-import { short, chain } from './lib'
+import { createPublicClient, http } from 'viem'
+import { short, chain, D, vaultAbi, tokenAbi, knownPayees, txUrl, fmt } from './lib'
 import { initial, reduce, rowState, money, dollars, cents } from './live-state.js'
+import { story, chunks, FALLBACK, TEST_VAULT } from './live-proof.js'
 import './live-timeline.css'
 
-// Public Q-Day drill service (drill/server.mjs). Unset: the page explains and links to the recorded local run.
+// Public Q-Day drill service (drill/server.mjs). Unset: the page shows the demo vault's real history from the chain.
 const DRILL = (import.meta.env.VITE_DRILL_URL || '').replace(/\/$/, '')
 const PROOF = 'https://github.com/Dakshhhhh-ops/holdfast/blob/main/app/screens/e2e-results.json'
 const WAKE = 'Waking the demo server. It sleeps when nobody uses it and takes 30 to 60 seconds to start.'
@@ -139,7 +141,7 @@ export default function Live() {
       <h1 id="h-live">Live demo</h1>
       <p className="lede">No wallet, no funds: a real attack on a demo vault on {chain.name}, stopped by one guardian signature.</p>
       {!DRILL ? (
-        <p className="notice">The live demo goes up once the testnet deploy is done. Until then, see the <a href={PROOF} target="_blank" rel="noreferrer">recorded local run</a> with every transaction hash.</p>
+        <Proof />
       ) : <>
         <button className="primary" onClick={run} disabled={busy} aria-describedby="live-note">
           {phase === 'connecting' || phase === 'waiting' || phase === 'running' ? 'Attack running…' : phase === 'watching' ? 'Another run is going…' : steps.length ? 'Run the attack again' : 'Run the attack'}
@@ -163,7 +165,7 @@ export default function Live() {
         </dl>
       )}
       {pre.map((s, i) => <p key={i} className="muted">Preflight: {s.outcome} <Tx s={s} /></p>)}
-      <ol className="plainlist live-steps">
+      {DRILL && <ol className="plainlist live-steps">
         {STEPS.map(([n, title, expect]) => {
           const got = byN(n), [state, label] = rowState(n, got, phase === 'running' || phase === 'watching', next)
           return (
@@ -180,7 +182,7 @@ export default function Live() {
             </li>
           )
         })}
-      </ol>
+      </ol>}
       {summary && <p ref={sumRef} tabIndex={-1} className="card ok live-end"><strong>{summary}</strong></p>}
       {lr && !lr.steps && phase === 'idle' && <p className="muted">The last run's transactions: {lr.txs?.map(h => last.explorer
         ? <a key={h} className="mono" href={`${last.explorer.replace(/\/$/, '')}/tx/${h}`} target="_blank" rel="noreferrer">{short(h)} </a>
@@ -194,4 +196,78 @@ function Tx({ s }) {
   return s.explorerUrl
     ? <a className="mono" href={s.explorerUrl} target="_blank" rel="noreferrer" aria-label={`Transaction ${short(s.txHash)} on the explorer`}>{short(s.txHash)}</a>
     : <span className="mono" title={s.txHash}>{short(s.txHash)}</span>
+}
+
+// Aevum's RPC takes 1 to 14 s and drops connections: retry each read, and give up after a minute.
+const retry = async (f, n = 3) => { for (let i = 1; ; i++) try { return await f() } catch (e) { if (i >= n) throw e; await new Promise(r => setTimeout(r, 1000 * i)) } }
+const deadline = (p, ms) => Promise.race([p, new Promise((_, no) => setTimeout(() => no(new Error('timeout')), ms))])
+
+// One HTTP request per round (JSON-RPC batch): far fewer chances for the RPC to drop one.
+const rpc = createPublicClient({ chain, transport: http(undefined, { batch: true, timeout: 20000, retryCount: 1 }) })
+
+async function readProof() {
+  const head = await retry(() => rpc.getBlockNumber())
+  const ranges = chunks(BigInt(D.startBlock || 0), head).flatMap(([fromBlock, toBlock]) => [D.vault, TEST_VAULT].map(address => ({ address, fromBlock, toBlock })))
+  const logs = (await Promise.all(ranges.map(r => retry(() => rpc.getContractEvents({ ...r, abi: vaultAbi }))))).flat()
+  const s = story(logs, knownPayees)
+  const [balance, times] = await Promise.all([
+    retry(() => rpc.readContract({ address: D.tUSD8, abi: tokenAbi, functionName: 'balanceOf', args: [D.vault] })).catch(() => null),
+    Promise.all([...new Set(s.entries.map(e => e.block))].map(b => retry(() => rpc.getBlock({ blockNumber: b })).then(x => [b, Number(x.timestamp)], () => [b, null]))),
+  ])
+  const at = new Map(times)
+  return { ...s, balance, entries: s.entries.map(e => ({ ...e, time: at.get(e.block) })) }
+}
+
+const when = t => t ? new Date(t * 1000).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' }) : 'Time not read'
+
+function Proof() {
+  const [st, setSt] = useState({ phase: 'loading' })
+  const [tries, setTries] = useState(0)
+  useEffect(() => {
+    let on = true, again
+    setSt(s => s.phase === 'fallback' ? { phase: 'retrying' } : { phase: 'loading' }) // keep the recorded list on screen while retrying
+    const slow = setTimeout(() => on && setSt(s => s.phase === 'loading' ? { phase: 'slow' } : s), 8000)
+    deadline(readProof(), 60000).then(r => on && setSt({ phase: 'done', ...r }), () => {
+      if (!on) return
+      setSt({ phase: 'fallback' })
+      if (tries < 2) again = setTimeout(() => setTries(t => t + 1), 15000) // the RPC often answers a little later
+    }).finally(() => clearTimeout(slow))
+    return () => { on = false; clearTimeout(slow); clearTimeout(again) }
+  }, [tries])
+
+  const { phase } = st
+  const list = phase === 'done' ? st.entries : phase === 'fallback' || phase === 'retrying' ? FALLBACK : null
+  const note = {
+    loading: `Reading the vault's history from ${chain.name}…`,
+    slow: 'Still reading. The test network can take up to a minute to answer.',
+    done: `Read from ${chain.name} just now: ${st.entries?.length} events.`,
+    fallback: `Could not reach ${chain.name} just now. These are the recorded transactions; each link opens the explorer.`,
+    retrying: `Trying ${chain.name} again. The recorded transactions stay below meanwhile.`,
+  }[phase]
+  return <>
+    <p>The demo vault's real history, read from the chain in your browser. No server in between.</p>
+    <p className={`status${phase === 'loading' || phase === 'done' ? '' : ' wait'}`} role="status" aria-live="polite">
+      {note}
+      {(phase === 'fallback' || phase === 'retrying') && <> <button type="button" className="small" onClick={() => setTries(t => t + 1)}>Try again</button></>}
+    </p>
+    {phase === 'done' && (
+      <dl className="card live-money">
+        <div><dt>Reached unknown addresses</dt><dd className={st.unknownTotal === 0n ? 'zero' : 'lost'}>{fmt(st.unknownTotal)}</dd></div>
+        <div><dt>Payments held</dt><dd>{fmt(st.heldTotal)}</dd></div>
+        <div><dt>In the vault now</dt><dd className={st.balance == null ? 'unknown' : ''}>{st.balance == null ? 'Not read' : fmt(st.balance)}</dd></div>
+      </dl>
+    )}
+    {list && (
+      <ol className="plainlist live-steps" aria-label="What happened on the vault">
+        {list.map(e => (
+          <li key={e.key} className="card live-step done">
+            <p className="beat-n">{e.time !== undefined ? when(e.time) : 'Recorded'}{e.test ? ' · Test vault' : ''}</p>
+            <p className="live-what">{e.what}</p>
+            <p className="muted">{e.amount != null && <>{fmt(e.amount)} · </>}<Tx s={{ txHash: e.hash, explorerUrl: txUrl(e.hash) }} /></p>
+          </li>
+        ))}
+      </ol>
+    )}
+    <p className="muted">The full six-step attack runs on a local server. See the <a href={PROOF} target="_blank" rel="noreferrer">recorded local run</a> with every transaction hash.</p>
+  </>
 }
