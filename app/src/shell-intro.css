@@ -5,7 +5,7 @@
 .shell-live:hover { background: rgba(255, 255, 255, .12); }
 .shell-live[aria-current="page"] { background: var(--paper); color: var(--ink); border-color: var(--paper); }
 /* side by side, the routed tab stays filled and the other shown one is outlined, so only one reads as selected */
-nav a.shell-shown:not([aria-current]) { box-shadow: inset 0 0 0 2px var(--paper); font-weight: 600; }
+nav a.shell-shown:not([aria-current]) { box-shadow: inset 0 -3px 0 color-mix(in srgb, var(--paper) 60%, transparent); }
 
 .proof-last .st, .proof-list .st { font-weight: 700; white-space: nowrap; }
 .proof-meta { white-space: nowrap; color: #aab7bf; font-size: 14px; }

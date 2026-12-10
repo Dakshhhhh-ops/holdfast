@@ -259,9 +259,9 @@ function Proof() {
     )}
     {list && (
       <ol className="plainlist live-steps" aria-label="What happened on the vault">
-        {list.map(e => (
+        {list.map((e, i) => (
           <li key={e.key} className="card live-step done">
-            <p className="beat-n">{e.time !== undefined ? when(e.time) : 'Recorded'}{e.test ? ' · Test vault' : ''}</p>
+            <p className="beat-n">{String(i + 1).padStart(2, '0')} · {e.time !== undefined ? when(e.time) : 'Recorded'}{e.test ? ' · Test vault' : ''}</p>
             <p className="live-what">{e.what}</p>
             <p className="muted">{e.amount != null && <>{fmt(e.amount)} · </>}<Tx s={{ txHash: e.hash, explorerUrl: txUrl(e.hash) }} /></p>
           </li>

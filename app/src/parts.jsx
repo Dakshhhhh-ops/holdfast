@@ -27,7 +27,7 @@ export const Roll = ({ text }) => <span className="fig roll">{[...text].map((c, 
 // Held payments with a live countdown; `action` renders the per-row button (Owner: Undo).
 export function HeldList({ items, action, empty = 'Nothing is waiting.' }) {
   const now = useNow()
-  if (!items) return null
+  if (!items) return <p className="muted reading">Reading the vault…</p>
   if (!items.length) return <p className="muted">{empty}</p>
   return (
     <ul className="held">

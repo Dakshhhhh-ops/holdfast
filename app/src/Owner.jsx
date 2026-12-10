@@ -28,7 +28,7 @@ export default function Owner() {
   return (
     <section aria-labelledby="h-owner">
       <h1 id="h-owner">Your money</h1>
-      <p className="balance" aria-live="polite">{fmt(bal)}</p>
+      <p className="balance" aria-live="polite">{bal == null ? <span className="reading">Reading balance…</span> : fmt(bal)}</p>
       {waiting > 0n && bal != null && <p className="muted">{fmt(bal - waiting)} free to spend. {fmt(waiting)} is waiting to go out.</p>}
       {bal === 0n && <p className="muted">Your account is empty.</p>}
       <NotConnected />

@@ -78,7 +78,7 @@ body {
 
 .phone { max-width: 460px; min-height: 100vh; margin: 0 auto; background: var(--paper); display: flex; flex-direction: column; }
 @media (min-width: 600px) {
-  .phone { margin: var(--s5) auto; min-height: calc(100vh - 48px); border-radius: 4px; box-shadow: 0 20px 60px rgba(0, 0, 0, .18); overflow: hidden; }
+  .phone { margin: var(--s5) auto; min-height: calc(100vh - 48px); border-radius: 0; border: 1px solid var(--line); overflow: hidden; }
 }
 
 /* header + tabs */
@@ -192,10 +192,14 @@ details.key .small { margin: 6px 0 12px; }
 .small-note, .proof .muted { color: #aab7bf; font-size: 14px; }
 
 /* first-visit intro (a modal <dialog>) */
-.intro { width: min(420px, calc(100vw - 32px)); max-height: calc(100vh - 32px); border: 0; border-radius: 4px; padding: 22px 20px 12px; background: var(--paper); color: var(--ink); box-shadow: 0 20px 60px rgba(0, 0, 0, .35); }
+.intro { width: min(420px, calc(100vw - 32px)); max-height: calc(100vh - 32px); border: 1px solid var(--line); border-radius: 0; padding: 22px 20px 12px; background: var(--paper); color: var(--ink); }
 .intro::backdrop { background: rgba(11, 17, 21, .6); }
 .intro h2 { margin-top: var(--s1); }
 [tabindex="-1"]:focus { outline: none; }
+
+/* still loading from the chain: italic, like anything that is waiting */
+.reading { font-style: italic; }
+.balance .reading { font: italic 400 1.1rem/1.4 var(--sans); color: var(--muted); }
 
 /* wide screens: My money and Guardian side by side */
 @media (min-width: 1100px) {
