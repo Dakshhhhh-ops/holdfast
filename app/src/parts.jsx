@@ -20,7 +20,7 @@ export function NotConnected() {
 }
 
 // Figures (amounts, times, addresses) in mono tabular type. Roll re-mounts each changed character, so a ticking
-// countdown slides its new digit in (CSS; off under reduced motion). Text content is unchanged for tests and readers.
+// countdown digits as plain tabular figures; a rolling digit looked half-drawn in still frames
 export const Fig = ({ children }) => <span className="fig">{children}</span>
 export const Roll = ({ text }) => <span className="fig roll">{[...text].map((c, i) => <span key={`${i}:${c}`}>{c}</span>)}</span>
 

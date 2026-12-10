@@ -4,7 +4,8 @@
 .shell-live { color: var(--top-ink); font-weight: 600; text-decoration: none; border: 2px solid currentColor; border-radius: 999px; padding: 8px 14px; min-height: 44px; display: inline-flex; align-items: center; }
 .shell-live:hover { background: rgba(255, 255, 255, .12); }
 .shell-live[aria-current="page"] { background: var(--paper); color: var(--ink); border-color: var(--paper); }
-nav a.shell-shown { background: var(--paper); color: var(--ink); font-weight: 600; }
+/* side by side, the routed tab stays filled and the other shown one is outlined, so only one reads as selected */
+nav a.shell-shown:not([aria-current]) { box-shadow: inset 0 0 0 2px var(--paper); font-weight: 600; }
 
 .proof-last .st, .proof-list .st { font-weight: 700; white-space: nowrap; }
 .proof-meta { white-space: nowrap; color: #aab7bf; font-size: 14px; }

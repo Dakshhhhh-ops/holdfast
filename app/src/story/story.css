@@ -153,7 +153,6 @@ a:hover { text-decoration-thickness: 2px; }
 .fig-big { font: 400 clamp(2rem, 2.4vw + 1rem, 3.2rem)/1 var(--mono); letter-spacing: -.03em; }
 .bench p { color: var(--chrome-soft); max-width: 40rem; }
 .bench b { color: var(--chrome-ink); font-weight: 600; }
-.bench .before .fig-big { text-decoration: line-through; text-decoration-thickness: 2px; text-decoration-color: var(--gold); }
 @media (min-width: 760px) { .bench li { grid-template-columns: minmax(12rem, 4fr) 8fr; align-items: baseline; } }
 
 /* 03 cancel: the signature scene. Default CSS is the final state (no JS, reduced motion). */

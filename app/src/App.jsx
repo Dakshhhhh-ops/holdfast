@@ -12,7 +12,8 @@ import './shell-intro.css'
 const TABS = { owner: ['My money', Owner], guardian: ['Guardian', Guardian], registry: ['Payees', Registry], demo: ['Try it', Demo] }
 // #pair?vault=…&chain=… is the guardian's pairing screen, opened from a link. #live, the wallet-free drill, is a header link, not a tab
 const VIEWS = { ...TABS, pair: ['Pair', Pair], live: ['Live demo', Live] }
-const route = () => { const r = location.hash.slice(1).split('?')[0]; return r in VIEWS ? r : 'owner' }
+// #payees is what the tab says, so accept it for the Payees screen
+const route = () => { const h = location.hash.slice(1).split('?')[0], r = h === 'payees' ? 'registry' : h; return r in VIEWS ? r : 'owner' }
 // On a wide screen My money and Guardian sit side by side, so one screen shows the hold and the cancel
 const WIDE = matchMedia('(min-width: 1100px)')
 

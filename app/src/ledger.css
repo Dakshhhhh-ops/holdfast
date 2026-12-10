@@ -32,10 +32,6 @@ h2.ledger-h { color: var(--muted); margin: var(--s6) 0 0; padding-bottom: var(--
 }
 @keyframes strike { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0); } }
 
-/* undo-until countdown: a changed digit rolls in from above, then stops */
-.roll { display: inline-block; clip-path: inset(0 -2px); }
-.roll > span { display: inline-block; animation: roll var(--d-ui) var(--ease-firm); }
-@keyframes roll { from { transform: translateY(-100%); } }
 
 /* badges read as small stamps, not pills */
 .badge, .beat-tag { border-radius: 3px; font: 600 .72rem/1.5 var(--mono); text-transform: uppercase; letter-spacing: .08em; padding: 3px 8px; }
@@ -73,4 +69,4 @@ button { transition: background-color var(--d-ui) var(--ease-firm), border-color
 
 /* gradients vanish in forced colours: fall back to a plain outline there */
 @media (forced-colors: active) { :where(button, a):focus-visible { outline: 3px solid CanvasText; } }
-/* prefers-reduced-motion: the rule at the end of styles.css stops every animation and transition, strike and roll included */
+/* prefers-reduced-motion: the rule at the end of styles.css stops every animation and transition and the strike included */
