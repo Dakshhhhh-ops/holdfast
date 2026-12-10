@@ -1,7 +1,7 @@
 /* shell: header row, nav, proof strip; and the first-visit intro */
 .shell-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 10px; }
 .shell-row .mark { margin: 0; }
-.shell-live { color: var(--top-ink); font-weight: 600; text-decoration: none; border: 2px solid currentColor; border-radius: 999px; padding: 8px 14px; min-height: 44px; display: inline-flex; align-items: center; }
+.shell-live { color: var(--top-ink); font-weight: 600; text-decoration: none; border: 2px solid currentColor; border-radius: 2px; padding: 8px 14px; min-height: 44px; display: inline-flex; align-items: center; }
 .shell-live:hover { background: rgba(255, 255, 255, .12); }
 .shell-live[aria-current="page"] { background: var(--paper); color: var(--ink); border-color: var(--paper); }
 /* side by side, the routed tab stays filled and the other shown one is outlined, so only one reads as selected */
@@ -16,9 +16,9 @@ nav a.shell-shown:not([aria-current]) { box-shadow: inset 0 0 0 2px var(--paper)
 .proof-list li > :not(.st) { grid-column: 2; }
 
 .intro-lanes { list-style: none; padding: 0; margin: 10px 0 4px; display: grid; gap: 4px; font-size: 15px; }
-.intro-lanes li { padding: 6px 10px; border-radius: 10px; border: 1px solid var(--line); color: var(--muted); }
+.intro-lanes li { padding: 6px 10px; border-radius: 2px; border: 1px solid var(--line); color: var(--muted); }
 .intro-lanes li.on { border: 2px solid var(--brand); color: var(--ink); font-weight: 600; }
-.intro a.intro-go { box-sizing: border-box; min-height: 52px; padding: 12px 18px; border: 2px solid transparent; display: flex; align-items: center; justify-content: center; text-align: center; text-decoration: none; border-radius: 14px; }
+.intro a.intro-go { box-sizing: border-box; min-height: 52px; padding: 12px 18px; border: 2px solid transparent; display: flex; align-items: center; justify-content: center; text-align: center; text-decoration: none; border-radius: 2px; }
 .intro a.primary.intro-go { margin-bottom: 4px; }
 .intro a.plain.intro-go { text-decoration: underline; text-underline-offset: 4px; min-height: 48px; }
 .intro-sub { font-size: 15px; }
