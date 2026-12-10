@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
 
 // Dev only: serves the bill-pay agent's output (agent/out/log.jsonl, identity.json, invoices/<invoiceHash>.txt) at /agent/*
 // for the proof strip and the invoice text behind an assistant payment.
@@ -15,4 +16,9 @@ const agentOut = {
   },
 }
 
-export default { server: { port: 5173 }, plugins: [agentOut] }
+// Two pages: the app (index.html) and the judge story page (story.html).
+export default {
+  server: { port: 5173 },
+  plugins: [agentOut],
+  build: { rollupOptions: { input: { main: fileURLToPath(new URL('index.html', import.meta.url)), story: fileURLToPath(new URL('story.html', import.meta.url)) } } },
+}
