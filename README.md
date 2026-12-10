@@ -8,7 +8,8 @@ For the Aevum Builder Challenge #1.
 
 **Try it**
 
-- Hosted app: https://dakshhhhh-ops.github.io/holdfast/
+- The 60-second story: https://dakshhhhh-ops.github.io/holdfast/story.html
+- Hosted app on Aevum, gasless (the demo vault's keys are shared on purpose, test money only): https://dakshhhhh-ops.github.io/holdfast/
 - Live demo vault on the Aevum explorer: [`0xF859…55ED`](https://explorer-test.qday.info/address/0xF8597B6B1Fdf197678E8104f18079EAB12eB55ED)
 - Locally: `docker compose up --build`, then open http://localhost:8080/#demo ([docs/docker.md](docs/docker.md))
 

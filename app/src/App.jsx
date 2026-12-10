@@ -79,10 +79,18 @@ function Row({ e }) {
   </>
 }
 
+// The sticky bar's height varies with its content and width; keep scroll-padding just above it so focus never lands
+// under it. Module scope: a stable ref callback runs once per mounted bar, not on every render.
+const fitProof = el => {
+  if (!el) return
+  const set = () => { document.documentElement.style.scrollPaddingBottom = `${Math.ceil(el.getBoundingClientRect().height) + 24}px` }
+  set(); new ResizeObserver(set).observe(el)
+}
+
 function Proof({ log }) {
   const last = log[0]
   return (
-    <footer className="proof" aria-label="Proof on chain">
+    <footer className="proof" aria-label="Proof on chain" ref={fitProof}>
       <p className="proof-last" aria-live="polite">
         <span className="proof-tag">{gasless ? 'Proof · gasless' : 'Proof'}</span>
         {last ? <Row e={last} /> : <span className="proof-label">Every transaction appears here, with a link.</span>}

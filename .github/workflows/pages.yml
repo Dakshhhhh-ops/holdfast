@@ -38,6 +38,10 @@ jobs:
         env:
           VITE_RELAYER_URL: ${{ vars.VITE_RELAYER_URL }}
           VITE_DRILL_URL: ${{ vars.VITE_DRILL_URL }}
+          # Testnet demo only: the shared demo vault's owner key and guardian seed, so judges can click every scene
+          # on the hosted site. Its money is MockTUSD8 that anyone can mint.
+          VITE_DEMO_OWNER_PK: ${{ vars.VITE_DEMO_OWNER_PK }}
+          VITE_DEMO_GUARDIAN_SEED: ${{ vars.VITE_DEMO_GUARDIAN_SEED }}
       - uses: actions/upload-pages-artifact@v3
         with:
           path: app/dist
