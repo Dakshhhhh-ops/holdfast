@@ -20,7 +20,7 @@ Checked 8 Dec 2026. "RPC-verified" means I queried https://rpc-test.qday.info my
 | Per-tx gas limit | No official figure. cdk-erigon also has zk-counter limits (keccak, steps), so a very heavy tx can fail even under 30M. UNVERIFIED. | none found |
 | Gas price | `eth_gasPrice` = 1 gwei; baseFee = 7 wei | RPC-verified |
 | `eth_getLogs` range | 1,000 blocks max on the public RPC; about 1 block/s | UNVERIFIED ([antitout-aevum](https://github.com/LeDenti/antitout-aevum)) |
-| ERC-4337 | EntryPoint v0.7 `0x0000000071727De22E5E9d8BAf0edAc6f37da032` has code. `https://bundler.qday.info` answers `eth_supportedEntryPoints` with that address and `eth_chainId` with `0xabe5`. The starter kit says there is "no officially supported bundler or paymaster", and we found no published paymaster address, so Holdfast uses its own EIP-712 relayer. | RPC-verified 9 Dec (`cast code`, `curl`) |
+| ERC-4337 | EntryPoint v0.7 `0x0000000071727De22E5E9d8BAf0edAc6f37da032` has code. `https://bundler.qday.info` answers `eth_supportedEntryPoints` with that address and `eth_chainId` with `0xabe5`. The bundler is QDay's fork of Alchemy's rundler and lands user operations. No published paymaster, account factory or x402 facilitator. Holdfast's relayer can submit through it: see [ERC-4337 on Aevum](#erc-4337-on-aevum-what-holdfast-uses). | RPC-verified 9 and 10 Dec (`cast code`, `curl`) |
 | Other live infra | "x402 payments, a stablecoin paymaster, ERC-4337 smart accounts, and agent wallets" are live on testnet. Mainnet (chain 44002) is planned for Q1 2027. | [qday.io/build](https://qday.io/build), [wiki](https://wiki.qday.info/Knowledge/reference/chains) |
 
 ### Post-quantum precompiles (ML-DSA / Falcon / SLH-DSA)
@@ -30,6 +30,44 @@ Checked 8 Dec 2026. "RPC-verified" means I queried https://rpc-test.qday.info my
 - QDay publishes a PQC SDK: https://github.com/qday-io/qday-pqc-sdk (linked from signatory).
 - Standard precompiles respond: sha256 at `0x02` returns the expected hash, and blake2f at `0x09` rejects bad input. RPC-verified.
 - For Holdfast this means keccak-based Lamport in Solidity is a sound choice: it needs no precompile.
+
+## ERC-4337 on Aevum: what Holdfast uses
+
+Checked 10 Dec 2026, on chain and against QDay's GitHub.
+
+| Piece | What we found | Evidence |
+|---|---|---|
+| EntryPoint | v0.7 at `0x0000000071727De22E5E9d8BAf0edAc6f37da032`. v0.6 (`0x5FF1...2789`) and v0.8 (`0x4337...F108`) have no code. 13,797 txs to it so far. | `eth_getCode`; [explorer](https://explorer-test.qday.info/address/0x0000000071727De22E5E9d8BAf0edAc6f37da032) |
+| Bundler | `https://bundler.qday.info`. QDay's fork of rundler ([qday-io/qday-bundler](https://github.com/qday-io/qday-bundler), chain spec `qday_testnet.toml`). Answers `eth_supportedEntryPoints`, `eth_estimateUserOperationGas`, `eth_sendUserOperation`, `eth_getUserOperationReceipt`, `rundler_maxPriorityFeePerGas` (about 20,000 wei). No `pm_*` or `pimlico_*` methods. Its signer is `0x5646...246A`. | `curl` |
+| Paymaster | None published. The official build page says a stablecoin paymaster is live but gives no address ([qday.io/build](https://qday.io/build)). QDay's [demo-paymaster](https://github.com/qday-io/demo-paymaster) app runs on Polygon Amoy; its paymaster `0x8B91...E156` has no code on Aevum. In the last 768 user operations, 512 used one of 10 paymasters. Four are verified and were deployed by other teams. The busiest, `0x8DdF...3eFa` (233 ops), is unverified, deployed through the CREATE2 proxy by `0x94ef...9C05`, and embeds the tUSD8 address. No docs say who runs it or how to call it. Our keys hold 0 real tUSD8, so we could not use a tUSD8 paymaster anyway. | explorer logs API, `eth_getCode` |
+| Account factory | None at the usual addresses (SimpleAccountFactory v0.6/v0.7, Safe 4337 module, Light, Kernel, Coinbase, Solady). Teams deploy their own. | `eth_getCode` |
+| x402 facilitator | The build page says one is live. No URL, scheme or token is published, and we found none on GitHub. Not used. | [qday.io/build](https://qday.io/build) |
+| Starter kit | "there's no officially supported bundler or paymaster ... You can deploy your own ERC-4337 setup if you want to, but the team won't support or debug it." | [aevum-starter-kit README](https://github.com/qday-io/aevum-starter-kit) |
+
+### What Holdfast does with it
+
+- `relayer/aa.js` adds an opt-in submit mode. With `SUBMIT_MODE=4337`, every vault call the relayer accepts goes as a v0.7 user operation through QDay's bundler and EntryPoint. The vault calldata does not change.
+- The sender is a `RelayAccount` (`contracts/aa/RelayAccount.sol`, 60 lines, outside the vault contracts). It accepts a user operation only if the relayer key signed its hash. It can only call out when the EntryPoint or the relayer key asks.
+- Gas comes from the account's own tQDAY. There is no paymaster to call, so none is used.
+- The relayer checks the vault call with `eth_call` from the account first. A call that would revert is refused with the vault's error name, at no cost. After landing, the status comes from `UserOperationEvent.success`, not from the bundle tx.
+- Live account: [`0x8B6C...e70A`](https://explorer-test.qday.info/address/0x8B6C5036A036642F745426eb30d6c6792648e70A), owner = relayer `0x6FCe...B19E`.
+
+Live runs on 10 Dec (demo vault `0x94a1...0c0A`, 0.01 to the test stranger, then undo):
+
+| Action | User operation hash | Bundle tx |
+|---|---|---|
+| Pay 0.01, held | `0x81699e5db56771c1cdeb5414c7eb81db53465acfcedf5b9e32c2a3819da2ac44` | [`0xdf6ea809...84f5`](https://explorer-test.qday.info/tx/0xdf6ea80960749c75e092480b30b3e32e05c2e574e8e8ac9c2b036b6cd77884f5) |
+| Recall it | `0x3e30d8615d0359ff6a4bda5df08a551b96db25ecdd95967b8e75e40c4847e34b` | [`0xcdcfec9f...8b33`](https://explorer-test.qday.info/tx/0xcdcfec9f85c4e333c5a28b79a915fc0ce464f9d8ef691574b4b13f465ac58b33) |
+| Pay 0.01, held | `0x7937dc57617ba6bc0f34657c03be23e4daf1e3a4ad966fc33ef848238ee3f139` | [`0x5adce24f...0d2d`](https://explorer-test.qday.info/tx/0x5adce24f1952d3ab45b86b3260c4aaa62d43e2e885aa3234525a159b16800d2d) |
+| Recall it | `0x5f57dbd6b706b36c44f7350570927241a4344d57c534d277f73a1851a82a1853` | [`0xb5f44054...5a70`](https://explorer-test.qday.info/tx/0xb5f44054ffbfc977ff985c9a8eef5e9e560677dd48d670da43506b9d64995a70) |
+
+One pay costs about 340,000 gas, or 0.0000000082 tQDAY at the bundler's price. A plain relayer tx is cheaper in gas. The point is to use Aevum's 4337 stack, not to save gas.
+
+Limits:
+- No paymaster, so no gas in tUSD8. If QDay publishes its paymaster, it plugs into the same user operation (`paymaster` fields); we have not tested that.
+- One user operation at a time, nonce key 0, same as the plain path.
+- A user operation looked up later by hash shows "reverted" without the vault's error name. A fresh send still returns the name.
+- The hosted relayer runs the plain path until `SUBMIT_MODE=4337` and `AA_ACCOUNT` are set on it.
 
 ## tUSD8
 

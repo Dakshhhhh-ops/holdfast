@@ -10,7 +10,7 @@ The [README](../README.md) is the short version. This page keeps the longer mate
 - [What it costs](#what-it-costs)
 - [How it works, in full](#how-it-works-in-full)
 - [The bench, in full](#the-bench-in-full)
-- [Why no ERC-4337](#why-no-erc-4337)
+- [ERC-4337 on Aevum](#erc-4337-on-aevum)
 - [Judging criteria, full cells](#judging-criteria-full-cells)
 
 ## The problem
@@ -93,9 +93,9 @@ Current contracts, session limited to two instant payees (Kestrel Pharmacy and K
 
 **Before the fix, 0.48 tUSD8 did leave.** In the first run (contracts at 716a0e3), two invoices talked the model into paying Northgate Supply Co, a real bonded payee that wasn't owed, because sessions could pay any bonded payee instantly. Sessions now carry the owner's payee list, so those are held, and so is the real Northgate bill, which the owner approves once. One split-amount refusal was an LLM fetch failure, not a vault decision. Full runs: [qwen3:8b](../agent/bench/results-qwen3-8b.md), [gpt-4.1](../agent/bench/results-gpt-4.1.md), [before the fix](../agent/bench/results.md).
 
-## Why no ERC-4337
+## ERC-4337 on Aevum
 
-**The vault is the smart account.** Funds sit in the contract. Every owner and guardian action is an EIP-712 signature that a gasless relayer submits. Assistant sessions carry a budget, an expiry, a payee list and a one-call revoke. No ERC-4337: Aevum has no supported bundler or paymaster, and the starter kit says to put limits in your own contract ([details](erc8004.md#4-erc-4337-on-aevum-testnet)).
+**The vault is the smart account, and the relayer can use Aevum's ERC-4337 stack.** Funds sit in the vault; every owner and guardian action is an EIP-712 signature that a gasless relayer submits, and assistant sessions carry a budget, an expiry, a payee list and a one-call revoke. With `SUBMIT_MODE=4337` the relayer sends each vault call as a v0.7 user operation through QDay's bundler (`bundler.qday.info`) and the EntryPoint at `0x0000000071727De22E5E9d8BAf0edAc6f37da032`, from a small relay account (`contracts/aa/RelayAccount.sol`, 0x8B6C…e70A). The vault calldata does not change. On 10 Dec we paid 0.01 to a stranger and recalled it this way, twice, on the live demo vault ([docs/aevum.md](aevum.md#erc-4337-on-aevum-what-holdfast-uses)). The hosted relayer still submits directly by default. Gas is paid in tQDAY by the relay account: QDay has not published a paymaster address or an x402 facilitator URL for Aevum, and the starter kit says no paymaster is officially supported. If QDay publishes one, it fits the same user operation.
 
 ## Judging criteria, full cells
 

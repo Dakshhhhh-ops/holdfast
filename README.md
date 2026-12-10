@@ -27,14 +27,14 @@ One rule, and the parts that serve it:
 2. **The guardian can only cancel.** Its phone holds the Lamport key, built from keccak hashes. One tap cancels every held payment, settings change and assistant session and freezes the vault, at the same cost for 1 or 1,000 held payments. It can never move money. On Q-Day, a thief who derives the owner's ECDSA key can only queue payments that wait for that tap, or sweep the balance to the vault's own recovery address (see Limits).
 3. **The assistant has a leash.** A session key gets a budget, an expiry and a short payee list, signed by the owner, and starts one recall window after the grant. Every payment carries the hash of the invoice the agent read. Anything off the list waits for the owner.
 
-The vault is the smart account: every action is an EIP-712 signature that a gasless relayer submits. A broken owner key is recoverable with a one-time recovery secret plus the guardian.
+The vault is the smart account: every action is an EIP-712 signature that a gasless relayer submits, directly or as an ERC-4337 user operation ([proof](docs/aevum.md#erc-4337-on-aevum-what-holdfast-uses)). A broken owner key is recoverable with a one-time recovery secret plus the guardian.
 
 | Unverified payee: undo until 14:32 | Assistant's injected payment waits for the owner | Guardian alerted to a thief's session grant |
 |---|---|---|
 | ![Result card: this payee isn't verified, you can undo until a time, with a countdown and a big Undo button](app/screens/e2e-7-owner-pay-held.png) | ![Yellow card: your assistant wants to pay someone it may not pay on its own, the email it read, a fingerprinted-on-chain check, and Approve and Cancel](app/screens/e2e-agent-3-injected-held.png) | ![Guardian screen listing a waiting payment and a new assistant that may spend from a later time, above the Cancel all and freeze button](app/screens/e2e-attack-same-block-refused.png) |
 
 
-More: [the problem, who pays, Q-Day analysis, gas costs, all five mechanisms, why no ERC-4337](docs/details.md), [architecture](docs/architecture.md), [threat model](docs/threat-model.md), [market](docs/market.md), [demo script](docs/demo-script.md), [ERC-8004 notes](docs/erc8004.md), [Aevum chain notes](docs/aevum.md).
+More: [problem, pricing, Q-Day, gas, mechanisms, ERC-4337](docs/details.md), [architecture](docs/architecture.md), [threat model](docs/threat-model.md), [market](docs/market.md), [demo script](docs/demo-script.md), [ERC-8004 notes](docs/erc8004.md), [Aevum chain notes](docs/aevum.md).
 
 ## What is proven on Aevum
 
@@ -89,7 +89,7 @@ Keys, settings and every script: [docs/setup.md](docs/setup.md).
 |---|---|
 | Innovation and originality | ECDSA proposes, Lamport vetoes, with no PQ signature per payment; bond-capped instant lane; O(1) epoch cancel; owner recovery from a hash secret plus the guardian |
 | User experience and presentation | Phone-first, 18 px and up, one action per screen, plain wording, gasless, guardian alerts with `aria-live` text |
-| Technical quality and platform integration | Foundry tests, triaged Slither pass, Shanghai EVM, QDay's ERC-8004 registry, one-command deploy with a dry run, browser end-to-end run |
+| Technical quality and platform integration | Foundry tests, triaged Slither pass, Shanghai EVM, QDay's ERC-8004 registry, ERC-4337 user operations through QDay's bundler, one-command deploy with a dry run, browser end-to-end run |
 | Real-world utility | 2025 FBI figures, $36B/yr B2B stablecoin payments, bank precedents in HK, SG, UK and EU, pricing proposals and unit cost ([docs/market.md](docs/market.md)); no interviews yet |
 | Safety, trust and controls | Recall window, tighten-now/loosen-later settings, delayed session start, guardian cancel-all and freeze, two-party unfreeze and recovery, session budgets and revoke |
 | A clear, well-structured demo | One button per scene, every transaction in the proof strip with an explorer link ([docs/demo-script.md](docs/demo-script.md)) |

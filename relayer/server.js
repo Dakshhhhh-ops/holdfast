@@ -2,6 +2,7 @@ import { createServer } from 'node:http'
 import { readFileSync } from 'node:fs'
 import { createWalletClient, createPublicClient, http, defineChain, isAddress, isHex, toFunctionSelector, getAddress, keccak256, decodeErrorResult, formatEther, parseEther } from 'viem'
 import { privateKeyToAccount } from 'viem/accounts'
+import { makeAA, aaStatus } from './aa.js'
 
 // relayer/.env first, then the root .env (same names: RELAYER_PK, RPC_URL, CHAIN_ID); real env vars win over both
 for (const f of ['.env', '../.env']) try { process.loadEnvFile(new URL(f, import.meta.url)) } catch {}
@@ -14,6 +15,10 @@ const account = privateKeyToAccount(env.RELAYER_PK)
 const transport = http(RPC, { retryCount: 0, timeout: 10_000 }) // retries are ours (rpc() and send() below), so a send is never repeated blindly
 const wallet = createWalletClient({ account, chain, transport })
 const pub = createPublicClient({ chain, transport, pollingInterval: 1_000 })
+// SUBMIT_MODE=4337: vault calls go as ERC-4337 user operations from AA_ACCOUNT (a RelayAccount owned by RELAYER_PK)
+// through Aevum's EntryPoint v0.7 and BUNDLER_URL. Unset: plain EOA transactions, as before.
+if (env.SUBMIT_MODE === '4337' && !isAddress(env.AA_ACCOUNT || '')) throw new Error('SUBMIT_MODE=4337 needs AA_ACCOUNT (run aa-deploy.mjs)')
+const AA = env.SUBMIT_MODE === '4337' ? makeAA({ chain, owner: account, account: getAddress(env.AA_ACCOUNT), bundlerUrl: env.BUNDLER_URL || 'https://bundler.qday.info', rpcUrl: RPC }) : null
 
 const abiDir = new URL('../app/src/abi/', import.meta.url)
 const loadAbi = name => { try { const j = JSON.parse(readFileSync(new URL(`${name}.json`, abiDir))); return j.abi ?? j } catch { console.warn(`no ABI ${name}.json in app/src/abi`); return [] } }
@@ -64,6 +69,7 @@ const serial = fn => (queue = queue.then(fn, fn))
 
 // Signed locally so the hash is known before broadcast: a retry first asks the node for that hash, so it never sends twice.
 async function send(to, data) {
+  if (AA) return sendUserOp(to, data)
   const nonce = await rpc(() => pub.getTransactionCount({ address: account.address, blockTag: 'pending' }))
   let req
   try { req = await rpc(() => wallet.prepareTransactionRequest({ to, data, nonce })) } // estimateGas: a revert is refused here and costs nothing
@@ -79,12 +85,33 @@ async function send(to, data) {
   return { hash, rc: await pub.waitForTransactionReceipt({ hash, timeout: WAIT }).catch(() => null) }
 }
 
-// { hash, status: confirmed | reverted | pending, blockNumber?, error?, explorerUrl }; error = the revert's custom error name.
-async function result(hash, rc) {
+// Same contract as send(): a revert is refused before anything is sent (eth_call from the account, so the vault's
+// custom error comes back as is), the op is signed once, and a retry resends that same op (the EntryPoint nonce stops
+// a second run). Returns the handleOps tx hash, or the user operation hash while it is still pending.
+async function sendUserOp(to, data) {
+  try { await rpc(() => pub.call({ account: AA.address, to, data })) }
+  catch (e) { throw !transient(e) && (revertData(e) || /revert/i.test(e?.message)) ? [422, reason(e)] : e }
+  const { op, userOpHash } = await rpc(() => AA.prepare(to, data))
+  for (let i = 1; ; i++) {
+    try { await AA.send(op); break } catch (e) {
+      if (i > 1 && /already|known|replacement/i.test(`${e?.details} ${e?.message}`)) break // our earlier attempt got there
+      if (i >= 3 || !transient(e)) throw e
+      await sleep(300 * 2 ** i)
+    }
+  }
+  const r = await AA.receipt(userOpHash, WAIT).catch(() => null)
+  if (!r) return { hash: userOpHash, rc: null, userOpHash }
+  return { hash: r.receipt.transactionHash, rc: { ...r.receipt, status: r.success ? 'success' : 'reverted', userOpHash, replay: { to, data } } }
+}
+
+// { hash: confirmed | reverted | pending, blockNumber?, error?, explorerUrl }; error = the revert's custom error name.
+async function result(hash, rc, userOpHash = rc?.userOpHash) {
   const out = { hash, status: !rc ? 'pending' : rc.status === 'success' ? 'confirmed' : 'reverted', explorerUrl: `${EXPLORER}/tx/${hash}` }
+  if (userOpHash) out.userOpHash = userOpHash
   if (rc) out.blockNumber = Number(rc.blockNumber)
   if (out.status === 'reverted') { // replay it on the state of the block it reverted in to read the reason
-    const tx = await pub.getTransaction({ hash }).catch(() => null)
+    // a user operation replays its inner vault call from the account; a looked-up one we can't unwrap says 'reverted'
+    const tx = rc.replay ? { from: AA.address, to: rc.replay.to, input: rc.replay.data } : rc.userOpHash ? null : await pub.getTransaction({ hash }).catch(() => null)
     out.error = tx ? await pub.call({ account: tx.from, to: tx.to, data: tx.input, blockNumber: rc.blockNumber }).then(() => 'reverted', reason) : 'reverted'
   }
   return out
@@ -92,8 +119,15 @@ async function result(hash, rc) {
 const unless = name => e => { if (e?.name === name) return null; throw e }
 async function lookup(hash) {
   const rc = await rpc(() => pub.getTransactionReceipt({ hash })).catch(unless('TransactionReceiptNotFoundError'))
-  if (!rc && !(await rpc(() => pub.getTransaction({ hash })).catch(unless('TransactionNotFoundError')))) throw [404, 'unknown transaction']
-  return result(hash, rc)
+  if (!rc && !(await rpc(() => pub.getTransaction({ hash })).catch(unless('TransactionNotFoundError')))) {
+    if (AA) { // a hash from a still-pending send is the user operation hash
+      const r = await AA.lookup(hash).catch(unless('UserOperationReceiptNotFoundError'))
+      if (r) return result(r.receipt.transactionHash, { ...r.receipt, status: r.success ? 'success' : 'reverted', userOpHash: hash })
+      if (await AA.bundler.getUserOperation({ hash }).then(() => true, () => false)) return result(hash, null, hash)
+    }
+    throw [404, 'unknown transaction']
+  }
+  return result(hash, AA ? aaStatus(rc, AA.address) : rc)
 }
 
 // Idempotency: the same {to,data} within 10 minutes gets the first tx back (current status) instead of a second send.
@@ -115,14 +149,17 @@ async function handle({ to, data }, ip) {
   })()
   seen.set(key, { t: now, p })
   p.catch(() => { if (seen.get(key)?.p === p) seen.delete(key) })
-  const { hash, rc } = await p
-  return result(hash, rc)
+  const { hash, rc, userOpHash } = await p
+  return result(hash, rc, userOpHash)
 }
 
 async function health() {
-  const [id, bal] = await Promise.all([pub.getChainId(), pub.getBalance({ address: account.address })]).catch(() => [])
+  // in 4337 mode the smart account pays the gas, so its balance is the one that can run low
+  const payer = AA ? AA.address : account.address
+  const [id, bal] = await Promise.all([pub.getChainId(), pub.getBalance({ address: payer })]).catch(() => [])
   const up = bal !== undefined
-  return { relayer: account.address, rpc: up, chainId: up ? id : chain.id, balance: up ? formatEther(bal) : null, low: up ? bal < LOW : null, registry: REGISTRY, selectors: [...selectors] }
+  return { relayer: account.address, rpc: up, chainId: up ? id : chain.id, balance: up ? formatEther(bal) : null, low: up ? bal < LOW : null, registry: REGISTRY, selectors: [...selectors],
+    ...(AA && { submit: '4337', account: AA.address, entryPoint: '0x0000000071727De22E5E9d8BAf0edAc6f37da032' }) }
 }
 
 const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': 'content-type', 'access-control-allow-methods': 'POST, GET, OPTIONS', 'content-type': 'application/json' }

@@ -3,7 +3,8 @@
   "version": "1.0.0",
   "scripts": {
     "start": "node server.js",
-    "test": "node --test server.test.mjs"
+    "test": "node --test server.test.mjs aa.test.mjs",
+    "test:aa": "node --test aa.test.mjs"
   },
   "license": "ISC",
   "type": "module",
