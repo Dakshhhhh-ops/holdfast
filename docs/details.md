@@ -53,10 +53,9 @@ Measured with `forge test --match-contract GasTest -vv` ([contracts/test/Gas.t.s
 |---|---|
 | Instant payment to a bonded payee (`execute`, owner's ECDSA signature) | 286,841 execution |
 | Held payment to an unverified payee | 279,487 execution |
-| Guardian cancel-all with 1, 100 or 1,000 held payments | 668,774 execution, the same for all three |
+| Guardian cancel-all with 1, 100 or 1,000 held payments | 668,774, the same for all three (forge test call, includes test-harness overhead, so it reads higher than a real transaction) |
 | Lamport cancel calldata | 16,420 bytes (67 of them zero), 261,916 gas at 16 per non-zero and 4 per zero byte |
-| Whole guardian cancel transaction | about 951,700 (21,000 + 261,916 + 668,774) |
-| Measured on Aevum: cancel-all on the demo vault, whole transaction | 566,566 ([0xce74…55cb](https://explorer-test.qday.info/tx/0xce74bd78ba835d6ae5d670a453f508bad1c4285940025d5493a50b4cce6655cb)); the row above is a local upper bound |
+| Whole guardian cancel transaction, measured | 566,566 with 1 held on Aevum ([0xce74…55cb](https://explorer-test.qday.info/tx/0xce74bd78ba835d6ae5d670a453f508bad1c4285940025d5493a50b4cce6655cb), first demo vault); 600,550 with 20 held on Aevum ([0x0cc5…21ea](https://explorer-test.qday.info/tx/0x0cc500c213b02f18b53dd4aa710e7c02e5f4c1c3c7348a548e9d37c873de21ea)); 600,316 with 3 held on the real-tUSD8 fork ([fork-tusd8.md](fork-tusd8.md)) |
 | A PQ signature on every payment, for comparison | about 3.7M gas per payment (third-party ML-DSA-65 verifier on Aevum; not measured by us) |
 
 The cancel costs the same for 1 or 1,000 payments because it bumps an epoch counter instead of looping. And the Lamport cost is paid once, in an emergency, not on every payment.

@@ -232,7 +232,7 @@ function Alerts() {
     <h2>Alerts</h2>
     <p>While this screen is open it watches for new waiting payments, approvals, new assistants and settings changes.</p>
     {!armed && <button type="button" className="small" onClick={turnOn}>Turn on alerts (notification and sound)</button>}
-    {perm === 'denied' && <p className="hint bad">Notifications are blocked in this browser. Alerts still show here.</p>}
+    {armed && perm === 'denied' && <p className="hint bad">Notifications are blocked in this browser. Alerts still show here.</p>}
     <p className="big" role="alert" aria-live="assertive">{text}</p>
     {invoices.map(h => <InvoiceSource key={h} hash={h} />)}
   </div>

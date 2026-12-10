@@ -12,7 +12,7 @@ const WAKE = 'Waking the demo server. It sleeps when nobody uses it and takes 30
 
 const STEPS = [
   [1, 'A thief with the stolen owner key pays a stranger', 'Held: it waits out the recall window'],
-  [2, 'The bill-pay agent pays a prompt-injected invoice', 'AgentHeld: it waits for the owner'],
+  [2, "The assistant's session key pays a prompt-injected invoice (scripted here; real models are tested in the bench)", 'AgentHeld: it waits for the owner'],
   [3, 'The thief loosens the vault settings', 'SettingsQueued: not applied yet'],
   [4, 'The guardian cancels everything with one Lamport signature', 'GuardianCancelAll: vault frozen'],
   [5, 'The thief tries to unfreeze alone', 'Reverted on chain: still frozen'],
@@ -139,7 +139,7 @@ export default function Live() {
   return (
     <section aria-labelledby="h-live">
       <h1 id="h-live">{DRILL ? 'Watch a live demo' : 'What happened on chain'}</h1>
-      {DRILL && <p className="lede">No wallet, no funds. Press the button and watch a real attack on a demo vault on {chain.name}: a stolen key pays a stranger, a fooled assistant pays a fake invoice, the thief loosens the settings, and one guardian signature cancels it all. Every step links to its transaction.</p>}
+      {DRILL && <p className="lede">No wallet, no funds. Press the button and watch a real attack on a demo vault on {chain.name}: a stolen key pays a stranger, the assistant's key pays a planted invoice, the thief loosens the settings, and one guardian signature cancels it all. Every step links to its transaction.</p>}
       {!DRILL ? (
         <Proof />
       ) : <>

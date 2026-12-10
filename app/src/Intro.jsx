@@ -39,7 +39,7 @@ export default function Intro() {
       {last && <>
         {/* #owner?stranger opens the pay form filled in with a test stranger and $0.01 */}
         <a className="primary intro-go" href="#owner?stranger" onClick={close} aria-describedby="intro-try">Try it: send 0.01 test dollars to a stranger, then undo</a>
-        <p id="intro-try" className="muted intro-sub">No wallet needed. The payment waits, and Undo keeps the money with you.</p>
+        <p id="intro-try" className="muted intro-sub">No wallet needed. The form opens filled in: press Send, the payment waits, and Undo keeps the money with you.</p>
         <a className="secondary intro-go" href="#live" onClick={close} aria-describedby="intro-live">Watch the live demo</a>
         <p id="intro-live" className="muted intro-sub">{DRILL ? 'One button runs a real attack on chain and you watch it get stopped.' : "The vault's real history on chain."}</p>
         <a className="plain intro-go" href="#demo" onClick={close}>Try every scene with test money</a>
