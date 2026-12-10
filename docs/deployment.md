@@ -63,3 +63,5 @@ Written by `node scripts/deploy-aevum.mjs` on 2026-12-10 11:58 UTC. Chain 44005,
 The agent session starts 2026-12-10 12:02 UTC, recallWindow (300s) after the grant; agent/index.mjs waits until then.
 
 Demo-beat transactions come from the app's proof strip and `agent/out/log.jsonl`; copy them into the README's proof table.
+
+Demo vault reset 2026-12-10 15:00 UTC: the app now uses 0x923258414917a6bb2bE3533d3fa077d8ed9c3c76 (was 0xF8597B6B1Fdf197678E8104f18079EAB12eB55ED, whose transactions above stay valid).
