@@ -1,0 +1,76 @@
+/* Statement polish (.design/DESIGN.md): type shows state, ledger rules, corner-tick focus, firm motion.
+   Loaded after styles.css. Colours are the AA-checked tokens from styles.css; nothing here adds a colour pair. */
+:root {
+  --d-ui: 180ms; --d-move: 560ms;
+  --ease-firm: cubic-bezier(.2, .8, .2, 1);
+  --rule: 1px solid color-mix(in srgb, var(--ink) 18%, transparent);
+  --s7: 48px;
+}
+
+/* figures: amounts, times, addresses and hashes line up like a statement */
+.fig, .mono, .proof time, .count, .live-money dd { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+.fig { font-size: .92em; font-style: normal; }
+.count { font-size: 3rem; font-weight: 600; letter-spacing: -.02em; }
+
+/* [ LABEL ]: small mono section labels over a hairline */
+.label, .beat-n, .proof-tag, h2.ledger-h {
+  font: 600 .72rem/1.4 var(--mono); text-transform: uppercase; letter-spacing: .08em;
+}
+.label::before, h2.ledger-h::before { content: "[ " / ""; }
+.label::after, h2.ledger-h::after { content: " ]" / ""; }
+h2.ledger-h { color: var(--muted); margin: var(--s6) 0 0; padding-bottom: var(--s2); border-bottom: var(--rule); }
+.beat-n { color: var(--brand); }
+
+/* ledger rows: waiting = italic and muted, settled = roman ink, cancelled = roman with a drawn strike */
+.row { border-bottom: var(--rule); }
+.row.waiting > div { font-style: italic; color: var(--muted); }
+.entry { font-family: var(--mono); font-variant-numeric: tabular-nums; margin: 0 0 var(--s2); }
+.struck { position: relative; display: inline-block; }
+.struck::after {
+  content: ""; position: absolute; left: -2px; right: -2px; top: 52%; border-top: 2px solid currentColor;
+  animation: strike var(--d-move) var(--ease-firm) both;
+}
+@keyframes strike { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0); } }
+
+/* undo-until countdown: a changed digit rolls in from above, then stops */
+.roll { display: inline-block; clip-path: inset(0 -2px); }
+.roll > span { display: inline-block; animation: roll var(--d-ui) var(--ease-firm); }
+@keyframes roll { from { transform: translateY(-100%); } }
+
+/* badges read as small stamps, not pills */
+.badge, .beat-tag { border-radius: 3px; font: 600 .72rem/1.5 var(--mono); text-transform: uppercase; letter-spacing: .08em; padding: 3px 8px; }
+
+/* payees and the session summary: ledger entries on hairlines instead of boxes */
+.card.payee, .card.story-sum {
+  background: none; border: 0; border-top: var(--rule); border-radius: 0; box-shadow: none; padding: var(--s5) 0 var(--s4); margin: 0;
+}
+.card.story-sum { margin-top: var(--s6); }
+.plainlist > .card.payee:last-child { border-bottom: var(--rule); }
+.payee .big { font: 600 var(--t-xl)/1.2 var(--serif); margin: 0 0 var(--s2); }
+
+/* a card that opens with its heading: no empty band above it */
+.card > h2:first-child { margin-top: 0; }
+
+/* motion tokens on the existing transitions */
+button { transition: background-color var(--d-ui) var(--ease-firm), border-color var(--d-ui) var(--ease-firm), transform 60ms var(--ease-firm); }
+.live-step.done, .live-step.reverted, .live-step.failed { animation-duration: var(--d-move); animation-timing-function: var(--ease-firm); }
+
+/* focus: corner ticks on buttons and links (the outline stays on inputs, summaries and focusable text) */
+:where(button, a):focus-visible {
+  outline: none; position: relative;
+}
+:where(button, a):focus-visible::after {
+  --t: 12px; --w: 3px; --c: var(--focus);
+  content: ""; position: absolute; inset: -7px; pointer-events: none;
+  background:
+    linear-gradient(var(--c) 0 0) left top / var(--t) var(--w), linear-gradient(var(--c) 0 0) left top / var(--w) var(--t),
+    linear-gradient(var(--c) 0 0) right top / var(--t) var(--w), linear-gradient(var(--c) 0 0) right top / var(--w) var(--t),
+    linear-gradient(var(--c) 0 0) left bottom / var(--t) var(--w), linear-gradient(var(--c) 0 0) left bottom / var(--w) var(--t),
+    linear-gradient(var(--c) 0 0) right bottom / var(--t) var(--w), linear-gradient(var(--c) 0 0) right bottom / var(--w) var(--t);
+  background-repeat: no-repeat;
+}
+.top :where(button, a):focus-visible::after, .proof :where(button, a):focus-visible::after { --c: var(--gold); }
+
+/* gradients vanish in forced colours: fall back to a plain outline there */
+@media (forced-colors: active) { :where(button, a):focus-visible { outline: 3px solid CanvasText; } }
+/* prefers-reduced-motion: the rule at the end of styles.css stops every animation and transition, strike and roll included */

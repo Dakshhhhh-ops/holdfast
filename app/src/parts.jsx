@@ -19,6 +19,11 @@ export function NotConnected() {
   </div>
 }
 
+// Figures (amounts, times, addresses) in mono tabular type. Roll re-mounts each changed character, so a ticking
+// countdown slides its new digit in (CSS; off under reduced motion). Text content is unchanged for tests and readers.
+export const Fig = ({ children }) => <span className="fig">{children}</span>
+export const Roll = ({ text }) => <span className="fig roll">{[...text].map((c, i) => <span key={`${i}:${c}`}>{c}</span>)}</span>
+
 // Held payments with a live countdown; `action` renders the per-row button (Owner: Undo).
 export function HeldList({ items, action, empty = 'Nothing is waiting.' }) {
   const now = useNow()
@@ -27,11 +32,11 @@ export function HeldList({ items, action, empty = 'Nothing is waiting.' }) {
   return (
     <ul className="held">
       {items.map(p => (
-        <li key={String(p.id)} className="row">
+        <li key={String(p.id)} className="row waiting">
           <div>
-            <strong>{fmt(p.amount)}</strong> to {nameOf(p.to) || <span className="mono">{short(p.to)}</span>}
+            <strong className="fig">{fmt(p.amount)}</strong> to {nameOf(p.to) || <span className="mono">{short(p.to)}</span>}
             <div className="muted">
-              {p.needsApproval ? 'From your assistant · waits for the owner\'s OK' : p.releaseAt * 1000 > now ? <>Goes out at {clock(p.releaseAt)} · {left(p.releaseAt, now)} left</> : 'Undo time has ended'}
+              {p.needsApproval ? 'From your assistant · waits for the owner\'s OK' : p.releaseAt * 1000 > now ? <>Goes out at <Fig>{clock(p.releaseAt)}</Fig> · <Roll text={left(p.releaseAt, now)} /> left</> : 'Undo time has ended'}
             </div>
           </div>
           {action?.(p)}
