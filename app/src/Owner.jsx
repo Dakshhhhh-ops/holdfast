@@ -4,7 +4,7 @@ import {
   ready, payees, usePoll, useNow, vaultBalance, heldPayments, checkPayee, pay, undo, rescue, readVault,
   fmt, toUnits, clock, left, short, nameOf, ownerAddress, setOwnerKey, ownerKey, chainNow,
   agentKey, session, grantSession, bankSecurity, revokeSession, approveHeld, demoRecoveryCode, recoveryIndex, storeKey,
-  setupGuardian, pairLink, isFingerprint, guardianPkHash, sharedDemo,
+  setupGuardian, pairLink, isFingerprint, guardianPkHash, sharedDemo, ownerUnfreezeLink,
 } from './lib'
 import { Copy, Fig, InvoiceSource, NotConnected, Roll, Status, useAction } from './parts'
 
@@ -36,7 +36,7 @@ export default function Owner() {
       {bal === 0n && <p className="muted">Your account is empty.</p>}
       <NotConnected />
       {frozen
-        ? <p className="card frozen" role="status"><strong>Frozen: waiting for guardian.</strong> No money can go out until your guardian approves.</p>
+        ? <><p className="card frozen" role="status"><strong>Frozen: waiting for guardian.</strong> No money can go out until your guardian approves.</p><UnfreezeLink /></>
         : <>
           <button className="primary" onClick={() => setView({ step: 'pay' })}>Pay someone</button>
           {win != null && <p className="hint">Verified payees are paid at once. Anyone else waits {mins(win)} min, so you can undo it.</p>}
@@ -57,6 +57,23 @@ export default function Owner() {
       <GuardianSetup />
       <DeviceKey />
     </section>
+  )
+}
+
+// Owner's half of unfreezing when the guardian has their own phone: sign here, send the link, the guardian adds theirs.
+function UnfreezeLink() {
+  const [link, setLink] = useState('')
+  const [err, setErr] = useState(null)
+  const sign = () => ownerUnfreezeLink().then(setLink, e => setErr({ tone: 'bad', text: e.message }))
+  return (
+    <div className="card calm" role="region" aria-labelledby="h-unf">
+      <h2 id="h-unf">Unfreeze with your guardian</h2>
+      <p>If all is well, sign here and send the link to your guardian. Their phone adds the guardian signature. The link works for one day.</p>
+      {link
+        ? <><p className="mono">{link}</p><Copy text={link} what="unfreeze link" /></>
+        : <button type="button" className="small" onClick={sign}>Sign unfreeze for my guardian</button>}
+      <Status msg={err} />
+    </div>
   )
 }
 

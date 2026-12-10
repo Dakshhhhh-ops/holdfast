@@ -1,15 +1,16 @@
 import { useEffect, useState } from 'react'
 import {
   createPublicClient, createWalletClient, http, defineChain, isAddress, parseEventLogs, nonceManager,
-  keccak256, toHex, formatUnits, parseUnits, encodeFunctionData, encodeAbiParameters, toFunctionSelector,
+  keccak256, toHex, formatUnits, parseUnits, encodeFunctionData, encodeAbiParameters, toFunctionSelector, recoverTypedDataAddress,
 } from 'viem'
 import { privateKeyToAccount, generatePrivateKey, privateKeyToAddress } from 'viem/accounts'
 import testnet from './deployments.json'
 import vaultJson from './abi/HoldfastVault.json'
 import regJson from './abi/PayeeBondRegistry.json'
 import tokenJson from './abi/MockTUSD8.json'
-import { genKeypair, seedFor } from './lamport.js'
+import { genKeypair, catchUp } from './lamport.js'
 import { signOnce } from './guardian-once.js'
+import { unfreezeLink } from './unfreeze-link.js'
 import { explain, errorName as findError, unsure } from './errors.js'
 
 // `vite --mode anvil` (scripts/local-e2e.mjs) uses the local chain's addresses, never touching the testnet file
@@ -352,7 +353,9 @@ export const guardianPkHash = () => genKeypair(guardianSeed()).pkHash
 export async function syncGuardianSeed() {
   const onChain = await readVault('guardianPkHash'), s = guardianSeed()
   if (/^0x0+$/.test(onChain) || genKeypair(s).pkHash.toLowerCase() === onChain.toLowerCase()) return onChain
-  const found = seedFor(keccak256(s), onChain)
+  // the shared demo vault starts on key #0 of the demo seed, so it is on key #guardianNonce; else walk from this seed
+  const base = sharedDemo ? import.meta.env.VITE_DEMO_GUARDIAN_SEED : null
+  const found = catchUp(keccak256(s), onChain, base, base && await readVault('guardianNonce'))
   if (found) setGuardianSeed(found)
   return onChain
 }
@@ -398,11 +401,22 @@ export async function guardianCancelAll() {
   return { ...r, count }
 }
 
-// Unfreeze needs both keys. shortcut: demo holds owner and guardian keys in this browser, so the
-// guardian tap signs both halves; separate devices would pass the owner signature over (QR/link).
-export async function guardianUnfreeze() {
-  const m = { nonce: freshNonce(), deadline: soon() }
-  const ownerSig = await ownerSign(UNFREEZE, m)
+// Owner's half of a two-device unfreeze: a link for the guardian's phone. Valid a day, so the guardian has time.
+export async function ownerUnfreezeLink() {
+  const m = { nonce: freshNonce(), deadline: soon() + 23n * 3600n }
+  return unfreezeLink(`${location.origin}${location.pathname}`, { ...m, sig: await ownerSign(UNFREEZE, m) })
+}
+
+// Unfreeze needs both keys. `approval` ({ nonce, deadline, sig } from the owner's link) comes from the owner's phone;
+// without it, the demo holds both keys in this browser and signs both halves here.
+export async function guardianUnfreeze(approval) {
+  if (approval) {
+    if (approval.deadline * 1000n < BigInt(chainNow())) throw new Error('This unfreeze link has expired. Ask the owner for a new one.')
+    const signer = await recoverTypedDataAddress({ domain: domain(), types: UNFREEZE, primaryType: 'Unfreeze', message: { nonce: approval.nonce, deadline: approval.deadline }, signature: approval.sig })
+    if (signer !== await readVault('owner')) throw new Error("This link wasn't signed by this account's owner. Ask the owner for a new one.")
+  }
+  const m = approval ?? { nonce: freshNonce(), deadline: soon() }
+  const ownerSig = approval?.sig ?? await ownerSign(UNFREEZE, m)
   const g = await guardianSign('UNFREEZE')
   const r = await run('Owner + guardian unfreeze account', 'unfreeze', [m.nonce, m.deadline, ownerSig, ...g.args])
   g.done()

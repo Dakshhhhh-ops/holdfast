@@ -31,7 +31,7 @@ In 2025, US victims reported losing **$20.9 billion** to internet crime, $11.4 b
 - Who pays, as our proposal (not validated): a monthly fee per vault (EverSafe: $7.49 to $26.99 a month for family alerts on bank accounts), payees' refundable bonds plus a small instant-lane fee, or a wallet or issuer licensing it, as Hong Kong and Singapore banks give their locks away free.
 - Running one vault takes about 4.0M gas for a typical month (10 instant, 2 held and released), 0.0040 tQDAY at Aevum's 1 gwei.
 - Distribution: accounts-payable tools that already pay suppliers in stablecoins, then wallets offering "protected savings" as an opt-in, then payees bonding to be paid instantly. Hong Kong and Singapore first: regulators there already push these controls, and Hong Kong licensed stablecoin issuers on 10 Apr 2026.
-- Still to do before mainnet: an external audit, a multisig arbiter, two-device unfreeze and smaller bonds ([status](market.md#7-path-to-mainnet)).
+- Still to do before mainnet: an external audit, a multisig arbiter and smaller bonds ([status](market.md#7-path-to-mainnet)).
 
 Full sources and dates: [market.md](market.md).
 

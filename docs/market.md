@@ -147,7 +147,7 @@ Stages, by channel type. We name no partners because we have none.
 | External audit | Planned |
 | Slashing paid only to a vault that paid the payee, up to what it paid | Done (`slash(payee, vault, amount)`, tests in `Holdfast.t.sol`) |
 | Arbiter as a multisig with a public dispute window | Planned (today one ECDSA key) |
-| Guardian pairing on two devices | Done for setup, cancel-all and recovery: the guardian's phone makes its key from a `#pair` link and the owner pastes its fingerprint. Unfreeze across two phones is still planned; the demo keeps both keys in one browser |
+| Guardian pairing on two devices | Done for setup, cancel-all, unfreeze and recovery: the guardian's phone makes its key from a `#pair` link and the owner pastes its fingerprint. To unfreeze, the owner signs on their phone and sends a link; the guardian's phone adds its signature |
 | Trailing window for `instantCap` | Done (11 three-day buckets; no 30-day span can exceed the cap) |
 | Owner-trusted payees with a cooling-off window (option E) | Planned |
 | Post-quantum owner key (ML-DSA) | Planned |

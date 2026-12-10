@@ -1,5 +1,5 @@
 // Whole local run: anvil (shanghai) -> Deploy + Seed with the mock token -> relayer -> app (vite --mode anvil)
-// -> Playwright clicks every demo beat plus undo, guardian cancel-all, approve unfreeze and rescue, and the assistant
+// -> Playwright clicks every demo beat plus undo, guardian cancel-all, approve unfreeze (one browser, then from the owner's signed link) and rescue, and the assistant
 // (agent session) flow: grant (with its instant payee list), safety wait, instant pay, the same invoice twice refused, a
 // fooled redirect to a bonded payee outside the list held (guardian alert + owner card show the fingerprinted invoice
 // text), injected address held, cancel, approve + release, revoke, and the
@@ -433,6 +433,17 @@ try {
   if (thiefActive) throw new Error('thief session survived cancel-all')
   await page.getByRole('button', { name: 'Approve unfreeze' }).waitFor({ timeout: 20_000 })
   await step('Guardian screen: approve unfreeze', '9-guardian-approve-unfreeze', 1, () => page.getByRole('button', { name: 'Approve unfreeze' }).click())
+  // two devices: the owner signs unfreeze on their screen and sends a link; the guardian's screen adds its Lamport signature
+  await page.getByRole('button', { name: 'Cancel all & freeze' }).waitFor({ timeout: 20_000 })
+  await step('Two devices a: guardian freezes the account', '9a-two-device-freeze', 1, () => page.getByRole('button', { name: 'Cancel all & freeze' }).click())
+  await page.goto(`${APP}/#owner`)
+  await page.getByRole('button', { name: 'Sign unfreeze for my guardian' }).click({ timeout: 20_000 })
+  const unfreezeUrl = await page.locator('p.mono', { hasText: '#guardian?unfreeze=' }).textContent()
+  await page.goto(unfreezeUrl)
+  await step("Two devices b: guardian opens the owner's link and unfreezes", '9b-two-device-unfreeze', 1, async () => {
+    await page.getByText('The owner approved unfreezing.').waitFor({ timeout: 20_000 })
+    await page.getByRole('button', { name: 'Add my signature and unfreeze' }).click()
+  })
   // owner key lost or stolen: the owner's recovery code + a guardian Lamport signature move the vault to a new owner key
   await page.getByRole('button', { name: 'Cancel all & freeze' }).waitFor({ timeout: 20_000 })
   await step('Recovery a: guardian freezes the account', '11a-recovery-freeze', 1, () => page.getByRole('button', { name: 'Cancel all & freeze' }).click())

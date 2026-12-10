@@ -40,3 +40,16 @@ export function seedFor(seed, pkHash, max = 64) {
   for (let i = 0; i <= max; i++, seed = keccak256(seed)) if (genKeypair(seed).pkHash.toLowerCase() === want) return seed
   return null
 }
+
+// Key #n of a chain: the seed after n rotations. Each guardian action (cancel-all, unfreeze, recovery) rotates exactly
+// once and bumps guardianNonce, so a vault whose guardian was set to key #0 of `base` trusts key #guardianNonce.
+export function seedAfter(seed, n) {
+  for (let i = 0n; i < BigInt(n); i++) seed = keccak256(seed)
+  return seed
+}
+
+// The seed the vault trusts: first the cheap guess (key #guardianNonce of `base`), then the bounded walk from `seed`.
+export function catchUp(seed, pkHash, base, guardianNonce) {
+  const guess = base && guardianNonce != null ? seedAfter(base, guardianNonce) : null
+  return guess && genKeypair(guess).pkHash.toLowerCase() === pkHash.toLowerCase() ? guess : seedFor(seed, pkHash)
+}

@@ -12,7 +12,7 @@ For the Aevum Builder Challenge #1.
 
 - The 60-second story: https://dakshhhhh-ops.github.io/holdfast/story.html
 - Hosted app on Aevum, gasless (the demo vault's keys are shared on purpose, test money only): https://dakshhhhh-ops.github.io/holdfast/
-- Live demo vault on the Aevum explorer: [`0xF859…55ED`](https://explorer-test.qday.info/address/0xF8597B6B1Fdf197678E8104f18079EAB12eB55ED)
+- The hosted app's vault on the Aevum explorer: [`0x94a1…0c0A`](https://explorer-test.qday.info/address/0x94a12f588a4c3918a5c9BA39C00c59e029920c0A)
 - Locally: `docker compose up --build`, then open http://localhost:8080/#demo ([docs/docker.md](docs/docker.md))
 
 ## How it works
@@ -42,7 +42,7 @@ More: [the problem, who pays, Q-Day analysis, gas costs, all five mechanisms, wh
 
 | What | Explorer |
 |---|---|
-| Demo vault (the hosted app's, since 10 Dec 15:00 UTC) | [`0x9232…3c76`](https://explorer-test.qday.info/address/0x923258414917a6bb2bE3533d3fa077d8ed9c3c76) |
+| Demo vault (the hosted app's, since 10 Dec 19:43 UTC; its recovery address has never sent a transaction) | [`0x94a1…0c0A`](https://explorer-test.qday.info/address/0x94a12f588a4c3918a5c9BA39C00c59e029920c0A) |
 | First demo vault (the transactions below) | [`0xF859…55ED`](https://explorer-test.qday.info/address/0xF8597B6B1Fdf197678E8104f18079EAB12eB55ED) |
 | Factory, payee registry, MockTUSD8 | [`0xD9B2…2c13`](https://explorer-test.qday.info/address/0xD9B231C69aE5B6eF377Fcb094B3BE8bdE5222c13), [`0xbB5b…C499`](https://explorer-test.qday.info/address/0xbB5bfD832886b6CB9B14011273f84AFbEC8DC499), [`0x0b78…6359`](https://explorer-test.qday.info/address/0x0b784B0795e5CFa47cE575de75A6eB3Dbd5F6359) |
 | QDay ERC-8004 registry | [`0xF45E…36Be`](https://explorer-test.qday.info/address/0xF45E7f39Caba1d2055f613970575a7e7069636Be) |
@@ -100,7 +100,7 @@ Untrimmed cells: [docs/details.md](docs/details.md#judging-criteria-full-cells).
 ## Limits
 
 - **The owner key is still ECDSA**, as are the relayer, arbiter, payee and agent keys. Recovery moves the vault to a new key after Q-Day, but that key is ECDSA too.
-- **`rescue()` is instant.** The owner key can sweep the whole balance to `recoveryAddress` at any time, even frozen. That is only Q-Day safe if that address has never signed a transaction. Both demo vaults use the deployer, which has, so they are not.
+- **`rescue()` is instant.** The owner key can sweep the whole balance to `recoveryAddress` at any time, even frozen. That is only Q-Day safe if that address has never signed a transaction. The hosted demo vault's recovery address has never sent one (nonce 0, [deployment](docs/deployment.md)). Older demo vaults use the deployer, which has.
 - **Not everything waits.** A Q-Day attacker with the owner key can still pay bonded payees instantly, within the owner's instant cap and each payee's remaining bond: registered businesses, unless the attacker posted a slashable bond.
 - **A recall only helps if someone notices.** If nobody cancels, held payments release when the window ends. The Guardian screen alerts while open, and `alerts/` sends a Telegram message for every hold, grant, settings change and recovery, for one vault ([setup](docs/setup.md#telegram-alerts-for-the-guardian)).
 - **Bonds are not Q-Day safe.** The arbiter is one ECDSA key. `slash()` only refunds a vault, up to what it paid the payee instantly, so a broken arbiter key can't steal bonds but can refund the wrong vault. A broken payee key can redirect its future payments after the public rotation delay.
@@ -108,7 +108,6 @@ Untrimmed cells: [docs/details.md](docs/details.md#judging-criteria-full-cells).
 - **The agent's key sits in a local `.env` file**, not a KMS or enclave.
 - **Lookalike detection is ASCII only**; other characters are refused.
 - **Mock-token bonds are free**: on the live deploy they show the flow only.
-- **Two-device unfreeze isn't wired up.** The guardian can pair and cancel from its own phone (`#pair`), but unfreeze signs both halves in one browser.
 - **Demo delays are minutes, not days. Testnet only, not audited.**
 
 More, such as a thief stretching the recall window to 90 days: [docs/threat-model.md](docs/threat-model.md).

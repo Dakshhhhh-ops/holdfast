@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { isHex } from 'viem'
 import { ready, pub, vaultAlerts, waitingSessions, fmt, clock, left, nameOf, usePoll, useNow, heldPayments, readVault, guardianCancelAll, guardianUnfreeze, guardianPkHash, guardianSeed, setGuardianSeed, syncGuardianSeed, setupGuardian, recoverOwner, finishRecovery, short, D, pairGuardianKey } from './lib'
+import { readUnfreeze } from './unfreeze-link.js'
 import { Copy, Fig, HeldList, InvoiceSource, NotConnected, Roll, Status, useAction } from './parts'
 
 export default function Guardian() {
@@ -15,6 +16,13 @@ export default function Guardian() {
     return `Done. ${r.count ?? 'All'} waiting payment(s) cancelled and the account is frozen. Your next guardian key is ready. Now call the owner.`
   })
   const approveUnfreeze = () => a.go(guardianUnfreeze, () => { reloadFrozen(); return 'Unfrozen. The owner can pay again.' })
+  // #guardian?unfreeze=…: the owner signed on their own phone; this phone adds the guardian half
+  const [approval, setApproval] = useState(() => readUnfreeze(location.hash))
+  useEffect(() => { const f = () => setApproval(readUnfreeze(location.hash)); addEventListener('hashchange', f); return () => removeEventListener('hashchange', f) }, [])
+  const unfreezeFromLink = () => a.go(() => guardianUnfreeze(approval), () => {
+    reloadFrozen(); setApproval(null); history.replaceState(null, '', '#guardian') // the link is used up
+    return 'Unfrozen. The owner can pay again.'
+  })
   const setUp = () => a.go(setupGuardian, () => { reloadGk(); return 'You are now the guardian. It works right away.' })
 
   return (
@@ -39,6 +47,12 @@ export default function Guardian() {
           <p>No guardian yet. The owner sends the guardian a pairing link (My money, Your guardian), or <a href="#pair">make a guardian key on this phone</a>.</p>
           <button className="primary" onClick={setUp} disabled={a.busy}>{a.spinning ? 'Setting up…' : 'Demo: keep guardian here'}</button>
         </>
+        : frozen && approval
+        ? <div className="card calm">
+          <p className="big">The owner approved unfreezing.</p>
+          <p>Only add yours if you spoke to the owner on a number you already know.</p>
+          <button className="primary" onClick={unfreezeFromLink} disabled={a.busy}>{a.spinning ? 'Unfreezing…' : 'Add my signature and unfreeze'}</button>
+        </div>
         : frozen
         ? <button className="primary" onClick={approveUnfreeze} disabled={a.busy}>{a.spinning ? 'Approving…' : 'Approve unfreeze'}</button>
         : <>

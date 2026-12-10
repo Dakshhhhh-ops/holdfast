@@ -32,7 +32,7 @@ Putting a post-quantum signature on every payment is the obvious fix, and an exp
 
 - **The owner's ECDSA key proposes.** A payment to anyone who isn't a bonded payee waits one recall window. So does every settings change that loosens anything, and every new agent session.
 - **The guardian's Lamport key vetoes.** Lamport signatures are built from keccak hashes, so a quantum computer can't forge them, and the vault checks them in plain Solidity with no precompile. `guardianCancelAll` cancels every held payment, pending settings change and agent session, and freezes the vault. It can't send money anywhere. Each signature commits to the guardian's next key, so no key is used twice.
-- **The recall window connects them.** An attacker who derives the owner key on Q-Day can queue payments, but each one waits long enough for one guardian tap to kill all of them. The other thing the owner key can do is `rescue()` the whole balance, and only to the vault's recovery address, which only changes after a recall window. That address must never have signed a transaction to be Q-Day safe; the demo vaults use the deployer, so they are not.
+- **The recall window connects them.** An attacker who derives the owner key on Q-Day can queue payments, but each one waits long enough for one guardian tap to kill all of them. The other thing the owner key can do is `rescue()` the whole balance, and only to the vault's recovery address, which only changes after a recall window. That address must never have signed a transaction to be Q-Day safe. The hosted demo vault's recovery address never has (nonce 0); older demo vaults used the deployer, so they are not.
 
 **A broken owner key is recoverable.** At creation the vault stores `keccak256(s)`, where `s` is a one-time secret from the owner's recovery code. While the vault is frozen, `recoverOwner` needs that secret and a guardian Lamport signature over the new owner address, so neither the guardian nor the key thief can do it alone. It waits one recall window (a guardian cancel kills it), then `executeRecovery` hands the vault to the new key, kills everything the old key queued and unfreezes. Both secrets are hash-based, so this still works after Q-Day. The new owner key is ECDSA too, so this is a way out, not a post-quantum owner.
 
@@ -122,7 +122,7 @@ Deployed on Aevum testnet (chain 44005). Full record with every setup transactio
 
 | What | Explorer |
 |---|---|
-| Hosted app's demo vault (since 10 Dec 15:00 UTC) | https://explorer-test.qday.info/address/0x923258414917a6bb2bE3533d3fa077d8ed9c3c76 |
+| Hosted app's demo vault (since 10 Dec 19:43 UTC; its recovery address has never sent a transaction) | https://explorer-test.qday.info/address/0x94a12f588a4c3918a5c9BA39C00c59e029920c0A |
 | First demo vault (the transactions below and in the video) | https://explorer-test.qday.info/address/0xF8597B6B1Fdf197678E8104f18079EAB12eB55ED |
 | HoldfastFactory | https://explorer-test.qday.info/address/0xD9B231C69aE5B6eF377Fcb094B3BE8bdE5222c13 |
 | PayeeBondRegistry | https://explorer-test.qday.info/address/0xbB5bfD832886b6CB9B14011273f84AFbEC8DC499 |
@@ -153,7 +153,7 @@ Every demo step also runs on a local chain: `scripts/local-e2e.mjs` drives the r
 ### Limits
 
 - **Only the guardian's paths and owner recovery are post-quantum.** The owner, relayer, arbiter, payee and agent keys are ECDSA.
-- **`rescue()` is instant.** The owner key can sweep the whole balance to the recovery address at any time, even frozen. That is only Q-Day safe if the address has never signed. Both demo vaults use the deployer, which has.
+- **`rescue()` is instant.** The owner key can sweep the whole balance to the recovery address at any time, even frozen. That is only Q-Day safe if the address has never signed. The hosted demo vault's recovery address never has; older demo vaults use the deployer, which has.
 - **A thief can stretch the recall window.** Raising it counts as tightening, so it applies at once, up to 90 days. Nothing is stolen, but recovery then waits that long. A contract fix (cap the recovery wait) comes after the hackathon.
 - **Not everything waits.** A Q-Day attacker with the owner key can still pay bonded payees instantly, up to the owner's instant cap and each payee's remaining bond. That money goes to registered businesses, not the attacker, unless the attacker posted a bond of their own, which can be slashed.
 - **A recall only helps if someone notices.** If nobody cancels, held payments release when the window ends. The Guardian screen alerts while it's open, and `alerts/` sends a Telegram message for every hold, grant, settings change and recovery, for one vault.

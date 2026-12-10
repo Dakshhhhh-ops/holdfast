@@ -71,3 +71,15 @@ Demo vault reset 2026-12-10 15:00 UTC: the app now uses 0x923258414917a6bb2bE353
 | Vault | What |
 |---|---|
 | [0xd75Be33C9B77dDd0Fd64A1312306b64A7c8CF20E](https://explorer-test.qday.info/address/0xd75Be33C9B77dDd0Fd64A1312306b64A7c8CF20E) | Test vault from the same factory (`isVault` true, owner 0x6770…3CD1), used for the 20-payment guardian cancel-all in the README: [0x0cc5…21ea](https://explorer-test.qday.info/tx/0x0cc500c213b02f18b53dd4aa710e7c02e5f4c1c3c7348a548e9d37c873de21ea), 600,550 gas |
+
+Demo vault reset 2026-12-10 19:43 UTC: the app now uses 0x94a12f588a4c3918a5c9BA39C00c59e029920c0A (was 0x923258414917a6bb2bE3533d3fa077d8ed9c3c76, whose transactions above stay valid).
+Its recovery address 0x48487657B5C50C287cE66c0001739F31b55206c3 has never sent a transaction (eth_getTransactionCount = 0 at block 5361865), so its public key is not on chain and rescue() on this vault is Q-Day safe.
+
+| Step | Tx |
+|---|---|
+| Seed: MockTUSD8.mint | [0xd523fd…c03fa4](https://explorer-test.qday.info/tx/0xd523fdb894a1e49fbec332636bd9b5612e890e9ead172c5d08903fca98c03fa4) |
+| Seed: HoldfastFactory.createVault | [0x65ca69…4d75c7](https://explorer-test.qday.info/tx/0x65ca699d1e430dd255fd7d2a478ba5ca11255e95d7dc000105e4d1dbe24d75c7) |
+| Seed: PayeeBondRegistry.setVault | [0x094f3a…c85cd0](https://explorer-test.qday.info/tx/0x094f3acdc956c47f3012d7ac64bcc2f6330a12a509f5e6cea17568ab55c85cd0) |
+| Seed: MockTUSD8.approve | [0xaff489…0ce9a5](https://explorer-test.qday.info/tx/0xaff489955bc210d4c7724d35bd66a322c742a3154b355245e86ee2751a0ce9a5) |
+| Seed: HoldfastVault.deposit | [0xe2ee42…cb94ae](https://explorer-test.qday.info/tx/0xe2ee4285dc0ab872c1d27d7bf29de4b62bbca85e58f549760a83ab0740cb94ae) |
+| grantSession(agent 0x41D4ECC91284a535C8d028c8340CB412b8A4218E, budget 1.0, 24h, instant payees: Kestrel Pharmacy, Kestrel Haulage) | [0xa3dde1…f54f35](https://explorer-test.qday.info/tx/0xa3dde1da6a27c530fbefb9cd85f6f6ef4d96ee6e3fda2af9f36546b64ff54f35) |
