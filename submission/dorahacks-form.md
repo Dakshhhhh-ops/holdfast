@@ -81,10 +81,9 @@ For a judge with no time: https://dakshhhhh-ops.github.io/holdfast/#live runs th
 ## Demo video link
 
 ```
-{DEMO_VIDEO_URL}
+https://youtu.be/f9iyJRQKCWU
 ```
-YouTube, unlisted. Leave the field empty if we don't record one.
-The starter kit doesn't ask for an uploaded video; the top 5 present live. The pre-submit checklist still says "Demo video link works without login", so if we add one, test it in a private window. Plan: `submission/video-plan.md`.
+YouTube, unlisted, 2:23. Checked on 10 Dec: it opens without login.
 
 ## Social links
 

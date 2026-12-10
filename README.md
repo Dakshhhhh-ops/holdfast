@@ -10,10 +10,11 @@ For the Aevum Builder Challenge #1.
 
 **Try it**
 
+- 2-minute video: https://youtu.be/f9iyJRQKCWU
 - The 60-second story: https://dakshhhhh-ops.github.io/holdfast/story.html
 - Watch a live attack get stopped, no wallet: https://dakshhhhh-ops.github.io/holdfast/#live
-- Hosted app on Aevum, gasless (shared demo keys, test money only): https://dakshhhhh-ops.github.io/holdfast/
-- Its vault on the explorer: [`0x94a1…0c0A`](https://explorer-test.qday.info/address/0x94a12f588a4c3918a5c9BA39C00c59e029920c0A)
+- Hosted app on Aevum, gasless (shared keys, test money): https://dakshhhhh-ops.github.io/holdfast/
+- Its vault: [`0x94a1…0c0A`](https://explorer-test.qday.info/address/0x94a12f588a4c3918a5c9BA39C00c59e029920c0A)
 - Locally: `docker compose up --build`, then open http://localhost:8080/#demo ([docs/docker.md](docs/docker.md))
 
 ## How it works
