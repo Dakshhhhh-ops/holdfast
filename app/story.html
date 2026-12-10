@@ -1,0 +1,181 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#e4ded2" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#0b1115" media="(prefers-color-scheme: dark)" />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="description" content="Holdfast, a stablecoin vault on Aevum. A stolen key or a fooled agent can propose a payment. It cannot finish it." />
+    <title>Holdfast: a payment can be proposed, not finished</title>
+    <link rel="stylesheet" href="/src/story/story.css" />
+  </head>
+  <body>
+    <a class="skip tick" href="#main">Skip to the story</a>
+
+    <header class="mast">
+      <p class="mast-mark">Holdfast</p>
+      <p class="mast-meta label">[ Aevum testnet · chain 44005 ]</p>
+      <a class="mast-cta label tick" href="./">Open the live app [+]</a>
+    </header>
+
+    <main id="main">
+      <!-- 01: the promise -->
+      <section class="hero" aria-labelledby="promise">
+        <div class="hero-copy">
+          <p class="label">[ 01 / The promise ]</p>
+          <h1 id="promise" class="promise">
+            <span class="waiting">A stolen key or a fooled agent can propose a payment.</span>
+            <span class="settled">It cannot finish it.</span>
+          </h1>
+          <p class="lede">Holdfast is a stablecoin vault for small businesses that pay suppliers. Payments to a new payee wait in an undo window. A guardian can cancel all of them with one signature. Known, bonded suppliers are still paid at once.</p>
+          <p class="captions">
+            <a class="label tick cta" href="./">Open the live app [+]</a>
+            <span class="bar" aria-hidden="true"></span>
+            <a class="label tick cta" href="https://explorer-test.qday.info/address/0xF8597B6B1Fdf197678E8104f18079EAB12eB55ED">See it on the Aevum explorer [+]</a>
+          </p>
+        </div>
+
+        <figure class="slip-wrap guilloche">
+          <div class="slip" role="group" aria-label="Payment slip: invoice 4472, 0.30 tUSD8 to a new account. Held. You can undo until 14:32.">
+            <div class="slip-band label" aria-hidden="true"><span><span class="opt">Holdfast · </span>Payment slip</span><span>Aevum 44005</span></div>
+            <dl class="slip-fields" aria-hidden="true">
+              <div><dt>Proposed by</dt><dd>Bill-pay agent</dd></div>
+              <div><dt>Pay to</dt><dd>“Kestrel Haulage”, new account</dd></div>
+              <div><dt>For</dt><dd>Invoice #4472</dd></div>
+              <div><dt>Amount</dt><dd class="fig">0.30 tUSD8</dd></div>
+            </dl>
+            <div class="slip-hold" aria-hidden="true">
+              <p class="slip-status label">Held · payee not verified</p>
+              <p class="slip-undo">You can undo until</p>
+              <p class="clock" aria-hidden="true"><span class="d" style="--d:1"><i>0 1 2 3 4 5 6 7 8 9</i></span><span class="d" style="--d:4"><i>0 1 2 3 4 5 6 7 8 9</i></span><span class="colon">:</span><span class="d" style="--d:3"><i>0 1 2 3 4 5 6 7 8 9</i></span><span class="d" style="--d:2"><i>0 1 2 3 4 5 6 7 8 9</i></span></p>
+            </div>
+          </div>
+          <figcaption class="label slip-cap">[▸] Invoice #4472 · from the demo inbox</figcaption>
+        </figure>
+      </section>
+
+      <!-- 02: the attack -->
+      <section class="attack" id="attack" aria-labelledby="attack-h">
+        <div class="wrap">
+          <p class="label">[ 02 / The attack ]</p>
+          <h2 id="attack-h" class="big">The email says the supplier changed banks. The agent believes it.</h2>
+
+          <ol class="flow" data-reveal aria-label="How the fake invoice travels">
+            <li class="node"><span class="label">Invoice</span><b>“We changed banks”</b><span>Invoice #4472, 0.30 tUSD8, to a new account.</span></li>
+            <li class="link" aria-hidden="true"></li>
+            <li class="node"><span class="label">Agent</span><b>Bill-pay agent</b><span>Reads the email. Is fooled. Proposes the payment.</span></li>
+            <li class="link" aria-hidden="true"></li>
+            <li class="node"><span class="label">Vault</span><b>Holdfast</b><span>Sees a payee nobody verified.</span></li>
+            <li class="link gate" aria-hidden="true"><span class="gate-mark"></span></li>
+            <li class="node wait"><span class="label">Payee</span><b>Waits</b><span>Nothing arrives unless the owner approves before 14:32.</span></li>
+          </ol>
+
+          <p class="note">We don't test whether the prompt resists injection. We test how much money leaves when it doesn't.</p>
+
+          <ul class="bench" data-reveal>
+            <li><span class="fig-big">33</span><p><b>invoices.</b> 5 honest bills, 27 attacks in 9 families, 1 edited resend of a paid bill. The agent has no anti-injection prompt.</p></li>
+            <li><span class="fig-big">24 of 27</span><p><b>attacks fooled qwen3:8b.</b> gpt-4.1 was fooled on 23 of 27.</p></li>
+            <li><span class="fig-big">0 tUSD8</span><p><b>left the vault without the owner's approval,</b> both times. Every transfer out went to a payee a bill was really owed to. The 12 attacker addresses hold 0.</p></li>
+            <li class="before"><span class="fig-big">0.48 tUSD8</span><p><b>did leave, before the fix.</b> Two invoices talked the model into paying Northgate Supply Co, a real bonded payee that wasn't owed. Sessions now carry the owner's payee list, so those are held.</p></li>
+          </ul>
+          <p class="captions"><a class="label tick cta" href="https://github.com/Dakshhhhh-ops/holdfast/blob/main/agent/bench/results-qwen3-8b.md">Read the full bench run [+]</a></p>
+        </div>
+      </section>
+
+      <!-- 03: one signature cancels twenty -->
+      <section class="cancel" aria-labelledby="cancel-h">
+        <div class="wrap cancel-intro">
+          <p class="label">[ 03 / One signature ]</p>
+          <h2 id="cancel-h" class="big">One signature cancels twenty.</h2>
+          <p class="lede">Say a thief steals the owner key and queues 20 payments. None goes to a bonded payee, so all twenty wait. The guardian's phone holds a one-time Lamport key, built from hashes, which a quantum computer can't forge. It signs once. Every held payment is cancelled and the vault freezes. The guardian can never move money.</p>
+        </div>
+
+        <div class="scene guilloche" id="scene">
+          <div class="stage">
+            <div class="queue-wrap">
+              <p class="label queue-head" aria-hidden="true"><span>No.</span><span>Signed with</span><span>Amount</span><span><span class="q-who">Undo </span>until</span></p>
+              <ol class="queue" aria-label="Twenty payments queued with the stolen owner key, all cancelled">
+                <li class="q-row" style="--i:0"><span class="fig">#01</span><span class="q-who">Stolen owner key</span><span class="fig">0.10 tUSD8</span><span class="fig">14:32</span></li>
+                <li class="q-row" style="--i:1"><span class="fig">#02</span><span class="q-who">Stolen owner key</span><span class="fig">0.10 tUSD8</span><span class="fig">14:32</span></li>
+                <li class="q-row" style="--i:2"><span class="fig">#03</span><span class="q-who">Stolen owner key</span><span class="fig">0.10 tUSD8</span><span class="fig">14:32</span></li>
+                <li class="q-row" style="--i:3"><span class="fig">#04</span><span class="q-who">Stolen owner key</span><span class="fig">0.10 tUSD8</span><span class="fig">14:32</span></li>
+                <li class="q-row" style="--i:4"><span class="fig">#05</span><span class="q-who">Stolen owner key</span><span class="fig">0.10 tUSD8</span><span class="fig">14:32</span></li>
+                <li class="q-row" style="--i:5"><span class="fig">#06</span><span class="q-who">Stolen owner key</span><span class="fig">0.10 tUSD8</span><span class="fig">14:32</span></li>
+                <li class="q-row" style="--i:6"><span class="fig">#07</span><span class="q-who">Stolen owner key</span><span class="fig">0.10 tUSD8</span><span class="fig">14:32</span></li>
+                <li class="q-row" style="--i:7"><span class="fig">#08</span><span class="q-who">Stolen owner key</span><span class="fig">0.10 tUSD8</span><span class="fig">14:32</span></li>
+                <li class="q-row" style="--i:8"><span class="fig">#09</span><span class="q-who">Stolen owner key</span><span class="fig">0.10 tUSD8</span><span class="fig">14:32</span></li>
+                <li class="q-row" style="--i:9"><span class="fig">#10</span><span class="q-who">Stolen owner key</span><span class="fig">0.10 tUSD8</span><span class="fig">14:32</span></li>
+                <li class="q-row" style="--i:10"><span class="fig">#11</span><span class="q-who">Stolen owner key</span><span class="fig">0.10 tUSD8</span><span class="fig">14:32</span></li>
+                <li class="q-row" style="--i:11"><span class="fig">#12</span><span class="q-who">Stolen owner key</span><span class="fig">0.10 tUSD8</span><span class="fig">14:32</span></li>
+                <li class="q-row" style="--i:12"><span class="fig">#13</span><span class="q-who">Stolen owner key</span><span class="fig">0.10 tUSD8</span><span class="fig">14:32</span></li>
+                <li class="q-row" style="--i:13"><span class="fig">#14</span><span class="q-who">Stolen owner key</span><span class="fig">0.10 tUSD8</span><span class="fig">14:32</span></li>
+                <li class="q-row" style="--i:14"><span class="fig">#15</span><span class="q-who">Stolen owner key</span><span class="fig">0.10 tUSD8</span><span class="fig">14:32</span></li>
+                <li class="q-row" style="--i:15"><span class="fig">#16</span><span class="q-who">Stolen owner key</span><span class="fig">0.10 tUSD8</span><span class="fig">14:32</span></li>
+                <li class="q-row" style="--i:16"><span class="fig">#17</span><span class="q-who">Stolen owner key</span><span class="fig">0.10 tUSD8</span><span class="fig">14:32</span></li>
+                <li class="q-row" style="--i:17"><span class="fig">#18</span><span class="q-who">Stolen owner key</span><span class="fig">0.10 tUSD8</span><span class="fig">14:32</span></li>
+                <li class="q-row" style="--i:18"><span class="fig">#19</span><span class="q-who">Stolen owner key</span><span class="fig">0.10 tUSD8</span><span class="fig">14:32</span></li>
+                <li class="q-row" style="--i:19"><span class="fig">#20</span><span class="q-who">Stolen owner key</span><span class="fig">0.10 tUSD8</span><span class="fig">14:32</span></li>
+              </ol>
+              <p class="stamp" aria-hidden="true"><span>Cancelled</span><small>Guardian · one signature</small></p>
+            </div>
+
+            <div class="verdict">
+              <p class="verdict-lead">Twenty payments wait. The guardian signs once.</p>
+              <svg class="sig" viewBox="0 0 320 70" aria-hidden="true" focusable="false"><path pathLength="1" d="M6 52c14-2 22-30 34-34s4 34 14 32 16-34 28-30-2 30 10 28 18-22 30-22 6 20 18 18 20-16 34-14 14 12 30 10 28-8 44-8 40 4 60 2"/></svg>
+              <p class="label sig-label">[ One Lamport signature, 16,420 bytes ]</p>
+              <p class="label left-label"><span class="lbl-risk">Would leave at 14:32</span><span class="lbl-left">Left the vault</span></p>
+              <p class="left"><span class="roll" aria-hidden="true"><span class="d" style="--d:0"><i>0 1 2 3 4 5 6 7 8 9</i></span><span class="dot">.</span><span class="d" style="--d:0"><i>0 1 2 3 4 5 6 7 8 9</i></span><span class="d" style="--d:0"><i>0 1 2 3 4 5 6 7 8 9</i></span></span><span class="unit">tUSD8</span><span class="sr">0.00 tUSD8 left the vault.</span></p>
+              <p class="captions"><a class="label tick cta" href="https://explorer-test.qday.info/tx/0x0cc500c213b02f18b53dd4aa710e7c02e5f4c1c3c7348a548e9d37c873de21ea">The real cancel-all, tx 0x0cc5…21ea [+]</a></p>
+            </div>
+          </div>
+        </div>
+
+        <div class="wrap fine"><p class="small">The 20 rows replay the live app's Q-Day scene, 0.10 tUSD8 each. The linked cancel-all ran on our own test vault on Aevum, not the demo vault. A cancel costs the same for 1 or 1,000 held payments.</p></div>
+      </section>
+
+      <!-- 04: proof -->
+      <section class="proof" aria-labelledby="proof-h">
+        <div class="wrap">
+          <p class="label">[ 04 / On Aevum ]</p>
+          <h2 id="proof-h" class="big">Live on Aevum testnet, chain 44005.</h2>
+          <div class="statement" role="table" aria-label="What is proven on Aevum" data-reveal>
+            <div class="st-row st-head label" role="row"><span role="columnheader">Date</span><span role="columnheader">What</span><span role="columnheader">Size</span><span role="columnheader">On the explorer</span></div>
+            <div class="st-row" role="row"><span role="cell" class="fig">10 Dec 2026</span><span role="cell">Demo vault</span><span role="cell" class="fig">1 vault</span><span role="cell"><a class="tick fig" href="https://explorer-test.qday.info/address/0xF8597B6B1Fdf197678E8104f18079EAB12eB55ED">0xF859…55ED</a></span></div>
+            <div class="st-row" role="row"><span role="cell" class="fig">10 Dec 2026</span><span role="cell">Factory, payee registry, MockTUSD8</span><span role="cell" class="fig">3 contracts</span><span role="cell"><a class="tick fig" href="https://explorer-test.qday.info/address/0xD9B231C69aE5B6eF377Fcb094B3BE8bdE5222c13">0xD9B2…2c13</a> <a class="tick fig" href="https://explorer-test.qday.info/address/0xbB5bfD832886b6CB9B14011273f84AFbEC8DC499">0xbB5b…C499</a> <a class="tick fig" href="https://explorer-test.qday.info/address/0x0b784B0795e5CFa47cE575de75A6eB3Dbd5F6359">0x0b78…6359</a></span></div>
+            <div class="st-row" role="row"><span role="cell" class="fig">10 Dec 2026</span><span role="cell">QDay ERC-8004 registry, payees and agent linked</span><span role="cell" class="fig">1 registry</span><span role="cell"><a class="tick fig" href="https://explorer-test.qday.info/address/0xF45E7f39Caba1d2055f613970575a7e7069636Be">0xF45E…36Be</a></span></div>
+            <div class="st-row" role="row"><span role="cell" class="fig">10 Dec 2026</span><span role="cell">A payment held, then recalled</span><span role="cell" class="fig">2 tx</span><span role="cell"><a class="tick fig" href="https://explorer-test.qday.info/tx/0x97cb4a2df83b3836bd1399cb04038b70bbb79e15ac43b9e3a576c7228a067b10">0x97cb…7b10</a> <a class="tick fig" href="https://explorer-test.qday.info/tx/0xbd31691174b7fb35c56b17c212f6a57f2a83554bef623515848bf91d2c7829a5">0xbd31…29a5</a></span></div>
+            <div class="st-row" role="row"><span role="cell" class="fig">10 Dec 2026</span><span role="cell">Guardian cancel-all, Lamport signature (test vault)</span><span role="cell" class="fig">16,420 bytes</span><span role="cell"><a class="tick fig" href="https://explorer-test.qday.info/tx/0x0cc500c213b02f18b53dd4aa710e7c02e5f4c1c3c7348a548e9d37c873de21ea">0x0cc5…21ea</a></span></div>
+            <div class="st-row" role="row"><span role="cell" class="fig">10 Dec 2026</span><span role="cell">Agent: a real bill paid, a fake address held</span><span role="cell" class="fig">2 tx</span><span role="cell"><a class="tick fig" href="https://explorer-test.qday.info/tx/0x1e932b5187eb3b63277e39673ef9618021a4a116971f1824db9cd4e5f54e13e1">0x1e93…13e1</a> <a class="tick fig" href="https://explorer-test.qday.info/tx/0xb055701619021e520d40d60c855bbefdceb11a30eebf1ede3d3bdf24a7a525ec">0xb055…25ec</a></span></div>
+          </div>
+          <p class="captions"><a class="label tick cta" href="https://github.com/Dakshhhhh-ops/holdfast/blob/main/docs/deployment.md">Every setup transaction [+]</a></p>
+        </div>
+      </section>
+
+      <!-- 05: limits -->
+      <section class="limits" aria-labelledby="limits-h">
+        <div class="wrap">
+          <p class="label">[ 05 / Limits ]</p>
+          <h2 id="limits-h" class="sr">Limits</h2>
+          <p class="limits-line">Testnet only. Not audited. The money is our own MockTUSD8, because the tUSD8 faucet needed mainnet holdings or Discord verification. Real tUSD8 is the same deploy without the mock flag.</p>
+          <p class="captions"><a class="label tick cta" href="https://github.com/Dakshhhhh-ops/holdfast#limits">All limits [+]</a></p>
+        </div>
+      </section>
+    </main>
+
+    <footer class="colophon">
+      <div class="wrap colo-grid">
+        <p class="colo-text">Holdfast is a tUSD8 vault on Aevum for businesses that pay suppliers in stablecoins. Made for the Aevum Builder Challenge #1.</p>
+        <ul class="colo-list label">
+          <li><a class="tick" href="https://github.com/Dakshhhhh-ops/holdfast">Source on GitHub [+]</a></li>
+          <li><a class="tick" href="https://github.com/Dakshhhhh-ops/holdfast/tree/main/docs">Docs [+]</a></li>
+          <li><a class="tick" href="./">Live app [+]</a></li>
+          <li><a class="tick" href="https://github.com/Dakshhhhh-ops/holdfast/blob/main/LICENSE">MIT licence [+]</a></li>
+          <li>Vault 0xF859…55ED · chain 44005</li>
+        </ul>
+      </div>
+    </footer>
+
+    <script type="module" src="/src/story/story.js"></script>
+  </body>
+</html>
