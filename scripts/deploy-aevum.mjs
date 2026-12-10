@@ -9,6 +9,9 @@
 //   node scripts/deploy-aevum.mjs --dry-run   same flow on a fresh local anvil with throwaway keys and a mock token
 //                                             treated as the real one; checks preflight refusal and a no-op re-run.
 //                                             Add --small to dry-run the small budget.
+//   node scripts/deploy-aevum.mjs --mock-token  Deploy also creates our own MockTUSD8 (public mint) on Aevum and mints the
+//                                             bonds, deposit and owner money, so only tQDAY is needed. For when the tUSD8
+//                                             faucet is out of reach; docs/deployment.md says which token was used.
 // Needs Foundry, contracts/lib (forge install) and agent/node_modules (cd agent && npm install).
 import { spawn, execFileSync } from 'node:child_process'
 import { readFileSync, writeFileSync, appendFileSync, mkdirSync, existsSync, rmSync } from 'node:fs'
@@ -20,6 +23,7 @@ import { createRequire } from 'node:module'
 const root = fileURLToPath(new URL('../', import.meta.url))
 const DRY = process.argv.includes('--dry-run')
 const SMALL = process.argv.includes('--small')
+const MOCK = process.argv.includes('--mock-token')
 // Small budget. Bonds still cover the assistant's demo invoices (pharmacy 0.18, haulage 0.30); Northgate's bond stays
 // under its 0.05 demo payment so that payment is held. Env values set by hand still win.
 if (SMALL) {
@@ -69,15 +73,17 @@ async function deploy(cfg) {
   // ---- preflight
   const got = await pub.getChainId()
   if (got !== chainId) throw new Missing(`RPC ${rpc} is chain ${got}, expected ${chainId}`)
-  const tusd8 = getAddress(env.TUSD8)
-  if (!(await hasCode(tusd8))) throw new Missing(`tUSD8 ${tusd8} has no code on chain ${chainId}`)
   let d = readDep()
   const deployed = d && await hasCode(d.registry) && await hasCode(d.factory)
+  if (deployed && !!d.mockToken !== MOCK) throw new Missing(`${depFile} is a ${d.mockToken ? 'MockTUSD8' : 'real tUSD8'} deployment; run ${d.mockToken ? 'with' : 'without'} --mock-token, or move that file aside to deploy again`)
+  // mock: Deploy.s.sol creates the token, so before the deploy there is nothing to check or hold
+  let tusd8 = MOCK ? (deployed ? getAddress(d.tUSD8) : null) : getAddress(env.TUSD8)
+  if (tusd8 && !(await hasCode(tusd8))) throw new Missing(`tUSD8 ${tusd8} has no code on chain ${chainId}`)
   const registered = async () => { for (const p of ['pharmacy', 'haulage', 'northgate']) if (await pub.readContract({ address: d.registry, abi: regAbi, functionName: 'idOf', args: [addr[p]] }) === 0n) return false; return true }
   const seeded = deployed && await hasCode(d.vault) && await registered()
-  const bal = a => pub.readContract({ address: tusd8, abi: erc20, functionName: 'balanceOf', args: [a] })
+  const bal = async a => tusd8 ? pub.readContract({ address: tusd8, abi: erc20, functionName: 'balanceOf', args: [a] }) : 0n
   const ownerBal = await bal(addr.owner)
-  const needUsd = (seeded ? 0n : BONDS.pharmacy + BONDS.haulage + BONDS.northgate + DEPOSIT) + (ownerBal < OWNER_DEMO ? OWNER_DEMO - ownerBal : 0n)
+  const needUsd = MOCK ? 0n : (seeded ? 0n : BONDS.pharmacy + BONDS.haulage + BONDS.northgate + DEPOSIT) + (ownerBal < OWNER_DEMO ? OWNER_DEMO - ownerBal : 0n)
   const gasTopups = {}
   for (const [k, want] of Object.entries(GAS)) { const b = await pub.getBalance({ address: addr[k] }); if (b < want / 2n) gasTopups[k] = want - b } // below half only, so re-runs don't refill spent gas
   const needGas = Object.values(gasTopups).reduce((a, b) => a + b, 0n) + (seeded ? 0n : DEPLOY_GAS_RESERVE)
@@ -94,7 +100,7 @@ async function deploy(cfg) {
 
   // the vault commits to keccak256(s0), s0 = keccak256(abi.encode(OWNER_RECOVERY_SEED, 0)); the seed itself stays out of forge
   const ownerRecoveryHash = keccak256(keccak256(encodeAbiParameters([{ type: 'bytes32' }, { type: 'uint256' }], [env.OWNER_RECOVERY_SEED, 0n])))
-  const forgeEnv = { ...process.env, ...env, OWNER_RECOVERY_SEED: '', OWNER_RECOVERY_HASH: ownerRecoveryHash, TUSD8: tusd8, DEPLOYMENTS_FILE: './' + depFile.split(/[\\/]/).pop() }
+  const forgeEnv = { ...process.env, ...env, OWNER_RECOVERY_SEED: '', OWNER_RECOVERY_HASH: ownerRecoveryHash, TUSD8: tusd8 ?? '0x0000000000000000000000000000000000000000', DEPLOYMENTS_FILE: './' + depFile.split(/[\\/]/).pop() }
   const forge = script => execFileSync(exe('forge'), ['script', script, '--rpc-url', rpc, '--broadcast', '--legacy', '--slow'], { cwd: join(root, 'contracts'), env: forgeEnv, stdio: ['ignore', 'ignore', 'inherit'] })
   const wallet = createWalletClient({ account: deployer, chain, transport: http(rpc) })
   const send = async (label, tx) => {
@@ -108,13 +114,13 @@ async function deploy(cfg) {
 
   // ---- 1. Deploy
   if (deployed) console.log('1. Deploy: skip, registry and factory already on chain')
-  else { console.log('1. Deploy'); forge('script/Deploy.s.sol:Deploy'); sent++; d = readDep() }
+  else { console.log('1. Deploy'); forge('script/Deploy.s.sol:Deploy'); sent++; d = readDep(); tusd8 = getAddress(d.tUSD8) }
 
   // ---- 2. gas to every account that sends its own transactions, demo money to the owner
   console.log('2. Distribute')
   for (const [k, v] of Object.entries(gasTopups)) await send(`${formatEther(v)} tQDAY gas -> ${k}`, { to: addr[k], value: v })
   const ownerTop = OWNER_DEMO - await bal(addr.owner)
-  if (ownerTop > 0n) await send(`${formatUnits(ownerTop, 6)} tUSD8 demo money -> owner`, { address: tusd8, abi: erc20, functionName: 'transfer', args: [addr.owner, ownerTop] })
+  if (ownerTop > 0n) await send(`${formatUnits(ownerTop, 6)} ${MOCK ? 'MockTUSD8 minted' : 'tUSD8'} demo money -> owner`, { address: tusd8, abi: erc20, functionName: MOCK ? 'mint' : 'transfer', args: [addr.owner, ownerTop] })
 
   // ---- 3. Seed: bonds from the deployer, payee registration, ERC-8004 identity + linkAgent, vault + deposit
   if (seeded) console.log('3. Seed: skip, vault exists and all three payees are registered')
@@ -191,7 +197,7 @@ async function live() {
   if (miss.length) throw new Missing(`root .env lacks ${miss.join(', ')}: run  node scripts/gen-keys.mjs`)
   if (!existsSync(join(root, 'contracts/lib/forge-std'))) throw new Missing('contracts/lib is empty: run  cd contracts && forge install foundry-rs/forge-std OpenZeppelin/openzeppelin-contracts@v5.1.0 --no-git')
   if (!env.AGENT_PK) { env.AGENT_PK = generatePrivateKey(); appendFileSync(join(agentDir, '.env'), `\nAGENT_PK=${env.AGENT_PK}\n`); console.log('created AGENT_PK in agent/.env') }
-  if (!env.TUSD8 || /^0x0+$/.test(env.TUSD8)) env.TUSD8 = REAL_TUSD8
+  if (!MOCK && (!env.TUSD8 || /^0x0+$/.test(env.TUSD8))) env.TUSD8 = REAL_TUSD8
   const rpc = env.RPC_URL || 'https://rpc-test.qday.info'
   await deploy({ chainId: 44005, rpc, explorer: env.EXPLORER_URL || 'https://explorer-test.qday.info', env, depFile: join(root, 'contracts/deployments.json'), appDep: join(root, 'app/src/deployments.json'),
     txLog: join(root, 'contracts/broadcast/deploy-aevum/44005/txs.json'), mdFile: join(root, 'docs/deployment.md') })
@@ -217,8 +223,7 @@ async function dryRun() {
     await raw('anvil_setBalance', [minter.address, '0x' + parseEther('10').toString(16)])
     const w = createWalletClient({ account: minter, chain, transport: http(rpc) })
     const mock = art('MockTUSD8')
-    const h = await w.deployContract({ abi: mock.abi, bytecode: mock.bytecode.object })
-    const tusd8 = (await pub.waitForTransactionReceipt({ hash: h })).contractAddress
+    const tusd8 = MOCK ? undefined : (await pub.waitForTransactionReceipt({ hash: await w.deployContract({ abi: mock.abi, bytecode: mock.bytecode.object }) })).contractAddress
     await raw('anvil_setCode', [QDAY_IDENTITY, art('MockIdentity8004').deployedBytecode.object])
     rmSync(outDir, { recursive: true, force: true }); mkdirSync(outDir, { recursive: true })
     const cfg = { chainId: 31337, rpc, explorer: '', env: { ...env, TUSD8: tusd8, IDENTITY: QDAY_IDENTITY }, depFile: join(root, 'contracts/deployments.anvil.json'),
@@ -228,18 +233,20 @@ async function dryRun() {
     try { await deploy(cfg); throw new Error('preflight did not refuse an unfunded deployer') }
     catch (e) { if (!(e instanceof Missing)) throw e; console.log(`refused as expected: ${e.message}`) }
 
-    const [fundQ, fundU] = SMALL ? ['0.35', '1.4'] : ['1', '5']
+    const [fundQ, fundU] = SMALL ? ['0.35', MOCK ? '0' : '1.4'] : ['1', MOCK ? '0' : '5']
     console.log(`\n=== dry run 2: fund ${fundU} tUSD8 and ${fundQ} tQDAY${SMALL ? ' (small budget)' : ' (what a faucet gives)'}, full flow`)
     const dep = privateKeyToAddress(env.DEPLOYER_PK)
     await raw('anvil_setBalance', [dep, '0x' + parseEther(fundQ).toString(16)])
-    await pub.waitForTransactionReceipt({ hash: await w.writeContract({ address: tusd8, abi: erc20, functionName: 'mint', args: [dep, U(fundU)] }) })
+    if (!MOCK) await pub.waitForTransactionReceipt({ hash: await w.writeContract({ address: tusd8, abi: erc20, functionName: 'mint', args: [dep, U(fundU)] }) })
     const first = await deploy(cfg)
     if (first < 5) throw new Error(`expected a full run, only ${first} steps sent`)
 
     console.log('\n=== dry run 3: re-run, every step must skip')
     const again = await deploy(cfg)
     if (again !== 0) throw new Error(`re-run sent ${again} step(s); expected 0`)
-    const v = await pub.readContract({ address: tusd8, abi: erc20, functionName: 'balanceOf', args: [JSON.parse(readFileSync(cfg.depFile)).vault] })
+    const fin = JSON.parse(readFileSync(cfg.depFile))
+    if (fin.mockToken !== MOCK) throw new Error(`deployments says mockToken ${fin.mockToken}, expected ${MOCK}`)
+    const v = await pub.readContract({ address: fin.tUSD8, abi: erc20, functionName: 'balanceOf', args: [fin.vault] })
     if (v !== DEPOSIT) throw new Error(`vault holds ${v}, expected ${DEPOSIT}`)
     console.log(`\nDRY RUN PASSED: preflight refusal, full deploy, idempotent re-run. Vault holds ${formatUnits(v, 6)} tUSD8. Summary at ${cfg.mdFile.slice(root.length)}`)
   } finally {

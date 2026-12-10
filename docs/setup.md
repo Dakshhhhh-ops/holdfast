@@ -58,6 +58,8 @@ The tUSD8 budget is 4.70 of the faucet's 5: bonds 0.50 + 0.50 + 0.20, vault depo
 
 Short on faucet money? `node scripts/deploy-aevum.mjs --small` needs 1.39 tUSD8 and 0.33 tQDAY: bonds 0.20 + 0.30 + 0.04, deposit 0.80, owner 0.05, and Try-it buttons of $0.05 / $0.02 / 20 x $0.01. The agent's invoices are unchanged. Every scene works once; retakes use up the pharmacy bond. `--dry-run --small` checks it locally.
 
+No tUSD8 at all? Add `--mock-token`. Deploy then also creates our own MockTUSD8 on Aevum (anyone can mint it), and the bonds, deposit and owner money are minted, so only tQDAY is needed (0.33 with `--small`). `docs/deployment.md` names the token used. Switching back to real tUSD8 means moving `contracts/deployments.json` aside and deploying again. `--dry-run --small --mock-token` checks it locally.
+
 Run it again and it skips whatever is already done. It reads `contracts/deployments.json` and checks the chain: contracts have code, payees are registered, the session is good for at least another hour, the agent's identity still points at its key. Accounts are only topped up when they fall below half their gas amount.
 
 To try it without testnet funds:
