@@ -76,6 +76,8 @@ https://dakshhhhh-ops.github.io/holdfast/
 ```
 Live since 10 Dec: GitHub Pages on Aevum with the relayer on Render, so every button sends a real, gasless transaction (checked: a $0.01 payment was held with a 5-minute undo). The demo vault's owner key and guardian seed are shared on purpose (test money only), so someone before you may have frozen, rescued or spent it. If it shows frozen or empty, message us and we reset it with `node scripts/demo-vault.mjs --reset`: a fresh vault with the same payees, live a few minutes later. We check it each morning from 12 to 14 Dec. The proof transactions above stay valid either way. The test money is our own MockTUSD8, so don't describe it as moving real tUSD8.
 
+For a judge with no time: https://dakshhhhh-ops.github.io/holdfast/#live runs the whole attack live with one button and links every transaction.
+
 ## Demo video link
 
 ```

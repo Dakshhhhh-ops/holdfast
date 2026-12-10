@@ -184,6 +184,7 @@ Full list and roadmap: `docs/threat-model.md`.
 
 ## Links
 
+- Watch a live demo, no wallet: https://dakshhhhh-ops.github.io/holdfast/#live . One button runs a real attack on a separate drill vault on Aevum (a stolen key pays a stranger, a fooled assistant pays a fake invoice, the thief loosens the settings), then one guardian signature cancels it all and the vault resets. Each step links to its transaction. The drill server is on Render's free plan, so the first run can take 30 to 60 seconds to wake it.
 - Hosted app, gasless on Aevum: https://dakshhhhh-ops.github.io/holdfast/ . The demo vault's owner key and guardian seed are shared on purpose (test money only), so someone before you may have frozen, rescued or spent it. If it shows frozen or empty, message us and we reset it with `node scripts/demo-vault.mjs --reset`: a fresh vault with the same payees, live a few minutes later. We check it each morning from 12 to 14 Dec. The proof transactions above stay valid either way.
 - The 60-second story: https://dakshhhhh-ops.github.io/holdfast/story.html
 - Repo: https://github.com/Dakshhhhh-ops/holdfast
