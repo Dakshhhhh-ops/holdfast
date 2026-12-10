@@ -48,11 +48,11 @@ Aevum, QDay, Post-Quantum, Stablecoin, Payments, Security, AI Agents, ERC-8004, 
 If the form has a short summary field separate from the full description, paste this:
 
 ```
-A tUSD8 vault on Aevum where ECDSA keys propose, a Lamport guardian vetoes, and a recall window connects them. Bonded payees are paid instantly; anything else waits and can be undone. An AI bill-payer can be fooled without losing your money.
+ECDSA proposes, Lamport vetoes. A tUSD8 vault on Aevum where any ECDSA key can only propose a payment to a new payee, and a guardian's quantum-safe Lamport key cancels everything waiting. Two models fell for 24 and 23 of 27 fake invoices; 0 tUSD8 left without the owner's approval.
 ```
-241 characters. Limit unknown.
+281 characters. Limit unknown.
 
-If that field takes more, the longer version is the "Short description" section of `submission/buidl.md` (790 characters).
+If that field takes more, the longer version is the "Short description" section of `submission/buidl.md` (676 characters).
 
 ## Full description (markdown)
 

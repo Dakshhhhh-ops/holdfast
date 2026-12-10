@@ -46,7 +46,7 @@ We compared the two audiences on five questions. Scores are our judgment from th
 |---|---|---|
 | How often do they pay a new or changed account? | Often: new suppliers, and "we changed banks" emails are the business email compromise pattern ($3.05B, #2 loss type) | Rarely; most payments go to the same few payees |
 | Would their payees post a bond? | Plausible: a supplier that wants to be paid at once has a reason, like a merchant paying a card fee | Less likely: a pharmacy or utility has thousands of customers and no reason to bond for one channel |
-| Do they hold stablecoins today? | Some do, for cross-border supplier payments. **We have no source for how many**; question 4 of interview guide A and survey question 4 test it | Rarely, as far as we know. Also untested |
+| Do they hold stablecoins today? | Some do. B2B stablecoin payments ran at $36B a year in Feb 2025, up 315% in a year, in a sample of 20 payment companies (Artemis, with Dragonfly and Castle Island). That is volume, not a count of small businesses: **we have no source for how many**; question 4 of interview guide A and survey question 4 test it | Rarely, as far as we know. Also untested |
 | Fit with this hackathon's agentic-payments theme | Strong: the bill-pay assistant, scoped sessions and the injection bench (qwen3:8b fooled on 24 of 27 attacks, gpt-4.1 on 23 of 27; 0 tUSD8 left without approval on both) are built for this case | Weak: the assistant is a nice extra, not the core |
 | Who pays? | The business, from its own budget, or the payments or accounts-payable tool it already uses | The adult child or the saver; comparable: EverSafe charges $7.49 to $26.99 a month |
 
@@ -183,7 +183,7 @@ These show the need exists. They are not customers and they say nothing about pr
 ## 10. What we have not validated
 
 - Nobody has told us they would pay. The prices above are proposals.
-- We don't know how many small businesses pay suppliers in stablecoins today.
+- We don't know how many small businesses pay suppliers in stablecoins today. We know the B2B volume ($36B a year, Artemis), not the number of payers.
 - We don't know whether a real supplier would bond, at any size.
 - The validation kit ([submission/validation-kit.md](../submission/validation-kit.md)) is how we plan to find out. Results go in the README only when they exist, including the people who said no.
 
@@ -198,6 +198,7 @@ All checked on 9 Dec 2026.
 | Losses aged 60+ | $7.748B; +59% | same | Apr 2026 |
 | Crypto investment fraud | $7.228B | same, pp.10 and 53 | Apr 2026 |
 | Business email compromise | $3,046,598,558; #2 after investment ($8,648,617,756) | same, p.7 | Apr 2026 |
+| B2B stablecoin payments | $36B annualized, +315% YoY (Feb 2025, 20 companies) | https://about.artemis.ai/resources/what-are-stablecoins-used-for | 29 May 2025 (checked 10 Dec 2026) |
 | On-chain scam revenue; impersonation growth | at least $14B, projected above $17B; more than 1,400% | https://www.chainalysis.com/blog/crypto-scams-2026/ | 13 Jan 2026 |
 | Hong Kong deception, full year 2025 | 43,212 cases; about HK$8.1B | https://www.info.gov.hk/gia/general/202602/11/P2026021100763.htm | 11 Feb 2026 |
 | Money Safe at all retail banks | by or before 31 Dec 2025 | https://www.hkma.gov.hk/eng/news-and-media/press-releases/2025/12/20251230-3/ | 30 Dec 2025 |

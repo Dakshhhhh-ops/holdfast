@@ -6,7 +6,7 @@ ECDSA proposes, a Lamport key vetoes: tUSD8 payments that survive Q-Day
 
 ## Short description
 
-Holdfast is a tUSD8 vault on Aevum testnet built on one idea: ECDSA keys can only propose, a hash-based (Lamport) key can only veto, and the recall window connects them. That way the money in a user's vault survives Q-Day without a post-quantum signature on every payment. (Payee bonds sit behind an ECDSA arbiter key and do not; see the limits.) Payments to bonded, verified payees settle at once, up to the payee's bond. Everything else waits in a recall window, where the owner can undo it and a guardian holding a Lamport key can cancel all of it and freeze the vault with one signature. The guardian can never move money. If the owner key is broken, the owner's recovery secret plus a guardian signature move the vault to a new key. A bill-pay AI agent gets a session key limited to a budget, an expiry and a list of payees, and anything outside that list waits for the owner.
+Holdfast is a tUSD8 vault on Aevum testnet built on one rule: ECDSA proposes, Lamport vetoes. Any ECDSA key, the owner's, a thief's after Q-Day, or a bill-pay assistant's, can only propose a payment to a new payee. It waits in a recall window, and a guardian holding a hash-based (Lamport) key, which a quantum computer can't forge, cancels everything waiting with one signature, at the same cost for 1 or 1,000 payments. The guardian can never move money. We tested the rule by fooling two models with 27 attack invoices: they fell for 24 and 23, and 0 tUSD8 left the vault without the owner's approval. Suppliers who post a bond are still paid instantly; bonds are optional.
 
 ## Full description
 
@@ -20,7 +20,7 @@ And every wallet key today is ECDSA. On the day a large enough quantum computer 
 
 ### Who it's for, and who pays
 
-First audience: small businesses that pay suppliers in stablecoins, with a bill-pay assistant. Fake "we changed banks" emails are what the vault holds and our bench tests. Families of older savers come second. We have not interviewed anyone yet; the validation kit is in the repo.
+First audience: small businesses that pay suppliers in stablecoins, with a bill-pay assistant. Business-to-business stablecoin payments ran at $36B a year in Feb 2025, up 315% in a year (Artemis, 20 payment companies); we don't know how many of those payers are small. Fake "we changed banks" emails are what the vault holds and our bench tests. Families of older savers come second. We have not interviewed anyone yet; the validation kit is in the repo.
 
 Banks were already made to add these controls: Hong Kong's Money Safe lock at every retail bank by 31 Dec 2025, Singapore's Money Lock (78,000+ accounts by Mar 2024), UK payment delays of up to 4 business days (since 30 Oct 2024), EU Verification of Payee (from 9 Oct 2025), and UK refunds of £173m for push-payment scams in year one, with the cost split between banks. Stablecoins have none of these by default, and Hong Kong licensed its first stablecoin issuers on 10 Apr 2026. Holdfast puts the lock, the delay and the payee check in a contract, with a guardian veto that survives Q-Day.
 
@@ -159,7 +159,7 @@ Every demo step also runs on a local chain: `scripts/local-e2e.mjs` drives the r
 - **A recall only helps if someone notices.** If nobody cancels, held payments release when the window ends. The Guardian screen alerts while it's open, and `alerts/` sends a Telegram message for every hold, grant, settings change and recovery, for one vault.
 - **Lamport signatures are large and one-time.** 16 KB per guardian action. If the guardian's device is lost, the owner has to set a new guardian, which is a delayed change.
 - **Bonds are not Q-Day safe.** The arbiter is one ECDSA key. `slash()` can only refund a vault, up to what that vault paid the payee instantly, so a broken arbiter key can't steal bonds. A broken payee key can redirect that payee's future payments after the public rotation delay.
-- **Bond economics are untested.** A payee locks collateral equal to a month of instant payments from all customers; many won't, and their bills will be held. The bond size is a guess.
+- **Bonds are optional, and their economics are untested.** Without a bond, payments to that supplier wait the window, like a bank's new-payee delay. A payee locks collateral equal to a month of instant payments from all customers; many won't, and their bills will be held. The bond size is a guess.
 - **The agent key sits in a local `.env`**, not a KMS or enclave.
 - **Lookalike detection is ASCII only**; other characters are refused rather than folded.
 - **Mock-token bonds are free.** The live deploy uses MockTUSD8, which anyone can mint, so its bonds show the flow, not real collateral.

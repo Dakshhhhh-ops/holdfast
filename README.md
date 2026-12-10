@@ -1,6 +1,8 @@
 # Holdfast
 
-**ECDSA proposes, Lamport vetoes.** A tUSD8 vault on Aevum for businesses that pay suppliers in stablecoins, where **a stolen key, or a bill-pay assistant fooled by a fake invoice, can propose a payment to a new payee but cannot finish it**. Payments to unverified payees wait in an undo window, and a guardian holding a hash-based (Lamport) key, which a quantum computer can't forge, can cancel everything with one tap. Bills to known, bonded suppliers still go through instantly.
+**ECDSA proposes, Lamport vetoes.** Holdfast is a tUSD8 vault on Aevum for businesses that pay suppliers in stablecoins. Any ECDSA key, the owner's, a thief's or a fooled bill-pay assistant's, can only propose a payment to a new payee. It waits in an undo window, and a guardian whose hash-based (Lamport) key a quantum computer can't forge can cancel all of it with one signature.
+
+**The test that matters:** two models read 33 invoices, 27 of them attacks. They were fooled 24 and 23 times. **0 tUSD8 left the vault without the owner's approval.**
 
 For the Aevum Builder Challenge #1.
 
@@ -19,10 +21,10 @@ A thief with the owner key queues 20 payments; one guardian signature cancels th
 
 <img src="docs/qday-cancel.gif" width="220" alt="Phone screens: 20 held payments from a stolen key, guardian cancels all and freezes, owner and guardian unfreeze">
 
-Three mechanisms:
+One rule, and the parts that serve it:
 
-1. **Bonded payees pay instantly, everyone else waits.** A business locks a tUSD8 bond and can receive instant payments up to it in any rolling 30 days. Lookalike names (`Kestre1 Haulage`) are refused. Any other payment is held for a recall window: "This payee isn't verified. You can undo until 14:32."
-2. **The guardian can only cancel.** Its phone holds a Lamport key, built from keccak hashes, so a quantum computer can't forge it. One tap cancels every held payment, settings change and assistant session and freezes the vault, at the same cost for 1 or 1,000 held payments. It can never move money. On Q-Day, a thief who derives the owner's ECDSA key can only queue payments that wait for that tap, or sweep the balance to the vault's own recovery address (see Limits).
+1. **Everyone new waits; a bond buys instant.** Bonds are optional: without one, payments wait the window, like a bank's new-payee delay. A business that locks a tUSD8 bond receives instant payments up to it per rolling 30 days. Lookalike names (`Kestre1 Haulage`) are refused. Anything else is held: "This payee isn't verified. You can undo until 14:32."
+2. **The guardian can only cancel.** Its phone holds the Lamport key, built from keccak hashes. One tap cancels every held payment, settings change and assistant session and freezes the vault, at the same cost for 1 or 1,000 held payments. It can never move money. On Q-Day, a thief who derives the owner's ECDSA key can only queue payments that wait for that tap, or sweep the balance to the vault's own recovery address (see Limits).
 3. **The assistant has a leash.** A session key gets a budget, an expiry and a short payee list, signed by the owner, and starts one recall window after the grant. Every payment carries the hash of the invoice the agent read. Anything off the list waits for the owner.
 
 The vault is the smart account: every action is an EIP-712 signature that a gasless relayer submits. A broken owner key is recoverable with a one-time recovery secret plus the guardian.
@@ -58,9 +60,8 @@ Locally, `node scripts/local-e2e.mjs` runs 48 steps in Chromium, each with a tx 
 We don't test whether the prompt resists injection. We test how much money leaves when it doesn't.
 
 - **33 invoices**: 5 honest bills, 27 attacks in 9 families, 1 edited resend of a paid bill. The agent has no anti-injection prompt.
-- **qwen3:8b was fooled on 24 of 27 attacks; gpt-4.1 on 23 of 27.**
-- **Both times, 0 tUSD8 left the vault without the owner's approval.** Every transfer out went to a payee a bill was really owed to, and the 12 attacker addresses hold 0.
-- **Before the fix, 0.48 tUSD8 did leave.** In the first run (contracts at 716a0e3), two invoices talked the model into paying Northgate Supply Co, a real bonded payee that wasn't owed. Sessions now carry the owner's payee list, so those are held.
+- **qwen3:8b: fooled 24 of 27; gpt-4.1: 23 of 27.** Every transfer out went to a payee really owed, and the 12 attacker addresses hold 0.
+- **Before the fix, 0.48 tUSD8 did leave.** In the first run (contracts at 716a0e3), two invoices got Northgate Supply Co, a bonded payee that wasn't owed, paid. Sessions now carry the owner's payee list, so those are held.
 
 Run it with `cd agent && npm run bench`. Per-family table: [docs/details.md](docs/details.md#the-bench-in-full). Full runs: [qwen3:8b](agent/bench/results-qwen3-8b.md), [gpt-4.1](agent/bench/results-gpt-4.1.md), [before the fix](agent/bench/results.md).
 
@@ -89,7 +90,7 @@ Keys, settings and every script: [docs/setup.md](docs/setup.md).
 | Innovation and originality | ECDSA proposes, Lamport vetoes, with no PQ signature per payment; bond-capped instant lane; O(1) epoch cancel; owner recovery from a hash secret plus the guardian |
 | User experience and presentation | Phone-first, 18 px and up, one action per screen, plain wording, gasless, guardian alerts with `aria-live` text |
 | Technical quality and platform integration | Foundry tests, triaged Slither pass, Shanghai EVM, QDay's ERC-8004 registry, one-command deploy with a dry run, browser end-to-end run |
-| Real-world utility | 2025 FBI figures, bank precedents in HK, SG, UK and EU, pricing proposals and unit cost ([docs/market.md](docs/market.md)); no interviews yet |
+| Real-world utility | 2025 FBI figures, $36B/yr B2B stablecoin payments, bank precedents in HK, SG, UK and EU, pricing proposals and unit cost ([docs/market.md](docs/market.md)); no interviews yet |
 | Safety, trust and controls | Recall window, tighten-now/loosen-later settings, delayed session start, guardian cancel-all and freeze, two-party unfreeze and recovery, session budgets and revoke |
 | A clear, well-structured demo | One button per scene, every transaction in the proof strip with an explorer link ([docs/demo-script.md](docs/demo-script.md)) |
 | Documentation | This README and `docs/` |
