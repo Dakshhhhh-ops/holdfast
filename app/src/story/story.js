@@ -19,7 +19,8 @@ if (!reduce.matches) {
   const frame = () => {
     const r = scene.getBoundingClientRect()
     const p = Math.min(1, Math.max(0, -r.top / Math.max(1, r.height - innerHeight)))
-    const n = p >= 0.45 ? 20 : Math.floor((p / 0.45) * 20 + 0.0001)
+    // starts with 4 rows queued so the ledger is never an empty box as it pins
+    const n = p >= 0.45 ? 20 : 4 + Math.floor((p / 0.45) * 16 + 0.0001)
     const struck = p >= 0.6, left = p >= 0.75
     scene.style.setProperty('--sig', Math.min(1, Math.max(0, (p - 0.45) / 0.15)).toFixed(3))
     const key = `${n}${struck}${left}`

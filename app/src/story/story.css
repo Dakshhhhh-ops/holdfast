@@ -174,13 +174,18 @@ a:hover { text-decoration-thickness: 2px; }
   .queue-head span:nth-child(2) { display: none; }
 }
 .stamp {
-  position: absolute; left: 50%; top: 50%; translate: -50% -50%; rotate: -7deg;
+  position: absolute; left: 40%; top: 50%; translate: -50% -50%; rotate: -7deg; /* over the Signed with column, amounts stay readable */
   display: grid; justify-items: center; gap: 2px; padding: var(--s2) var(--s5);
   background: var(--card); color: var(--bad); border: 3px double var(--bad);
-  font: 700 clamp(1.35rem, 3vw + .7rem, 2.8rem)/1 var(--serif); letter-spacing: clamp(.06em, 1vw, .14em); white-space: nowrap; text-transform: uppercase;
+  font: 700 clamp(1.2rem, 2.4vw + .6rem, 2.2rem)/1 var(--serif); letter-spacing: clamp(.06em, 1vw, .14em); white-space: nowrap; text-transform: uppercase;
   transition: opacity var(--d-stamp) var(--ease-stamp), scale var(--d-stamp) var(--ease-stamp);
 }
 .stamp small { font: 500 .62rem/1.3 var(--mono); letter-spacing: .08em; }
+/* phone: a smaller stamp left of the amounts, which sit in the wide middle column there */
+@media (max-width: 520px) {
+  .stamp { left: 31%; font-size: 1rem; letter-spacing: .05em; padding: var(--s1) var(--s3); }
+  .stamp small { font-size: .5rem; letter-spacing: .04em; }
+}
 .verdict { display: grid; gap: var(--s2); align-content: center; }
 .verdict-lead { display: none; font: italic 1.5rem/1.3 var(--serif); max-width: 16ch; margin-bottom: var(--s5); }
 @media (min-width: 960px) { .verdict-lead { display: block; } }
@@ -199,6 +204,15 @@ a:hover { text-decoration-thickness: 2px; }
 .live .scene { height: 300vh; }
 @media (max-width: 760px) { .live .scene { height: 220vh; } }
 .live .stage { position: sticky; top: 0; height: 100svh; padding-block: var(--s4); }
+/* phone: twenty rows, the signature and the 0.00 must fit one screen */
+@media (max-width: 760px) {
+  .live .stage { gap: var(--s3); padding-block: var(--s3); }
+  .live .queue-wrap { --row: min(2.1svh, 18px); padding-block: var(--s1) var(--s2); }
+  .live .q-row { font-size: .66rem; }
+  .live .left-label { margin-top: var(--s2); }
+  .live .roll { font-size: clamp(2.6rem, 9vw, 3.4rem); }
+  .live .sig { width: min(220px, 70%); }
+}
 .live .q-row { opacity: 0; transition: opacity var(--d-ui) var(--ease-firm); }
 .live .q-row.on { opacity: 1; }
 .live .scene:not([data-struck]) .q-row { font-style: italic; color: var(--muted); }
