@@ -22,7 +22,7 @@ Render adds a suffix such as `-abcd` if a service name is already taken. Use the
 2. New → Blueprint → pick `Dakshhhhh-ops/holdfast`, branch `main`. Render reads `render.yaml` and lists both services.
 3. It asks for every `sync: false` value. Paste:
    - `holdfast-relayer`: `RELAYER_PK`. Leave `REGISTRY_ADDRESS` and `ALLOWED_VAULTS` empty unless you need them (the registry defaults to the one in `deployments.json`).
-   - `holdfast-drill`: `DRILL_OWNER_PK`, `DRILL_AGENT_PK`, `DRILL_GUARDIAN_SEED`. `DRILL_RELAYER_PK` and `DRILL_RECOVERY_ADDRESS` are optional.
+   - `holdfast-drill`: `DRILL_OWNER_PK`, `DRILL_AGENT_PK`, `DRILL_GUARDIAN_SEED`, and `DRILL_VAULT` (the vault `node drill/setup.mjs` made; the free plan has no disk for `state.json`). `DRILL_RELAYER_PK` and `DRILL_RECOVERY_ADDRESS` are optional.
 4. Apply. Wait for both services to show "Live".
 5. Check them:
 

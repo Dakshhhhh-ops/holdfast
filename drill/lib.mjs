@@ -125,8 +125,10 @@ export function guardianSeedAt(i) {
 // ---------- state (drill/state.json, gitignored) ----------
 export const STATE_FILE = path(env.DRILL_STATE, './state.json')
 export function loadState() {
-  if (!existsSync(STATE_FILE)) return null
-  return JSON.parse(readFileSync(STATE_FILE, 'utf8'))
+  if (existsSync(STATE_FILE)) return JSON.parse(readFileSync(STATE_FILE, 'utf8'))
+  // A host with no disk (Render's free plan) starts from DRILL_VAULT; syncGuardian finds the key from the chain.
+  if (env.DRILL_VAULT) return { chainId: CHAIN_ID, vault: env.DRILL_VAULT, owner: owner.address, agent: agent.address, guardianIndex: 0, baseIndex: Number(env.DRILL_GUARDIAN_BASE || 0), runs: 0 }
+  return null
 }
 export function saveState(s) {
   writeFileSync(STATE_FILE + '.tmp', JSON.stringify(s, null, 2) + '\n')
@@ -137,7 +139,10 @@ export function saveState(s) {
 // between a guardian tx landing and the state write is repaired on the next start.
 export async function syncGuardian(state) {
   const onChain = await pub.readContract({ address: state.vault, abi: vaultAbi, functionName: 'guardianPkHash' })
-  for (let i = state.guardianIndex ?? 0, end = i + 16; i < end; i++) {
+  // Each guardian action uses one key, so a vault made with key #base now trusts key #base + guardianNonce.
+  const guess = (state.baseIndex ?? 0) + Number(await pub.readContract({ address: state.vault, abi: vaultAbi, functionName: 'guardianNonce' }))
+  const from = genKeypair(guardianSeedAt(guess)).pkHash === onChain ? guess : state.guardianIndex ?? 0
+  for (let i = from, end = i + 16; i < end; i++) {
     if (genKeypair(guardianSeedAt(i)).pkHash === onChain) {
       if (state.guardianIndex !== i) { state.guardianIndex = i; saveState(state) }
       return i

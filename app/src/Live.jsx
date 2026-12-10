@@ -138,8 +138,8 @@ export default function Live() {
 
   return (
     <section aria-labelledby="h-live">
-      <h1 id="h-live">{DRILL ? 'Live demo' : 'What happened on chain'}</h1>
-      {DRILL && <p className="lede">No wallet, no funds: a real attack on a demo vault on {chain.name}, stopped by one guardian signature.</p>}
+      <h1 id="h-live">{DRILL ? 'Watch a live demo' : 'What happened on chain'}</h1>
+      {DRILL && <p className="lede">No wallet, no funds. Press the button and watch a real attack on a demo vault on {chain.name}: a stolen key pays a stranger, a fooled assistant pays a fake invoice, the thief loosens the settings, and one guardian signature cancels it all. Every step links to its transaction.</p>}
       {!DRILL ? (
         <Proof />
       ) : <>

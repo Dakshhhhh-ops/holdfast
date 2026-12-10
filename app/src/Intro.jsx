@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
+
+const DRILL = !!import.meta.env.VITE_DRILL_URL
 import './shell-intro.css'
 
 export const INTRO_SEEN = 'holdfast:introSeen' // e2e sets this to skip the intro
@@ -39,7 +41,7 @@ export default function Intro() {
         <a className="primary intro-go" href="#owner?stranger" onClick={close} aria-describedby="intro-try">Try it: send 0.01 test dollars to a stranger, then undo</a>
         <p id="intro-try" className="muted intro-sub">No wallet needed. The payment waits, and Undo keeps the money with you.</p>
         <a className="secondary intro-go" href="#live" onClick={close} aria-describedby="intro-live">Watch the live demo</a>
-        <p id="intro-live" className="muted intro-sub">The vault's real history on chain.</p>
+        <p id="intro-live" className="muted intro-sub">{DRILL ? 'One button runs a real attack on chain and you watch it get stopped.' : "The vault's real history on chain."}</p>
         <a className="plain intro-go" href="#demo" onClick={close}>Try every scene with test money</a>
       </>}
     </dialog>
