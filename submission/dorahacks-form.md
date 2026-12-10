@@ -17,7 +17,7 @@ Holdfast
 
 ## Logo / cover image
 
-Limit unknown (DoraHacks usually asks for a square logo and an optional banner). Use a crop of `app/screens/e2e-7-owner-pay-held.png` (the "undo until 14:32" card) as the banner if we have no logo. TODO: make a square logo.
+Limit unknown (DoraHacks usually asks for a square logo and an optional banner). Use a crop of `app/screens/e2e-7-owner-pay-held.png` (the "undo until 14:32" card) as the banner if we have no logo. Square logo: [square logo file, not made yet].
 
 ## Tagline / one-liner ("Vision" on some versions of the form)
 
@@ -72,15 +72,16 @@ Public as of 9 Dec (checked with `gh repo view`). Open it in a logged-out browse
 ## Project website / demo link
 
 ```
-TODO: hosted app URL
+{LIVE_DEMO_URL}
 ```
-Other team work in progress adds a GitHub Pages workflow (`.github/workflows/pages.yml`) and a Render blueprint (`render.yaml`) for the relayer. When the app is live, paste its URL here and check it on a phone, logged out. If hosting doesn't happen, link the Docker instructions in the repo (`docker-compose.yml`) because the starter kit accepts "a packaged Docker image".
+The planned URL is https://dakshhhhh-ops.github.io/holdfast/ (GitHub Pages, `.github/workflows/pages.yml`; relayer and drill on Render, `render.yaml`, see `docs/hosting.md`). It only works once the Aevum addresses are in `app/src/deployments.json`. When it's live, paste the URL here and check it on a phone, logged out. The testnet deployment uses our own MockTUSD8, so don't describe it as moving real tUSD8. If hosting doesn't happen, link the Docker instructions in the repo (`docker-compose.yml`) because the starter kit accepts "a packaged Docker image".
 
 ## Demo video link
 
 ```
-TODO: YouTube (unlisted is fine) or leave empty
+{DEMO_VIDEO_URL}
 ```
+YouTube, unlisted. Leave the field empty if we don't record one.
 The starter kit doesn't ask for an uploaded video; the top 5 present live. The pre-submit checklist still says "Demo video link works without login", so if we add one, test it in a private window. Plan: `submission/video-plan.md`.
 
 ## Social links
@@ -89,11 +90,11 @@ Leave empty unless we have a project account. Don't paste personal accounts we d
 
 ## Team
 
-TODO: each member's name and DoraHacks handle, with roles. Everyone on the team has to be added to the BUIDL and registered for the hackathon (starter kit pre-submit checklist). Solo or 2 to 4 people, formed before the event.
+The repo lists one member (`submission/buidl.md` "Team"). Add any teammates before submitting. Everyone on the team has to be added to the BUIDL and registered for the hackathon (starter kit pre-submit checklist). Solo or 2 to 4 people, formed before the event.
 
 | Name | DoraHacks handle | Role |
 |---|---|---|
-| TODO | TODO | TODO |
+| Daksh (GitHub Dakshhhhh-ops) | [your DoraHacks handle] | Contracts, relayer, app, agent and bench |
 
 ## Need teammates
 
@@ -101,7 +102,10 @@ TODO: each member's name and DoraHacks handle, with roles. Everyone on the team 
 
 ## Contact (if asked)
 
-TODO: email or Telegram handle for the organisers. QDay support runs on Telegram and Discord, so a Telegram handle is the most useful.
+Telegram: [your Telegram handle]
+Email: [your contact email]
+
+QDay support runs on Telegram and Discord, so a Telegram handle is the most useful.
 
 ## After pressing submit
 

@@ -1,16 +1,30 @@
 {
-  "chainId": 0,
-  "rpc": "",
-  "explorer": "",
-  "tUSD8": "",
-  "registry": "",
-  "factory": "",
-  "vault": "",
+  "chainId": 44005,
+  "rpc": "https://rpc-test.qday.info",
+  "explorer": "https://explorer-test.qday.info",
+  "tUSD8": "0x0b784B0795e5CFa47cE575de75A6eB3Dbd5F6359",
+  "mockToken": true,
+  "registry": "0xbB5bfD832886b6CB9B14011273f84AFbEC8DC499",
+  "identity": "0xF45E7f39Caba1d2055f613970575a7e7069636Be",
+  "factory": "0xD9B231C69aE5B6eF377Fcb094B3BE8bdE5222c13",
+  "vault": "0xF8597B6B1Fdf197678E8104f18079EAB12eB55ED",
+  "owner": "0xCa28F662F18115F428fADA45Edd3E178164D7751",
+  "recoveryAddress": "0x2BE911a2bDf67f982b8b226E401788FAB28fcabe",
   "decimals": 6,
-  "startBlock": 0,
+  "startBlock": 5347466,
+  "agent": "0x41D4ECC91284a535C8d028c8340CB412b8A4218E",
   "payees": [
-    { "name": "Kestrel Pharmacy", "address": "" },
-    { "name": "Kestrel Haulage", "address": "" },
-    { "name": "Northgate Supply Co", "address": "" }
+    {
+      "name": "Kestrel Pharmacy",
+      "address": "0x56e9cc0A43367459C4117338d25a59b8f2cDC55D"
+    },
+    {
+      "name": "Kestrel Haulage",
+      "address": "0x96f6f437c72Dd5d3c0C841F3473917Aa534D6343"
+    },
+    {
+      "name": "Northgate Supply Co",
+      "address": "0xFF267b737cAf1058918195df8b1e975BCc7694E3"
+    }
   ]
 }

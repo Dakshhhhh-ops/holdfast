@@ -18,7 +18,7 @@ Format: 1920x1080, 30 fps. Phone app at 390 px on the left, explorer or terminal
 | 2:25 to 2:40 | Lookalike | Register "Kestre1 Haulage", refused; explorer shows the failed tx | "Kestre**1** is not Kestre**l**" |
 | 2:40 to 2:55 | Close | README gas table, then contract addresses and repo URL | "ECDSA proposes. Lamport vetoes." / github.com/Dakshhhhh-ops/holdfast |
 
-If there's room under 3:30, add the bench (README "When the model is fooled", 20 s) between the lookalike and the close: "32 invoices, fooled 23 of 24 times, nothing to an attacker, 0.48 to the wrong bonded payee, now fixed with payee-scoped sessions."
+If there's room under 3:30, add the bench (README "When the model is fooled", 20 s) between the lookalike and the close: "33 invoices, fooled on 24 of 27 attacks, 0 tUSD8 left without the owner's approval, resent bill caught. A first run sent 0.48 to the wrong bonded payee; payee-scoped sessions fixed it."
 
 ## Must be real
 
@@ -39,8 +39,9 @@ The owner key shown in the Q-Day beat must be a throwaway testnet key that holds
 ```
 Holdfast: a tUSD8 vault on Aevum testnet. ECDSA keys propose, a Lamport guardian vetoes, and a recall window connects them. Built for Aevum Builder Challenge #1.
 
-The private key shown is a throwaway testnet key.
+The testnet deployment holds our own mock tUSD8 (MockTUSD8), not real tUSD8. The private key shown is a throwaway testnet key.
 
 Repo: https://github.com/Dakshhhhh-ops/holdfast
-Contracts and tx hashes: TODO
+Vault: {VAULT_ADDRESS}
+Contracts and tx hashes: {DEPLOYMENT_DOC_URL} (docs/deployment.md)
 ```

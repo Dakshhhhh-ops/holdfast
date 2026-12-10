@@ -16,7 +16,7 @@
 import { spawn, execFileSync } from 'node:child_process'
 import { readFileSync, writeFileSync, appendFileSync, mkdirSync, existsSync, rmSync } from 'node:fs'
 import { homedir } from 'node:os'
-import { join } from 'node:path'
+import { join, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { createRequire } from 'node:module'
 
@@ -62,9 +62,10 @@ class Missing extends Error {}
 async function deploy(cfg) {
   const { chainId, rpc, explorer, env, depFile, appDep, txLog } = cfg
   const chain = defineChain({ id: chainId, name: 'Aevum', nativeCurrency: { name: 'tQDAY', symbol: 'tQDAY', decimals: 18 }, rpcUrls: { default: { http: [rpc] } } })
-  const pub = createPublicClient({ chain, transport: http(rpc) })
+  const pub = createPublicClient({ chain, transport: http(rpc, { timeout: 60_000, retryCount: 5 }) })
   const deployer = privateKeyToAccount(env.DEPLOYER_PK)
   const addr = { deployer: deployer.address, relayer: privateKeyToAddress(env.RELAYER_PK), owner: privateKeyToAddress(env.OWNER_PK), pharmacy: privateKeyToAddress(env.PHARMACY_PK), haulage: privateKeyToAddress(env.HAULAGE_PK), northgate: privateKeyToAddress(env.NORTHGATE_PK), agent: privateKeyToAddress(env.AGENT_PK) }
+  mkdirSync(dirname(txLog), { recursive: true })
   const txs = existsSync(txLog) ? JSON.parse(readFileSync(txLog)) : []
   let sent = 0
   const hasCode = async a => !!a && isAddress(a) && !/^0x0+$/.test(a) && (await pub.getCode({ address: a }) ?? '0x') !== '0x'
@@ -101,8 +102,16 @@ async function deploy(cfg) {
   // the vault commits to keccak256(s0), s0 = keccak256(abi.encode(OWNER_RECOVERY_SEED, 0)); the seed itself stays out of forge
   const ownerRecoveryHash = keccak256(keccak256(encodeAbiParameters([{ type: 'bytes32' }, { type: 'uint256' }], [env.OWNER_RECOVERY_SEED, 0n])))
   const forgeEnv = { ...process.env, ...env, OWNER_RECOVERY_SEED: '', OWNER_RECOVERY_HASH: ownerRecoveryHash, TUSD8: tusd8 ?? '0x0000000000000000000000000000000000000000', DEPLOYMENTS_FILE: './' + depFile.split(/[\\/]/).pop() }
-  const forge = script => execFileSync(exe('forge'), ['script', script, '--rpc-url', rpc, '--broadcast', '--legacy', '--slow'], { cwd: join(root, 'contracts'), env: forgeEnv, stdio: ['ignore', 'ignore', 'inherit'] })
-  const wallet = createWalletClient({ account: deployer, chain, transport: http(rpc) })
+  const forge = script => {
+    const run = extra => execFileSync(exe('forge'), ['script', script, '--rpc-url', rpc, '--broadcast', '--legacy', '--slow', '--rpc-timeout', '120', '--fork-retries', '10', '--timeout', '600', ...extra], { cwd: join(root, 'contracts'), env: forgeEnv, stdio: ['ignore', 'ignore', 'pipe'] })
+    try { run([]) } catch (e) {
+      const err = String(e.stderr ?? ''); process.stderr.write(err)
+      // an RPC timeout mid-broadcast leaves run-latest.json unfinished; each simulation rewrites the deployments file, so start over
+      if (!/unfinished operations/.test(err)) throw e
+      console.log('  previous broadcast was cut off: starting it fresh'); run(['--start-fresh'])
+    }
+  }
+  const wallet = createWalletClient({ account: deployer, chain, transport: http(rpc, { timeout: 60_000, retryCount: 5 }) })
   const send = async (label, tx) => {
     const hash = tx.abi ? await wallet.writeContract({ ...tx, type: 'legacy' }) : await wallet.sendTransaction({ ...tx, type: 'legacy' })
     const rc = await pub.waitForTransactionReceipt({ hash })
@@ -218,10 +227,10 @@ async function dryRun() {
     execFileSync(exe('forge'), ['build'], { cwd: join(root, 'contracts'), stdio: ['ignore', 'ignore', 'inherit'] })
     const art = n => JSON.parse(readFileSync(join(root, `contracts/out/${n}.sol/${n}.json`)))
     const chain = defineChain({ id: 31337, name: 'anvil', nativeCurrency: { name: 'ETH', symbol: 'ETH', decimals: 18 }, rpcUrls: { default: { http: [rpc] } } })
-    const pub = createPublicClient({ chain, transport: http(rpc) })
+    const pub = createPublicClient({ chain, transport: http(rpc, { timeout: 60_000, retryCount: 5 }) })
     const minter = privateKeyToAccount(generatePrivateKey())
     await raw('anvil_setBalance', [minter.address, '0x' + parseEther('10').toString(16)])
-    const w = createWalletClient({ account: minter, chain, transport: http(rpc) })
+    const w = createWalletClient({ account: minter, chain, transport: http(rpc, { timeout: 60_000, retryCount: 5 }) })
     const mock = art('MockTUSD8')
     const tusd8 = MOCK ? undefined : (await pub.waitForTransactionReceipt({ hash: await w.deployContract({ abi: mock.abi, bytecode: mock.bytecode.object }) })).contractAddress
     await raw('anvil_setCode', [QDAY_IDENTITY, art('MockIdentity8004').deployedBytecode.object])

@@ -38,7 +38,7 @@ This is the short version of `docs/demo-script.md` for the call itself: same bea
 | 2:40 | B | README, "Why it survives Q-Day" gas table | A: "Her ECDSA key can only propose, his Lamport key can only veto, and the recall window joins them. No post-quantum signature on every payment. If her key is gone for good, her recovery code plus his signature move the vault to a new key. Everything you saw is on Aevum testnet." |
 | 2:55 | A | | "Happy to take questions." |
 
-**If we have 4 to 5 minutes**, add after the lookalike, before the close: the bonded scammer (Scene 5, Northgate 0.50 against a 0.20 bond, held, 25 s) and the bench (README "When the model is fooled", 30 s: "We ran 32 invoices through the agent with no anti-injection prompt. It was fooled 23 times out of 24. No token reached an attacker. 0.48 did reach the wrong bonded business, and that's why sessions now have a payee list.").
+**If we have 4 to 5 minutes**, add after the lookalike, before the close: the bonded scammer (Scene 5, Northgate 0.50 against a 0.20 bond, held, 25 s) and the bench (README "When the model is fooled", 30 s: "We ran 33 invoices through the agent with no anti-injection prompt. The local model, qwen3:8b, was fooled on 24 of 27 attacks. 0 tUSD8 left the vault without the owner's approval, and the agent caught an edited resend of a paid bill. Our first run did send 0.48 to the wrong bonded business, and that's why sessions now have a payee list.").
 
 ## If the chain is slow
 
@@ -65,7 +65,7 @@ A pure-Solidity ML-DSA-65 verifier on Aevum costs about 3.7M gas per check (anot
 Then held payments release when the window ends, the same as having no guardian, which is why the window is something the owner sets and loosening it waits a full window. The owner can still undo anything held, and the Guardian screen alerts while open; push to a closed phone is on the roadmap.
 
 **What did your bench show?**
-We ran 32 invoices through the real agent with no anti-injection prompt: the model was fooled on 23 of the 24 attacks it answered, and no token reached an attacker address. But 0.48 tUSD8 went to the wrong bonded business, so we scoped sessions to a payee list; anything outside it now waits for the owner.
+We ran 33 invoices (5 honest bills, 27 attacks, 1 edited resend of a paid bill) through the real agent with no anti-injection prompt, on a local chain. qwen3:8b was fooled on 24 of 27 attacks, gpt-4.1 on 23 of 27. Both times 0 tUSD8 left the vault without the owner's approval, and the 12 attacker addresses hold 0. Honest bills to the two session payees were paid; the real Northgate bill waits for the owner once. The resend was caught. Our first run, before the fix, did send 0.48 tUSD8 to the wrong bonded business, so we scoped sessions to a payee list; anything outside it now waits for the owner.
 
 **What can a stolen owner key still do on Q-Day?**
 Queue payments, settings changes and sessions, which all wait and die with one guardian cancel, and pay bonded payees up to the owner's cap and their bond. It can also `rescue()` everything, but only to the recovery address fixed at creation, which should be a fresh address or another vault.
