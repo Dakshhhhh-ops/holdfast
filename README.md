@@ -51,7 +51,7 @@ More: [problem, pricing, Q-Day, gas, mechanisms, ERC-4337](docs/details.md), [ar
 | In the demo video: paid instantly, held, undone, cancel-all on the demo vault (566,566 gas), unfreeze | [`0x7b3f…0ebc`](https://explorer-test.qday.info/tx/0x7b3ff84d4d6be80af97f7f126e1b7be4c1a581c077579a974b0212157a2e0ebc), [`0x5449…ff81`](https://explorer-test.qday.info/tx/0x5449e80b4820f80de7e9c98b8ca011761f4aa55baf86f9a417b39223bf88ff81), [`0xe949…bfae`](https://explorer-test.qday.info/tx/0xe9495b5ba1c010c8552b03dba8fa66ee9d12be40519530bc9225a534bd04bfae), [`0xce74…55cb`](https://explorer-test.qday.info/tx/0xce74bd78ba835d6ae5d670a453f508bad1c4285940025d5493a50b4cce6655cb), [`0xfb37…ef6e`](https://explorer-test.qday.info/tx/0xfb37ab5f90d7c6437fe441f1c3036180b35833a1f8cd175af5ec2a1b05e2ef6e) |
 | Agent: real bill paid, fake address held | [`0x1e93…13e1`](https://explorer-test.qday.info/tx/0x1e932b5187eb3b63277e39673ef9618021a4a116971f1824db9cd4e5f54e13e1), [`0xb055…25ec`](https://explorer-test.qday.info/tx/0xb055701619021e520d40d60c855bbefdceb11a30eebf1ede3d3bdf24a7a525ec) |
 
-The money is our own MockTUSD8: the tUSD8 faucet needed mainnet holdings or Discord verification. Real tUSD8 is a redeploy without `--mock-token`.
+Live money is our MockTUSD8. On a local Aevum fork the full flow passed on real tUSD8, 31/31 steps: [docs/fork-tusd8.md](docs/fork-tusd8.md).
 
 Locally, `node scripts/local-e2e.mjs` runs 50 steps in Chromium, each with a tx hash ([results](app/screens/e2e-results.json), [screenshots](app/screens/)).
 

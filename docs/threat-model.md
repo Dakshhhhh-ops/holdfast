@@ -53,6 +53,7 @@ The arbiter decides slashes, flags rotations and marks custodial payees. On test
 ## Recovery address and test money
 
 - `rescue()` can only pay `recoveryAddress`. Make it a fresh address that has never sent a transaction (or another Holdfast vault). An EOA that has signed anything has exposed its public key, so on Q-Day an attacker could derive its private key and the rescue would hand them the funds.
+- tUSD8 is a Circle FiatToken. On a local fork, a blacklisted payee or a paused token made `release()` revert and the money stayed in the vault ([fork-tusd8.md](fork-tusd8.md)). If the issuer blacklists the vault itself, nothing can leave it, `rescue()` included. Not tested.
 - With `MockTUSD8` anyone can mint, so bonds cost nothing and "bonded" means nothing. The current Aevum deployment uses it; only a deployment on the real tUSD8 backs the bond claims.
 
 ## Out of scope
