@@ -32,7 +32,8 @@ export const chain = defineChain({
   id: CHAIN_ID, name: CHAIN_ID === 44005 ? 'QDay Aevum Testnet' : `chain ${CHAIN_ID}`,
   nativeCurrency: { name: 'tQDAY', symbol: 'tQDAY', decimals: 18 }, rpcUrls: { default: { http: [RPC] } },
 })
-export const pub = createPublicClient({ chain, transport: http(RPC) })
+// Aevum's RPC stalls for a minute at times: wait longer and retry reads; sends only wait longer.
+export const pub = createPublicClient({ chain, transport: http(RPC, { timeout: 30_000, retryCount: 5 }) })
 export const txUrl = h => (EXPLORER && h ? `${EXPLORER}/tx/${h}` : null)
 export const addrUrl = a => (EXPLORER && a ? `${EXPLORER}/address/${a}` : null)
 
@@ -154,7 +155,7 @@ export async function syncGuardian(state) {
 // ---------- tx helpers ----------
 export const errName = e => e?.walk?.(x => x?.data?.errorName)?.data?.errorName || e?.cause?.data?.errorName || e?.shortMessage || e?.message || String(e)
 const wallets = new Map()
-export const walletFor = acct => wallets.get(acct.address) || wallets.set(acct.address, createWalletClient({ account: acct, chain, transport: http(RPC) })).get(acct.address)
+export const walletFor = acct => wallets.get(acct.address) || wallets.set(acct.address, createWalletClient({ account: acct, chain, transport: http(RPC, { timeout: 30_000 }) })).get(acct.address)
 
 /// Sends one contract call and waits for its receipt. `gas` skips estimation so a call that must revert still lands
 /// on chain with a hash; its revert reason comes from a simulation run first.
