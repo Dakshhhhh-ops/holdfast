@@ -198,7 +198,7 @@ The chain ID, vault address, nonce and tag in `m` stop a captured signature from
 Only the guardian's paths are: `guardianCancelAll`, the guardian half of `unfreeze`, and `recoverOwner` (guardian Lamport signature plus the owner's one-time recovery secret, a keccak preimage). The owner key is ECDSA. On Q-Day an attacker who derives the owner key can at most:
 
 1. queue payments, settings changes and session grants, all of which wait the recall window and die with one guardian cancel-all; and
-2. call `rescue()`, which only ever pays the `recoveryAddress` fixed in the vault. Make that a fresh, never-used address or another Holdfast vault, or the attacker can take the funds there.
+2. call `rescue()`, which only ever pays the vault's `recoveryAddress` (changeable only after a recall window). Make that a fresh, never-used address or another Holdfast vault, or the attacker can take the funds there.
 
 The relayer, arbiter, payee and agent keys are ECDSA too. Nothing in Holdfast makes the owner key itself quantum-safe; that needs a post-quantum owner signature (roadmap). What it does give is a way out: while frozen, the owner's recovery secret and a guardian signature move the vault to a new owner key after the recall window.
 

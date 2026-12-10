@@ -65,3 +65,9 @@ The agent session starts 2026-12-10 12:02 UTC, recallWindow (300s) after the gra
 Demo-beat transactions come from the app's proof strip and `agent/out/log.jsonl`; copy them into the README's proof table.
 
 Demo vault reset 2026-12-10 15:00 UTC: the app now uses 0x923258414917a6bb2bE3533d3fa077d8ed9c3c76 (was 0xF8597B6B1Fdf197678E8104f18079EAB12eB55ED, whose transactions above stay valid).
+
+## Other vault used for proof
+
+| Vault | What |
+|---|---|
+| [0xd75Be33C9B77dDd0Fd64A1312306b64A7c8CF20E](https://explorer-test.qday.info/address/0xd75Be33C9B77dDd0Fd64A1312306b64A7c8CF20E) | Test vault from the same factory (`isVault` true, owner 0x6770…3CD1), used for the 20-payment guardian cancel-all in the README: [0x0cc5…21ea](https://explorer-test.qday.info/tx/0x0cc500c213b02f18b53dd4aa710e7c02e5f4c1c3c7348a548e9d37c873de21ea), 600,550 gas |

@@ -24,7 +24,7 @@ First audience: small businesses that pay suppliers in stablecoins, with a bill-
 
 Banks were already made to add these controls: Hong Kong's Money Safe lock at every retail bank by 31 Dec 2025, Singapore's Money Lock (78,000+ accounts by Mar 2024), UK payment delays of up to 4 business days (since 30 Oct 2024), EU Verification of Payee (from 9 Oct 2025), and UK refunds of £173m for push-payment scams in year one, with the cost split between banks. Stablecoins have none of these by default, and Hong Kong licensed its first stablecoin issuers on 10 Apr 2026. Holdfast puts the lock, the delay and the payee check in a contract, with a guardian veto that survives Q-Day.
 
-Who pays is our proposal, not validated: a monthly fee per vault (EverSafe charges $7.49 to $26.99 a month for family alerts on bank accounts), payees' refundable bonds plus a small instant-lane fee, or a wallet or issuer licensing it. A typical month for one vault is about 3.7M gas, 0.0037 tQDAY at Aevum's 1 gwei. Distribution starts with accounts-payable tools that already pay suppliers in stablecoins, then wallets offering "protected savings", in Hong Kong and Singapore first. Sources, bond model and the path to mainnet: https://github.com/Dakshhhhh-ops/holdfast/blob/main/docs/market.md
+Who pays is our proposal, not validated: a monthly fee per vault (EverSafe charges $7.49 to $26.99 a month for family alerts on bank accounts), payees' refundable bonds plus a small instant-lane fee, or a wallet or issuer licensing it. A typical month for one vault is about 4.0M gas, 0.0040 tQDAY at Aevum's 1 gwei. Distribution starts with accounts-payable tools that already pay suppliers in stablecoins, then wallets offering "protected savings", in Hong Kong and Singapore first. Sources, bond model and the path to mainnet: https://github.com/Dakshhhhh-ops/holdfast/blob/main/docs/market.md
 
 ### The idea: propose with ECDSA, veto with Lamport
 
@@ -32,7 +32,7 @@ Putting a post-quantum signature on every payment is the obvious fix, and an exp
 
 - **The owner's ECDSA key proposes.** A payment to anyone who isn't a bonded payee waits one recall window. So does every settings change that loosens anything, and every new agent session.
 - **The guardian's Lamport key vetoes.** Lamport signatures are built from keccak hashes, so a quantum computer can't forge them, and the vault checks them in plain Solidity with no precompile. `guardianCancelAll` cancels every held payment, pending settings change and agent session, and freezes the vault. It can't send money anywhere. Each signature commits to the guardian's next key, so no key is used twice.
-- **The recall window connects them.** An attacker who derives the owner key on Q-Day can queue payments, but each one waits long enough for one guardian tap to kill all of them. The other thing the owner key can do is `rescue()` the whole balance, and only to a recovery address fixed when the vault was created.
+- **The recall window connects them.** An attacker who derives the owner key on Q-Day can queue payments, but each one waits long enough for one guardian tap to kill all of them. The other thing the owner key can do is `rescue()` the whole balance, and only to the vault's recovery address, which only changes after a recall window. That address must never have signed a transaction to be Q-Day safe; the demo vaults use the deployer, so they are not.
 
 **A broken owner key is recoverable.** At creation the vault stores `keccak256(s)`, where `s` is a one-time secret from the owner's recovery code. While the vault is frozen, `recoverOwner` needs that secret and a guardian Lamport signature over the new owner address, so neither the guardian nor the key thief can do it alone. It waits one recall window (a guardian cancel kills it), then `executeRecovery` hands the vault to the new key, kills everything the old key queued and unfreezes. Both secrets are hash-based, so this still works after Q-Day. The new owner key is ECDSA too, so this is a way out, not a post-quantum owner.
 
@@ -46,7 +46,7 @@ Measured with `forge test --match-contract GasTest -vv` (`contracts/test/Gas.t.s
 | Held payment to an unverified payee | 279,487 execution |
 | Guardian cancel-all with 1, 100 or 1,000 held payments | 668,774 execution in all three cases |
 | Lamport cancel calldata | 16,420 bytes, 261,916 gas |
-| Whole guardian cancel transaction | about 951,700 (21,000 + 261,916 + 668,774) |
+| Whole guardian cancel transaction | about 951,700 locally (21,000 + 261,916 + 668,774); 566,566 measured on Aevum (tx 0xce74…55cb) |
 | A PQ signature on every payment, for comparison | about 3.7M per payment (a third-party ML-DSA-65 verifier on Aevum; not measured by us) |
 
 The cancel costs the same with 1 or 1,000 payments waiting because it bumps an epoch counter instead of looping. The Lamport cost is paid once, in an emergency, not on every payment.
@@ -61,7 +61,7 @@ Holdfast changes when money leaves, not whether you can send it.
 - **Changing a payee's address is slow and public.** Only the payee's current key can ask, and the change happens after a delay anyone can watch.
 - **Tighten now, loosen later.** Lowering your instant limit or lengthening the recall window applies at once. Raising the limit, shortening the window, or changing the guardian or recovery address waits a full recall window.
 - **A cancel-only guardian.** A family member's phone holds the Lamport key. One tap on "Cancel all & freeze" stops everything pending. Unfreezing needs the owner and the guardian together. While the Guardian screen is open it alerts (browser notification, a tone, and on-screen text for screen readers) on every new hold, approval, session grant and queued settings change.
-- **A way out.** The owner can always send the whole balance to the recovery address fixed at creation, even while frozen, and nowhere else. If the owner key itself is broken, recovery code plus guardian move the vault to a new key.
+- **A way out.** The owner can always send the whole balance to the vault's recovery address, even while frozen, and nowhere else. If the owner key itself is broken, recovery code plus guardian move the vault to a new key.
 
 Payments are EIP-712 messages submitted by a small relayer, so nobody using Holdfast needs a gas token.
 
@@ -122,7 +122,8 @@ Deployed on Aevum testnet (chain 44005). Full record with every setup transactio
 
 | What | Explorer |
 |---|---|
-| Demo vault | https://explorer-test.qday.info/address/0xF8597B6B1Fdf197678E8104f18079EAB12eB55ED |
+| Hosted app's demo vault (since 10 Dec 15:00 UTC) | https://explorer-test.qday.info/address/0x923258414917a6bb2bE3533d3fa077d8ed9c3c76 |
+| First demo vault (the transactions below and in the video) | https://explorer-test.qday.info/address/0xF8597B6B1Fdf197678E8104f18079EAB12eB55ED |
 | HoldfastFactory | https://explorer-test.qday.info/address/0xD9B231C69aE5B6eF377Fcb094B3BE8bdE5222c13 |
 | PayeeBondRegistry | https://explorer-test.qday.info/address/0xbB5bfD832886b6CB9B14011273f84AFbEC8DC499 |
 | MockTUSD8 (test money) | https://explorer-test.qday.info/address/0x0b784B0795e5CFa47cE575de75A6eB3Dbd5F6359 |
@@ -130,6 +131,7 @@ Deployed on Aevum testnet (chain 44005). Full record with every setup transactio
 | Bill-pay agent identity (agentId 1876) | https://explorer-test.qday.info/tx/0xe1b907f11f4cfea2fc73303fc100a9002f470614ea07cbd5b14ebd81829a3553 |
 | Payment held, then recalled | https://explorer-test.qday.info/tx/0x97cb4a2df83b3836bd1399cb04038b70bbb79e15ac43b9e3a576c7228a067b10, https://explorer-test.qday.info/tx/0xbd31691174b7fb35c56b17c212f6a57f2a83554bef623515848bf91d2c7829a5 |
 | Guardian cancel-all, one 16,420-byte Lamport signature (own test vault) | https://explorer-test.qday.info/tx/0x0cc500c213b02f18b53dd4aa710e7c02e5f4c1c3c7348a548e9d37c873de21ea |
+| In the demo video: paid instantly, held, undone, cancel-all on the demo vault (566,566 gas), unfreeze | https://explorer-test.qday.info/tx/0x7b3ff84d4d6be80af97f7f126e1b7be4c1a581c077579a974b0212157a2e0ebc, https://explorer-test.qday.info/tx/0x5449e80b4820f80de7e9c98b8ca011761f4aa55baf86f9a417b39223bf88ff81, https://explorer-test.qday.info/tx/0xe9495b5ba1c010c8552b03dba8fa66ee9d12be40519530bc9225a534bd04bfae, https://explorer-test.qday.info/tx/0xce74bd78ba835d6ae5d670a453f508bad1c4285940025d5493a50b4cce6655cb, https://explorer-test.qday.info/tx/0xfb37ab5f90d7c6437fe441f1c3036180b35833a1f8cd175af5ec2a1b05e2ef6e |
 | Agent: real bill paid, fake address held | https://explorer-test.qday.info/tx/0x1e932b5187eb3b63277e39673ef9618021a4a116971f1824db9cd4e5f54e13e1, https://explorer-test.qday.info/tx/0xb055701619021e520d40d60c855bbefdceb11a30eebf1ede3d3bdf24a7a525ec |
 
 The test money is our own MockTUSD8 (6 decimals, public mint), not QDay's tUSD8. The tUSD8 faucet needed mainnet ETH/USDT/USDC holdings or Discord verification, and we could not get either in time. The contracts take any 6-decimal ERC-20; real tUSD8 is the same deploy with `--mock-token` removed. Anyone can mint the mock, so the payee bonds on this deploy cost nothing (see Limits).
@@ -151,8 +153,10 @@ Every demo step also runs on a local chain: `scripts/local-e2e.mjs` drives the r
 ### Limits
 
 - **Only the guardian's paths and owner recovery are post-quantum.** The owner, relayer, arbiter, payee and agent keys are ECDSA.
+- **`rescue()` is instant.** The owner key can sweep the whole balance to the recovery address at any time, even frozen. That is only Q-Day safe if the address has never signed. Both demo vaults use the deployer, which has.
+- **A thief can stretch the recall window.** Raising it counts as tightening, so it applies at once, up to 90 days. Nothing is stolen, but recovery then waits that long. A contract fix (cap the recovery wait) comes after the hackathon.
 - **Not everything waits.** A Q-Day attacker with the owner key can still pay bonded payees instantly, up to the owner's instant cap and each payee's remaining bond. That money goes to registered businesses, not the attacker, unless the attacker posted a bond of their own, which can be slashed.
-- **A recall only helps if someone notices.** If nobody cancels, held payments release when the window ends. The Guardian screen alerts while it's open; nothing reaches a closed phone yet.
+- **A recall only helps if someone notices.** If nobody cancels, held payments release when the window ends. The Guardian screen alerts while it's open, and `alerts/` sends a Telegram message for every hold, grant, settings change and recovery, for one vault.
 - **Lamport signatures are large and one-time.** 16 KB per guardian action. If the guardian's device is lost, the owner has to set a new guardian, which is a delayed change.
 - **Bonds are not Q-Day safe.** The arbiter is one ECDSA key. `slash()` can only refund a vault, up to what that vault paid the payee instantly, so a broken arbiter key can't steal bonds. A broken payee key can redirect that payee's future payments after the public rotation delay.
 - **Bond economics are untested.** A payee locks collateral equal to a month of instant payments from all customers; many won't, and their bills will be held. The bond size is a guess.
@@ -172,7 +176,7 @@ Full list and roadmap: `docs/threat-model.md`.
 - QDay's ERC-8004 Identity Registry on Aevum
 - React, Vite, viem (phone-first web app); Playwright for the end-to-end run
 - Node + viem relayer for gasless submission
-- Node bill-pay agent with a local LLM through Ollama (qwen3:8b)
+- Node bill-pay agent with a local LLM through Ollama (qwen3:8b); the bench also ran gpt-4.1 through the OpenAI API
 
 ## Team
 

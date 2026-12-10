@@ -75,7 +75,7 @@ Measured gas (execution gas from `forge test --match-contract GasTest -vv` on 9 
 | Instant payment to a bonded payee | 286,841 | 292 bytes, 2,380 gas | 310,221 |
 | Held payment | 279,487 | 292 bytes, 2,380 gas | 302,867 |
 | Release of a held payment (upper bound from `forge test --gas-report`, max 103,650) | 103,650 | small | about 125,000 |
-| Guardian cancel-all (any number held) | 668,774 | 16,420 bytes, 261,916 gas | about 951,700 |
+| Guardian cancel-all (any number held) | 668,774 | 16,420 bytes, 261,916 gas | about 951,700 locally; 566,566 measured on Aevum |
 
 Aevum gas price: `eth_gasPrice` on chain 44005 returned 1 gwei (1,000,000,000 wei) on 9 Dec 2026 (block 5,229,785).
 

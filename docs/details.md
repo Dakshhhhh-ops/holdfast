@@ -41,7 +41,7 @@ A post-quantum signature on every payment is the obvious fix, and it is expensiv
 
 - **The owner's ECDSA key proposes.** A payment to anyone who isn't a bonded payee is held for the recall window. So is every settings change and every new assistant session.
 - **The guardian's Lamport key vetoes.** Lamport signatures are built from keccak hashes, so a quantum computer can't forge them, and the EVM checks them with no precompile. `guardianCancelAll` cancels everything queued and freezes the vault; it can't send money anywhere. Each signature commits to the guardian's next key, so no key is used twice.
-- **The recall window connects them.** On Q-Day an attacker who derives the owner key can queue payments, but each waits long enough for one guardian tap to kill them all. The owner key can also `rescue()` the whole balance, and only to the `recoveryAddress` fixed in the vault. That address should be a fresh, never-used one or another Holdfast vault.
+- **The recall window connects them.** On Q-Day an attacker who derives the owner key can queue payments, but each waits long enough for one guardian tap to kill them all. The owner key can also `rescue()` the whole balance, and only to the vault's `recoveryAddress`, which only changes after a recall window. That address should be a fresh, never-used one or another Holdfast vault.
 
 **A broken owner key is recoverable.** The vault stores `keccak256(s)`, where `s` is a one-time secret from the owner's recovery code. While frozen, `recoverOwner(newOwner, s, …)` needs that secret plus a guardian Lamport signature, so neither the guardian nor the key thief can do it alone. After one recall window (a guardian cancel-all kills it), `executeRecovery()` hands over the vault, kills everything the old key queued and unfreezes. Both secrets are hash-based, so this works after Q-Day.
 
@@ -56,6 +56,7 @@ Measured with `forge test --match-contract GasTest -vv` ([contracts/test/Gas.t.s
 | Guardian cancel-all with 1, 100 or 1,000 held payments | 668,774 execution, the same for all three |
 | Lamport cancel calldata | 16,420 bytes (67 of them zero), 261,916 gas at 16 per non-zero and 4 per zero byte |
 | Whole guardian cancel transaction | about 951,700 (21,000 + 261,916 + 668,774) |
+| Measured on Aevum: cancel-all on the demo vault, whole transaction | 566,566 ([0xce74…55cb](https://explorer-test.qday.info/tx/0xce74bd78ba835d6ae5d670a453f508bad1c4285940025d5493a50b4cce6655cb)); the row above is a local upper bound |
 | A PQ signature on every payment, for comparison | about 3.7M gas per payment (third-party ML-DSA-65 verifier on Aevum; not measured by us) |
 
 The cancel costs the same for 1 or 1,000 payments because it bumps an epoch counter instead of looping. And the Lamport cost is paid once, in an emergency, not on every payment.

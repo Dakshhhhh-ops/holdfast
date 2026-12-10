@@ -1,6 +1,6 @@
 # Holdfast
 
-A tUSD8 vault on Aevum for businesses that pay suppliers in stablecoins, where **a stolen key, or a bill-pay assistant fooled by a fake invoice, can propose a payment but cannot finish it**. Payments to unverified payees wait in an undo window, and a guardian holding a hash-based (Lamport) key, which a quantum computer can't forge, can cancel everything with one tap. Bills to known, bonded suppliers still go through instantly.
+**ECDSA proposes, Lamport vetoes.** A tUSD8 vault on Aevum for businesses that pay suppliers in stablecoins, where **a stolen key, or a bill-pay assistant fooled by a fake invoice, can propose a payment to a new payee but cannot finish it**. Payments to unverified payees wait in an undo window, and a guardian holding a hash-based (Lamport) key, which a quantum computer can't forge, can cancel everything with one tap. Bills to known, bonded suppliers still go through instantly.
 
 For the Aevum Builder Challenge #1.
 
@@ -12,6 +12,27 @@ For the Aevum Builder Challenge #1.
 - Hosted app on Aevum, gasless (the demo vault's keys are shared on purpose, test money only): https://dakshhhhh-ops.github.io/holdfast/
 - Live demo vault on the Aevum explorer: [`0xF859…55ED`](https://explorer-test.qday.info/address/0xF8597B6B1Fdf197678E8104f18079EAB12eB55ED)
 - Locally: `docker compose up --build`, then open http://localhost:8080/#demo ([docs/docker.md](docs/docker.md))
+
+## How it works
+
+A thief with the owner key queues 20 payments; one guardian signature cancels them all and freezes the vault.
+
+<img src="docs/qday-cancel.gif" width="220" alt="Phone screens: 20 held payments from a stolen key, guardian cancels all and freezes, owner and guardian unfreeze">
+
+Three mechanisms:
+
+1. **Bonded payees pay instantly, everyone else waits.** A business locks a tUSD8 bond and can receive instant payments up to it in any rolling 30 days. Lookalike names (`Kestre1 Haulage`) are refused. Any other payment is held for a recall window: "This payee isn't verified. You can undo until 14:32."
+2. **The guardian can only cancel.** Its phone holds a Lamport key, built from keccak hashes, so a quantum computer can't forge it. One tap cancels every held payment, settings change and assistant session and freezes the vault, at the same cost for 1 or 1,000 held payments. It can never move money. On Q-Day, a thief who derives the owner's ECDSA key can only queue payments that wait for that tap, or sweep the balance to the vault's own recovery address (see Limits).
+3. **The assistant has a leash.** A session key gets a budget, an expiry and a short payee list, signed by the owner, and starts one recall window after the grant. Every payment carries the hash of the invoice the agent read. Anything off the list waits for the owner.
+
+The vault is the smart account: every action is an EIP-712 signature that a gasless relayer submits. A broken owner key is recoverable with a one-time recovery secret plus the guardian.
+
+| Unverified payee: undo until 14:32 | Assistant's injected payment waits for the owner | Guardian alerted to a thief's session grant |
+|---|---|---|
+| ![Result card: this payee isn't verified, you can undo until a time, with a countdown and a big Undo button](app/screens/e2e-7-owner-pay-held.png) | ![Yellow card: your assistant wants to pay someone it may not pay on its own, the email it read, a fingerprinted-on-chain check, and Approve and Cancel](app/screens/e2e-agent-3-injected-held.png) | ![Guardian screen listing a waiting payment and a new assistant that may spend from a later time, above the Cancel all and freeze button](app/screens/e2e-attack-same-block-refused.png) |
+
+
+More: [the problem, who pays, Q-Day analysis, gas costs, all five mechanisms, why no ERC-4337](docs/details.md), [architecture](docs/architecture.md), [threat model](docs/threat-model.md), [market](docs/market.md), [demo script](docs/demo-script.md), [ERC-8004 notes](docs/erc8004.md), [Aevum chain notes](docs/aevum.md).
 
 ## What is proven on Aevum
 
@@ -43,31 +64,9 @@ We don't test whether the prompt resists injection. We test how much money leave
 
 Run it with `cd agent && npm run bench`. Per-family table: [docs/details.md](docs/details.md#the-bench-in-full). Full runs: [qwen3:8b](agent/bench/results-qwen3-8b.md), [gpt-4.1](agent/bench/results-gpt-4.1.md), [before the fix](agent/bench/results.md).
 
-## How it works
-
-A thief with the owner key queues 20 payments; one guardian signature cancels them all and freezes the vault.
-
-<img src="docs/qday-cancel.gif" width="220" alt="Phone screens: 20 payments from a stolen key are held, the guardian cancels all and freezes, then owner and guardian unfreeze">
-
-Three mechanisms:
-
-1. **Bonded payees pay instantly, everyone else waits.** A business locks a tUSD8 bond and can receive instant payments up to it in any rolling 30 days. Lookalike names (`Kestre1 Haulage`) are refused. Any other payment is held for a recall window: "This payee isn't verified. You can undo until 14:32."
-2. **The guardian can only cancel.** Its phone holds a Lamport key, built from keccak hashes, so a quantum computer can't forge it. One tap cancels every held payment, settings change and assistant session and freezes the vault, at the same cost for 1 or 1,000 held payments. It can never move money. On Q-Day, a thief who derives the owner's ECDSA key can only queue payments that wait for that tap.
-3. **The assistant has a leash.** A session key gets a budget, an expiry and a short payee list, all signed by the owner, and starts one recall window after the grant. Every payment carries the hash of the invoice the agent read. Anything off the list waits for the owner.
-
-The vault is the smart account: every action is an EIP-712 signature that a gasless relayer submits. A broken owner key is recoverable with a one-time recovery secret plus the guardian.
-
-| Unverified payee: undo until 14:32 | Assistant's injected payment waits for the owner | Guardian alerted to a thief's session grant |
-|---|---|---|
-| ![Result card: this payee isn't verified, you can undo until a time, with a countdown and a big Undo button](app/screens/e2e-7-owner-pay-held.png) | ![Yellow card: your assistant wants to pay someone it may not pay on its own, the email it read, a fingerprinted-on-chain check, and Approve and Cancel](app/screens/e2e-agent-3-injected-held.png) | ![Guardian screen listing a waiting payment and a new assistant that may spend from a later time, above the Cancel all and freeze button](app/screens/e2e-attack-same-block-refused.png) |
-
-Screenshots: end-to-end run, 390 x 844 px.
-
-More: [the problem, who pays, Q-Day analysis, gas costs, all five mechanisms, why no ERC-4337](docs/details.md), [architecture](docs/architecture.md), [threat model](docs/threat-model.md), [market](docs/market.md), [demo script](docs/demo-script.md), [ERC-8004 notes](docs/erc8004.md), [Aevum chain notes](docs/aevum.md).
-
 ## Quickstart
 
-Fastest, with Docker: `docker compose up --build`, then open http://localhost:8080/#demo. That runs a local chain, a fresh deploy, the relayer and the app ([docs/docker.md](docs/docker.md)).
+With Docker: see Try it above. It runs a local chain, a fresh deploy, the relayer and the app.
 
 Without Docker you need [Foundry](https://book.getfoundry.sh/) and Node 20.12 or later.
 
@@ -81,7 +80,7 @@ node scripts/deploy-aevum.mjs --dry-run      # the testnet deploy, rehearsed on 
 node scripts/deploy-aevum.mjs                # the real thing (needs funded keys from scripts/gen-keys.mjs)
 ```
 
-Keys, the relayer, app settings, the bill-pay agent and what each script does: [docs/setup.md](docs/setup.md).
+Keys, settings and every script: [docs/setup.md](docs/setup.md).
 
 ## Judging criteria
 
@@ -100,17 +99,18 @@ Untrimmed cells: [docs/details.md](docs/details.md#judging-criteria-full-cells).
 ## Limits
 
 - **The owner key is still ECDSA**, as are the relayer, arbiter, payee and agent keys. Recovery moves the vault to a new key after Q-Day, but that key is ECDSA too.
+- **`rescue()` is instant.** The owner key can sweep the whole balance to `recoveryAddress` at any time, even frozen. That is only Q-Day safe if that address has never signed a transaction. Both demo vaults use the deployer, which has, so they are not.
 - **Not everything waits.** A Q-Day attacker with the owner key can still pay bonded payees instantly, within the owner's instant cap and each payee's remaining bond: registered businesses, unless the attacker posted a slashable bond.
-- **A recall only helps if someone notices.** If nobody cancels, held payments release when the window ends. The Guardian screen alerts while open, and `alerts/` sends a Telegram message for every hold, session grant, settings change and recovery ([setup](docs/setup.md#telegram-alerts-for-the-guardian)), for one vault, while it runs.
+- **A recall only helps if someone notices.** If nobody cancels, held payments release when the window ends. The Guardian screen alerts while open, and `alerts/` sends a Telegram message for every hold, grant, settings change and recovery, for one vault ([setup](docs/setup.md#telegram-alerts-for-the-guardian)).
 - **Bonds are not Q-Day safe.** The arbiter is one ECDSA key. `slash()` only refunds a vault, up to what it paid the payee instantly, so a broken arbiter key can't steal bonds but can refund the wrong vault. A broken payee key can redirect its future payments after the public rotation delay.
-- **Bonds grow with every customer.** Capacity is shared by all of a payee's Holdfast customers, so all-instant needs about a month of their payments as bond ($18.6k for a pharmacy, $1.65M for a biller, illustrative; up to 2x if all pay on one date). The rest arrives one recall window later ([model and fix](docs/market.md#5-bond-economics)).
+- **Bonds grow with every customer.** All-instant needs about a month of a payee's payments, across all its customers, as bond. The rest waits one recall window ([model](docs/market.md#5-bond-economics)).
 - **The agent's key sits in a local `.env` file**, not a KMS or enclave.
-- **Lookalike detection is ASCII only**; other characters are refused rather than folded.
+- **Lookalike detection is ASCII only**; other characters are refused.
 - **Mock-token bonds are free**: on the live deploy they show the flow only.
-- **Two-device unfreeze isn't wired up.** The guardian can pair from its own phone (`#pair`; only its key's fingerprint leaves the phone) and cancel or help recover there, but unfreeze signs both halves in one browser, as the demo does.
+- **Two-device unfreeze isn't wired up.** The guardian can pair and cancel from its own phone (`#pair`), but unfreeze signs both halves in one browser.
 - **Demo delays are minutes, not days. Testnet only, not audited.**
 
-Full list and roadmap: [docs/threat-model.md](docs/threat-model.md).
+More, such as a thief stretching the recall window to 90 days: [docs/threat-model.md](docs/threat-model.md).
 
 ## License
 

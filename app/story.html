@@ -6,7 +6,7 @@
     <meta name="theme-color" content="#e4ded2" media="(prefers-color-scheme: light)" />
     <meta name="theme-color" content="#0b1115" media="(prefers-color-scheme: dark)" />
     <meta name="color-scheme" content="light dark" />
-    <meta name="description" content="Holdfast, a stablecoin vault on Aevum. A stolen key or a fooled agent can propose a payment. It cannot finish it." />
+    <meta name="description" content="Holdfast, a stablecoin vault on Aevum. ECDSA proposes, Lamport vetoes: a stolen key or a fooled agent can propose a payment to a new payee. It cannot finish it." />
     <title>Holdfast: a payment can be proposed, not finished</title>
     <link rel="stylesheet" href="/src/story/story.css" />
   </head>
@@ -23,12 +23,12 @@
       <!-- 01: the promise -->
       <section class="hero" aria-labelledby="promise">
         <div class="hero-copy">
-          <p class="label">[ 01 / The promise ]</p>
+          <p class="label">[ 01 / ECDSA proposes. Lamport vetoes. ]</p>
           <h1 id="promise" class="promise">
-            <span class="waiting">A stolen key or a fooled agent can propose a payment.</span>
+            <span class="waiting">A stolen key or a fooled agent can propose a payment to a new payee.</span>
             <span class="settled">It cannot finish it.</span>
           </h1>
-          <p class="lede">Holdfast is a stablecoin vault for small businesses that pay suppliers. Payments to a new payee wait in an undo window. A guardian can cancel all of them with one signature. Known, bonded suppliers are still paid at once.</p>
+          <p class="lede">Holdfast is a stablecoin vault for small businesses that pay suppliers. Payments to a new payee wait in an undo window. A guardian whose hash-based key a quantum computer can't forge can cancel all of them with one signature. Known, bonded suppliers are still paid at once.</p>
           <p class="captions">
             <a class="label tick cta" href="./">Open the live app [+]</a>
             <span class="bar" aria-hidden="true"></span>
@@ -141,7 +141,7 @@
           <h2 id="proof-h" class="big">Live on Aevum testnet, chain 44005.</h2>
           <div class="statement" role="table" aria-label="What is proven on Aevum" data-reveal>
             <div class="st-row st-head label" role="row"><span role="columnheader">Date</span><span role="columnheader">What</span><span role="columnheader">Size</span><span role="columnheader">On the explorer</span></div>
-            <div class="st-row" role="row"><span role="cell" class="fig">10 Dec 2026</span><span role="cell">Demo vault</span><span role="cell" class="fig">1 vault</span><span role="cell"><a class="tick fig" href="https://explorer-test.qday.info/address/0xF8597B6B1Fdf197678E8104f18079EAB12eB55ED">0xF859…55ED</a></span></div>
+            <div class="st-row" role="row"><span role="cell" class="fig">10 Dec 2026</span><span role="cell">First demo vault (these transactions)</span><span role="cell" class="fig">1 vault</span><span role="cell"><a class="tick fig" href="https://explorer-test.qday.info/address/0xF8597B6B1Fdf197678E8104f18079EAB12eB55ED">0xF859…55ED</a></span></div>
             <div class="st-row" role="row"><span role="cell" class="fig">10 Dec 2026</span><span role="cell">Factory, payee registry, MockTUSD8</span><span role="cell" class="fig">3 contracts</span><span role="cell"><a class="tick fig" href="https://explorer-test.qday.info/address/0xD9B231C69aE5B6eF377Fcb094B3BE8bdE5222c13">0xD9B2…2c13</a> <a class="tick fig" href="https://explorer-test.qday.info/address/0xbB5bfD832886b6CB9B14011273f84AFbEC8DC499">0xbB5b…C499</a> <a class="tick fig" href="https://explorer-test.qday.info/address/0x0b784B0795e5CFa47cE575de75A6eB3Dbd5F6359">0x0b78…6359</a></span></div>
             <div class="st-row" role="row"><span role="cell" class="fig">10 Dec 2026</span><span role="cell">QDay ERC-8004 registry, payees and agent linked</span><span role="cell" class="fig">1 registry</span><span role="cell"><a class="tick fig" href="https://explorer-test.qday.info/address/0xF45E7f39Caba1d2055f613970575a7e7069636Be">0xF45E…36Be</a></span></div>
             <div class="st-row" role="row"><span role="cell" class="fig">10 Dec 2026</span><span role="cell">A payment held, then recalled</span><span role="cell" class="fig">2 tx</span><span role="cell"><a class="tick fig" href="https://explorer-test.qday.info/tx/0x97cb4a2df83b3836bd1399cb04038b70bbb79e15ac43b9e3a576c7228a067b10">0x97cb…7b10</a> <a class="tick fig" href="https://explorer-test.qday.info/tx/0xbd31691174b7fb35c56b17c212f6a57f2a83554bef623515848bf91d2c7829a5">0xbd31…29a5</a></span></div>
@@ -171,7 +171,7 @@
           <li><a class="tick" href="https://github.com/Dakshhhhh-ops/holdfast/tree/main/docs">Docs [+]</a></li>
           <li><a class="tick" href="./">Live app [+]</a></li>
           <li><a class="tick" href="https://github.com/Dakshhhhh-ops/holdfast/blob/main/LICENSE">MIT licence [+]</a></li>
-          <li>Vault 0xF859…55ED · chain 44005</li>
+          <li>Proof vault 0xF859…55ED · the app now uses 0x9232…3c76 · chain 44005</li>
         </ul>
       </div>
     </footer>
