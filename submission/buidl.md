@@ -180,6 +180,8 @@ Full list and roadmap: `docs/threat-model.md`.
 
 ## Links
 
+- Hosted app, gasless on Aevum: https://dakshhhhh-ops.github.io/holdfast/ . The demo vault's owner key and guardian seed are shared on purpose (test money only), so someone before you may have frozen, rescued or spent it. If it shows frozen or empty, message us and we reset it with `node scripts/demo-vault.mjs --reset`: a fresh vault with the same payees, live a few minutes later. We check it each morning from 12 to 14 Dec. The proof transactions above stay valid either way.
+- The 60-second story: https://dakshhhhh-ops.github.io/holdfast/story.html
 - Repo: https://github.com/Dakshhhhh-ops/holdfast
 - Run it locally: `docker compose up --build`, then http://localhost:8080/#demo (https://github.com/Dakshhhhh-ops/holdfast/blob/main/docs/docker.md)
 - Docs: https://github.com/Dakshhhhh-ops/holdfast/tree/main/docs
