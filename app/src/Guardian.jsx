@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { isHex } from 'viem'
-import { ready, pub, vaultAlerts, waitingSessions, fmt, clock, left, nameOf, usePoll, useNow, heldPayments, readVault, guardianCancelAll, guardianUnfreeze, guardianPkHash, guardianSeed, setGuardianSeed, setupGuardian, recoverOwner, finishRecovery, short, D, pairGuardianKey } from './lib'
+import { ready, pub, vaultAlerts, waitingSessions, fmt, clock, left, nameOf, usePoll, useNow, heldPayments, readVault, guardianCancelAll, guardianUnfreeze, guardianPkHash, guardianSeed, setGuardianSeed, syncGuardianSeed, setupGuardian, recoverOwner, finishRecovery, short, D, pairGuardianKey } from './lib'
 import { Copy, Fig, HeldList, InvoiceSource, NotConnected, Roll, Status, useAction } from './parts'
 
 export default function Guardian() {
@@ -99,8 +99,8 @@ export function Pair() {
 
 function GuardianKey() {
   const [v, setV] = useState(0)
-  const pk = useMemo(() => guardianPkHash(), [v])
-  const [onChain] = usePoll(() => readVault('guardianPkHash'), 10000)
+  const [onChain] = usePoll(syncGuardianSeed, 10000)
+  const pk = useMemo(() => guardianPkHash(), [v, onChain])
   const [show, setShow] = useState(false)
   const [imp, setImp] = useState('')
   const match = onChain && onChain.toLowerCase() === pk.toLowerCase()

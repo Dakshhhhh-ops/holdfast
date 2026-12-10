@@ -26,8 +26,8 @@ const vaultAbi = parseAbi(['function frozen() view returns (bool)', 'function ow
 const erc20 = parseAbi(['function balanceOf(address) view returns (uint256)'])
 const MIN_FREE = 500_000n // 0.50 tUSD8: enough for every scene in the Try it tab
 
-// key #0 of the shared seed, then each rotation: the app moves one key forward on its own, not more
-const guardianKeys = (n = 4) => { const out = []; let s = process.env.GUARDIAN_SEED; for (let i = 0; i < n; i++) { out.push(genKeypair(s).pkHash.toLowerCase()); s = keccak256(s) } return out }
+// key #0 of the shared seed, then each rotation; the app walks forward up to 64 keys (app/src/lamport.js seedFor)
+const guardianKeys = (n = 66) => { const out = []; let s = process.env.GUARDIAN_SEED; for (let i = 0; i < n; i++) { out.push(genKeypair(s).pkHash.toLowerCase()); s = keccak256(s) } return out }
 
 async function check() {
   const d = JSON.parse(readFileSync(appDep))
@@ -42,7 +42,7 @@ async function check() {
     frozen && 'frozen (a guardian cancel-all froze it)',
     getAddress(owner) !== getAddress(d.owner) && `owner changed to ${owner} (an owner recovery ran)`,
     bal - held < MIN_FREE && `only ${formatUnits(bal - held, 6)} tUSD8 free (rescued or spent)`,
-    /^0x0+$/.test(gk) ? 'no guardian set' : k < 0 ? 'guardian is not a shared-seed key (someone set their own)' : k > 1 && `guardian is on shared key #${k}; a fresh browser can only reach #1`,
+    /^0x0+$/.test(gk) ? 'no guardian set' : k < 0 ? 'guardian is not a shared-seed key (someone set their own)' : k > 60 && `guardian is on shared key #${k}; a fresh browser walks only to #64`,
   ].filter(Boolean)
   console.log(`demo vault ${d.vault}: balance ${formatUnits(bal, 6)}, held ${formatUnits(held, 6)}, frozen ${frozen}, guardian key #${k}`)
   console.log(problems.length ? `NEEDS RESET: ${problems.join('; ')}\n  run: node scripts/demo-vault.mjs --reset` : 'ok: a judge can use every scene')

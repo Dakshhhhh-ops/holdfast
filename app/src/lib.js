@@ -8,7 +8,7 @@ import testnet from './deployments.json'
 import vaultJson from './abi/HoldfastVault.json'
 import regJson from './abi/PayeeBondRegistry.json'
 import tokenJson from './abi/MockTUSD8.json'
-import { genKeypair } from './lamport.js'
+import { genKeypair, seedFor } from './lamport.js'
 import { signOnce } from './guardian-once.js'
 import { explain, errorName as findError, unsure } from './errors.js'
 
@@ -346,6 +346,14 @@ export function guardianSeed() {
 }
 export const setGuardianSeed = s => localStorage.setItem(storeKey('guardianSeed'), s)
 export const guardianPkHash = () => genKeypair(guardianSeed()).pkHash
+// Move this browser's seed forward to the key the vault trusts, if that key is ahead of it in the same chain.
+export async function syncGuardianSeed() {
+  const onChain = await readVault('guardianPkHash'), s = guardianSeed()
+  if (/^0x0+$/.test(onChain) || genKeypair(s).pkHash.toLowerCase() === onChain.toLowerCase()) return onChain
+  const found = seedFor(keccak256(s), onChain)
+  if (found) setGuardianSeed(found)
+  return onChain
+}
 // Guardian on its own phone: keep this phone's key if it has one, else make a fresh random one (never the demo seed).
 // Only the fingerprint (pkHash) is shown; the seed stays in this browser. shortcut: a browser that already rendered the
 // Guardian screen with VITE_DEMO_GUARDIAN_SEED set keeps that demo seed; open the pair link first on a real guardian phone.
@@ -362,8 +370,8 @@ export const isFingerprint = h => isKey(h) && !/^0x0+$/.test(h)
 // signOnce records the message per vault and key, and refuses a different one: the vault only accepts the key it
 // trusts now, so the app can't skip to the next key on its own; the owner sets a new guardian key instead.
 async function guardianSign(tag, message = next => readVault('guardianMessage', [tag, next])) {
-  // a sent action can land after this browser gave up on it: the vault then trusts the next key, so move to it first
-  if ((await readVault('guardianPkHash')).toLowerCase() === genKeypair(keccak256(guardianSeed())).pkHash.toLowerCase()) setGuardianSeed(keccak256(guardianSeed()))
+  // the vault may trust a later key of this seed (a send landed after this browser gave up, or a shared demo seed was used elsewhere)
+  await syncGuardianSeed()
   const seed = guardianSeed(), nextSeed = keccak256(seed)
   const key = genKeypair(seed), next = genKeypair(nextSeed)
   const m = await message(next.pkHash) // chainId, vault, guardianNonce, tag, nextPkHash (+ recovery fields)

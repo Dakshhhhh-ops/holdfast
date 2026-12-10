@@ -31,3 +31,12 @@ export function guardianMessage(chainId, vault, guardianNonce, tag, nextPkHash) 
     [{ type: 'uint256' }, { type: 'address' }, { type: 'uint256' }, { type: 'string' }, { type: 'bytes32' }],
     [BigInt(chainId), vault, BigInt(guardianNonce), tag, nextPkHash]))
 }
+
+// The seed in this chain (seed, keccak(seed), ...) whose key hashes to pkHash, within max steps; null if none.
+// Lets a browser that fell behind (a shared demo seed, or a send that landed after it gave up) catch up to the
+// key the vault trusts. It only ever reaches keys this seed derives, so it can't adopt a stranger's key.
+export function seedFor(seed, pkHash, max = 64) {
+  const want = pkHash.toLowerCase()
+  for (let i = 0; i <= max; i++, seed = keccak256(seed)) if (genKeypair(seed).pkHash.toLowerCase() === want) return seed
+  return null
+}

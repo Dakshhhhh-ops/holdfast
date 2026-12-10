@@ -1,7 +1,7 @@
 import { createContext, useContext, useId, useState } from 'react'
 import {
   D, knownPayees, pay, drain, guardianCancelAll, guardianUnfreeze, direct, bankSecurity, thief,
-  regAbi, toUnits, fmt, short, txUrl, ownerKey, ownerAddress, payeeInfo, addMoney, setupGuardian, readVault, guardianPkHash,
+  regAbi, toUnits, fmt, short, txUrl, ownerKey, ownerAddress, payeeInfo, addMoney, setupGuardian, readVault, guardianPkHash, syncGuardianSeed,
 } from './lib'
 import { NotConnected, Status, useAction } from './parts'
 import './demo-story.css'
@@ -48,7 +48,7 @@ export default function Demo() {
             return `The account now has ${$(A.add)} more.`
           }} />
           <Act label="Set up guardian" why="Gives the vault the guardian's hash-based key, which a quantum computer can't forge." run={async () => {
-            const onChain = await readVault('guardianPkHash')
+            const onChain = await syncGuardianSeed() // another visitor may have used the shared demo seed's next keys
             if (onChain.toLowerCase() === guardianPkHash().toLowerCase()) return 'This guardian key is already the one the account trusts.'
             await setupGuardian()
             return /^0x0+$/.test(onChain) ? 'Guardian set. It works right away.' : 'Guardian change queued: it takes effect after the undo window.'
