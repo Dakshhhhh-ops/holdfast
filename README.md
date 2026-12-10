@@ -53,7 +53,7 @@ More: [problem, pricing, Q-Day, gas, mechanisms, ERC-4337](docs/details.md), [ar
 
 The money is our own MockTUSD8: the tUSD8 faucet needed mainnet holdings or Discord verification. Real tUSD8 is a redeploy without `--mock-token`.
 
-Locally, `node scripts/local-e2e.mjs` runs 48 steps in Chromium, each with a tx hash ([results](app/screens/e2e-results.json), [screenshots](app/screens/)).
+Locally, `node scripts/local-e2e.mjs` runs 50 steps in Chromium, each with a tx hash ([results](app/screens/e2e-results.json), [screenshots](app/screens/)).
 
 ## When the model is fooled
 

@@ -301,6 +301,7 @@ export async function agentOf(address) {
 }
 // The bill-pay agent's log (vite dev serves agent/out/log.jsonl at /agent/log.jsonl); absent = empty.
 export async function agentLog() {
+  if (!import.meta.env.DEV) return [] // only vite dev serves agent/out; hosted and docker builds have no log
   const r = await fetch('/agent/log.jsonl').catch(() => null)
   if (!r?.ok || /html/.test(r.headers.get('content-type') || '')) return [] // html = SPA fallback, no log
   return (await r.text()).split('\n').filter(Boolean).flatMap(l => { try { return [JSON.parse(l)] } catch { return [] } })

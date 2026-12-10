@@ -1,6 +1,6 @@
 # Aevum testnet and challenge facts
 
-Checked 8 Dec 2026. "RPC-verified" means I queried https://rpc-test.qday.info myself on that date. UNVERIFIED means I found it only in another team's repo, not in an official source or on chain.
+Checked 8 Dec 2026. "RPC-verified" means we queried https://rpc-test.qday.info myself on that date. UNVERIFIED means we found it only in another team's repo, not in an official source or on chain.
 
 ## Network (QDay Aevum testnet)
 
@@ -86,10 +86,10 @@ Holdfast impact: MockTUSD8 should use **6 decimals**. Vault deposits could use `
 
 ## Hackathon: Aevum Builder Challenge #1
 
-Source for this whole section: https://qday.io/builder-challenge (official page). The DoraHacks page https://dorahacks.io/hackathon/qday returns 405 to automated fetches, so I read the [CompeteHub mirror](https://www.competehub.dev/en/competitions/dorahacksqday) instead.
+Source for this whole section: https://qday.io/builder-challenge (official page). The DoraHacks page https://dorahacks.io/hackathon/qday returns 405 to automated fetches, so we read the [CompeteHub mirror](https://www.competehub.dev/en/competitions/dorahacksqday) instead.
 
 - **Theme:** stablecoin payments. Build "one working payment flow with the test stablecoin tUSD8."
-- **Tracks (quoted from the official page):** "Invoice Payments", "Payroll and Vesting", "Crowdfunding", **"Confirmation of Payee"**, **"Decentralized Payments"**, "Digital Ownership", "Native AI Assistants", "Or another business payment tool". Both tracks you asked about exist. The page does not describe them further. CompeteHub lists no tracks, only focus areas.
+- **Tracks (quoted from the official page):** "Invoice Payments", "Payroll and Vesting", "Crowdfunding", **"Confirmation of Payee"**, **"Decentralized Payments"**, "Digital Ownership", "Native AI Assistants", "Or another business payment tool". The page does not describe them further. CompeteHub lists no tracks, only focus areas.
 - **Prizes:** "$1,500 in USDT prizes" split "$800 for 1st, $500 for 2nd and $200 for 3rd." The overall ranking is not per track. Participants also get a fast track into the QDay mainnet builder program.
 - **Judging (100 points):**
   - Innovation and originality: 20
@@ -100,7 +100,7 @@ Source for this whole section: https://qday.io/builder-challenge (official page)
   - A clear, well-structured demo: 10
   - Documentation: 10
 
-  The official page says the "full criteria are in the kit": [starter kit (Google Drive)](https://drive.google.com/file/d/1QvkDX_lgbnKh4wZHc-gWMpWsn8YdHCOu/view?usp=sharing). I did not open it.
+  The official page says the "full criteria are in the kit": [starter kit (Google Drive)](https://drive.google.com/file/d/1QvkDX_lgbnKh4wZHc-gWMpWsn8YdHCOu/view?usp=sharing).
 - **Submission requirements:**
   - "A public GitHub repository with clean, readable code."
   - Aevum integration: evidence the app uses QDay infrastructure, for example "smart contracts on Aevum Testnet or QDay dapps".
@@ -121,4 +121,4 @@ Source for this whole section: https://qday.io/builder-challenge (official page)
   - Use of live QDay infrastructure (contracts on Aevum, paymaster/x402/4337).
   - One working tUSD8 flow.
   - CompeteHub also mentions ERC-8004 as an example of QDay infrastructure. UNVERIFIED on the official page.
-  - I found no specific sponsor or judge quotes beyond this.
+  - We found no specific sponsor or judge quotes beyond this.

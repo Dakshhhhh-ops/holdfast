@@ -2,7 +2,7 @@
 
 ## Tagline
 
-ECDSA proposes, a Lamport key vetoes: tUSD8 payments that survive Q-Day
+ECDSA proposes, a Lamport key vetoes: payments to a new payee wait for a veto that still works after Q-Day
 
 ## Short description
 
@@ -136,7 +136,7 @@ Deployed on Aevum testnet (chain 44005). Full record with every setup transactio
 
 The test money is our own MockTUSD8 (6 decimals, public mint), not QDay's tUSD8. The tUSD8 faucet needed mainnet ETH/USDT/USDC holdings or Discord verification, and we could not get either in time. The contracts take any 6-decimal ERC-20; real tUSD8 is the same deploy with `--mock-token` removed. Anyone can mint the mock, so the payee bonds on this deploy cost nothing (see Limits).
 
-Every demo step also runs on a local chain: `scripts/local-e2e.mjs` drives the real app in Chromium and confirms 48 steps with a transaction hash and screenshot each (`app/screens/`). `docker compose up --build` runs the same stack. The Foundry suite (89 tests on 9 Dec, including 7 invariants and 13 fuzz tests) has a test for each step, plus the Lamport, recovery and session checks.
+Every demo step also runs on a local chain: `scripts/local-e2e.mjs` drives the real app in Chromium and confirms 50 steps with a transaction hash and screenshot each (`app/screens/`). `docker compose up --build` runs the same stack. The Foundry suite (94 tests on 10 Dec, including 7 invariants and 13 fuzz tests) has a test for each step, plus the Lamport, recovery and session checks.
 
 ### Judging criteria: where to look
 

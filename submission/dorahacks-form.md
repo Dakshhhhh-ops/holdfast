@@ -22,7 +22,7 @@ Limit unknown (DoraHacks usually asks for a square logo and an optional banner).
 ## Tagline / one-liner ("Vision" on some versions of the form)
 
 ```
-ECDSA proposes, a Lamport key vetoes: tUSD8 payments that survive Q-Day
+ECDSA proposes, a Lamport key vetoes: payments to a new payee wait for a veto that still works after Q-Day
 ```
 71 characters (target was 80 or fewer). Limit unknown.
 

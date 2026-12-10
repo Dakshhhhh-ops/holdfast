@@ -107,7 +107,7 @@ With a 90-second window, any held payment you leave alone can be released 90 s a
 
 **Screen:** README, "Why it survives Q-Day" and its gas table.
 
-"Her ECDSA key can only propose. His Lamport key can only veto. The recall window joins them, so the vault survives Q-Day without a post-quantum signature on every payment. If her key is broken for good, her recovery code plus his signature move the vault to a new key. Every transaction you saw is on Aevum testnet."
+"Her ECDSA key can only propose. His Lamport key can only veto. The recall window joins them, so the veto still works after Q-Day without a post-quantum signature on every payment. If her key is broken for good, her recovery code plus his signature move the vault to a new key. Every transaction you saw is on Aevum testnet."
 
 ## Extras, if the slot allows
 
