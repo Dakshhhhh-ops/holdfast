@@ -82,7 +82,7 @@ ol.steps li b { font-weight: 700; }
 table { border-collapse: collapse; width: 100%; font-size: 19px; background: var(--card); border-radius: 12px; overflow: hidden; }
 th, td { text-align: left; padding: 7px 12px; border-bottom: 1px solid var(--line); }
 th { background: #ece6da; font-size: 15px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
-td.n { text-align: right; font-variant-numeric: tabular-nums; }
+td.n { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
 tr.hl td { background: var(--wait-bg); font-weight: 600; }
 .kpis { display: flex; gap: 14px; margin-bottom: 18px; }
 .kpi { flex: 1; background: var(--card); border: 2px solid var(--line); border-radius: 14px; padding: 12px 16px; }
@@ -100,7 +100,8 @@ tr.hl td { background: var(--wait-bg); font-weight: 600; }
 .third { display: inline-block; font-size: 14px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--bad); border: 2px solid var(--bad); border-radius: 6px; padding: 1px 7px; margin-left: 8px; vertical-align: 3px; }
 
 /* links */
-dl.links { display: grid; grid-template-columns: 250px 1fr; gap: 10px 20px; margin: 0; font-size: 21px; }
+dl.links { display: grid; grid-template-columns: 380px 1fr; gap: 6px 20px; margin: 0; font-size: 19px; }
+dl.links a { color: var(--brand); }
 dl.links dt { font-weight: 700; }
 dl.links dd { margin: 0; }
 .ph { color: var(--wait); background: var(--wait-bg); border-radius: 6px; padding: 0 8px; font-family: var(--mono); font-size: 18px; }
@@ -126,14 +127,14 @@ dl.links dd { margin: 0; }
   <div class="body">
     <div class="col">
       <p class="kicker">A crypto payment is final the second it lands</p>
-      <h1>Many scams end in one hurried payment to someone you have never paid before.</h1>
-      <p>A caller says he is from her bank. An email says the supplier changed accounts. An invoice tells an AI assistant to "ignore previous instructions". The money is gone before anyone notices.</p>
+      <h1>"We changed banks." One fake email sends a supplier payment to a thief.</h1>
+      <p>An email says the supplier changed accounts. An invoice tells a bill-pay assistant to "ignore previous instructions". The money is gone before anyone notices.</p>
       <p>And every wallet key is ECDSA, which a large enough quantum computer breaks (Q-Day).</p>
-      <p class="src">Banks in Hong Kong, Singapore, the UK and the EU were made to add locks, delays and payee checks; stablecoins have none by default. First users: small businesses paying suppliers, then families. Sources: FBI IC3 2025 report (Apr 2026); docs/market.md.</p>
+      <p class="src">Banks in Hong Kong, Singapore, the UK and the EU were made to add locks, delays and payee checks; stablecoins have none by default. First users: small businesses paying suppliers. Families of older savers come second. Sources: FBI IC3 2025 report (Apr 2026); docs/market.md.</p>
     </div>
     <div class="col" style="flex:.72">
-      <div class="stat"><b>$7.75B</b>lost by people aged 60 and over in the US in 2025, up 59%</div>
-      <div class="stat"><b>$3.05B</b>lost to business email compromise in 2025, the #2 loss type</div>
+      <div class="stat"><b>$3.05B</b>lost to business email compromise in the US in 2025, the #2 loss type</div>
+      <div class="stat small"><b style="font-size:34px">$7.75B</b>also lost by people aged 60 and over, up 59%</div>
       <div class="stat q"><b>Q-Day</b>breaks ECDSA keys: a thief holds a validly signing key</div>
     </div>
   </div>
@@ -143,8 +144,9 @@ dl.links dd { margin: 0; }
 <section class="slide">
   <div class="bar"><div class="mark"><span class="knot"></span>Holdfast</div><div class="num">2 / 7 &nbsp;THE IDEA</div></div>
   <div class="body thesis"><div class="col" style="justify-content:center">
-    <p class="kicker">A tUSD8 payment vault on Aevum testnet</p>
-    <p class="big-quote">ECDSA keys can only <em>propose</em>. A hash-based key can only <em>veto</em>. The recall window connects them.</p>
+    <p class="kicker">A tUSD8 vault on Aevum testnet. Live demo money: MockTUSD8</p>
+    <p class="big-quote" style="font-size:60px;margin-bottom:10px"><em>ECDSA proposes. Lamport vetoes.</em></p>
+    <p style="margin-bottom:24px">ECDSA keys can only propose. A hash-based key can only veto. The recall window connects them.</p>
     <div class="roles">
       <div class="role prop"><h2>Owner, ECDSA</h2><p>Signs payments. Anything not going to a bonded, verified payee waits.</p></div>
       <div class="role win"><h2>Recall window</h2><p>Long enough for a person to notice and cancel. Normal bills stay instant.</p></div>
@@ -223,14 +225,14 @@ dl.links dd { margin: 0; }
 <section class="slide">
   <div class="bar"><div class="mark"><span class="knot"></span>Holdfast</div><div class="num">6 / 7 &nbsp;WHAT IT COSTS</div></div>
   <div class="body"><div class="col">
-    <p class="kicker">Execution gas, measured in contracts/test/Gas.t.sol</p>
+    <p class="kicker">Gas: measured on Aevum, and in contracts/test/Gas.t.sol</p>
     <h1>The quantum-safe signature is paid once, in an emergency, not on every payment.</h1>
     <div class="bars">
-      <div class="brow"><div class="lab"><span>Guardian cancel-all, 1 held payment</span><b>668,774</b></div><div class="track"><div class="fill" style="width:18.07%"></div></div></div>
-      <div class="brow"><div class="lab"><span>Guardian cancel-all, 1,000 held payments</span><b>668,774</b></div><div class="track"><div class="fill" style="width:18.07%"></div></div></div>
+      <div class="brow"><div class="lab"><span>Guardian cancel-all on Aevum, whole transaction (measured, tx <code>0xce74…55cb</code>)</span><b>566,566</b></div><div class="track"><div class="fill" style="width:15.31%"></div></div></div>
+      <div class="brow"><div class="lab"><span>Guardian cancel-all, 1 or 1,000 held payments (forge, execution only)</span><b>668,774</b></div><div class="track"><div class="fill lite" style="width:18.07%"></div></div></div>
       <div class="brow"><div class="lab"><span>Post-quantum (ML-DSA-65) signature check, <b>per payment</b><span class="third">Third-party figure, not measured by us</span></span><b>~3,700,000</b></div><div class="track"><div class="fill pq" style="width:100%"></div></div></div>
     </div>
-    <p class="muted small" style="margin-top:auto">Same cost for 1 or 1,000 held payments: the cancel bumps an epoch counter instead of looping. Whole cancel transaction with 16,420 bytes of Lamport calldata: about 951,700 gas. An ordinary instant payment: 286,841. A typical month for one vault (10 instant, 2 held) is about 4.0M gas, 0.0040 tQDAY at Aevum's 1 gwei.</p>
+    <p class="muted small" style="margin-top:auto">Same cost for 1 or 1,000 held payments: the cancel bumps an epoch counter instead of looping. Local estimate for the whole cancel transaction with 16,420 bytes of Lamport calldata: about 951,700 gas, an upper bound. An ordinary instant payment: 286,841 (forge, execution only). A typical month for one vault (10 instant, 2 held) is about 4.0M gas, 0.0040 tQDAY at Aevum's 1 gwei.</p>
   </div></div>
 </section>
 
@@ -239,16 +241,18 @@ dl.links dd { margin: 0; }
   <div class="bar"><div class="mark"><span class="knot"></span>Holdfast</div><div class="num">7 / 7 &nbsp;LIVE ON AEVUM</div></div>
   <div class="body"><div class="col">
     <p class="kicker">Aevum testnet, chain 44005</p>
-    <h1 style="margin-bottom:24px">Everything you saw is a transaction you can click.</h1>
+    <h1 style="font-size:42px;margin-bottom:14px">Everything you saw is a transaction you can click.</h1>
     <dl class="links">
-      <dt>App</dt><dd><span class="ph">[APP URL]</span></dd>
-      <dt>Code</dt><dd><span class="ph">github.com/Dakshhhhh-ops/holdfast</span></dd>
-      <dt>Demo vault</dt><dd class="mono">0xF8597B6B1Fdf197678E8104f18079EAB12eB55ED</dd>
-      <dt>Factory / registry</dt><dd class="mono">0xD9B231C69aE5B6eF377Fcb094B3BE8bdE5222c13 &nbsp;0xbB5bfD832886b6CB9B14011273f84AFbEC8DC499</dd>
+      <dt>App</dt><dd><a href="https://dakshhhhh-ops.github.io/holdfast/">dakshhhhh-ops.github.io/holdfast</a></dd>
+      <dt>60-second story</dt><dd><a href="https://dakshhhhh-ops.github.io/holdfast/story.html">dakshhhhh-ops.github.io/holdfast/story.html</a></dd>
+      <dt>Code</dt><dd><a href="https://github.com/Dakshhhhh-ops/holdfast">github.com/Dakshhhhh-ops/holdfast</a></dd>
+      <dt>First demo vault <span class="muted" style="font-weight:400;font-size:15px">(all proof and video txs)</span></dt><dd class="mono">0xF8597B6B1Fdf197678E8104f18079EAB12eB55ED</dd>
+      <dt>App's vault <span class="muted" style="font-weight:400;font-size:15px">(since 10 Dec 15:00 UTC)</span></dt><dd class="mono">0x923258414917a6bb2bE3533d3fa077d8ed9c3c76</dd>
+      <dt>Factory / registry</dt><dd class="mono">0xD9B231C69aE5B6eF377Fcb094B3BE8bdE5222c13<br>0xbB5bfD832886b6CB9B14011273f84AFbEC8DC499</dd>
       <dt>Test money</dt><dd class="mono">MockTUSD8 0x0b784B0795e5CFa47cE575de75A6eB3Dbd5F6359</dd>
       <dt>Explorer</dt><dd class="mono">explorer-test.qday.info</dd>
     </dl>
-    <p class="limits"><b>Honest limits:</b> testnet, not audited; test money is our own mock tUSD8 (the faucet was out of reach), so bonds are free; the owner key is still ECDSA (recovery moves it to a new key); bonded payees can still be paid instantly up to their bond; a recall only helps if someone is watching.</p>
+    <p class="limits"><b>Honest limits:</b> testnet, not audited; test money is our own MockTUSD8 (the tUSD8 faucet needed mainnet holdings or Discord verification), so bonds are free; the owner key is still ECDSA (recovery moves it to a new key); bonded payees can still be paid instantly up to their bond; a recall only helps if someone is watching.</p>
   </div></div>
 </section>
 
