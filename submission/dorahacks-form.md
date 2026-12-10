@@ -72,9 +72,9 @@ Public as of 9 Dec (checked with `gh repo view`). Open it in a logged-out browse
 ## Project website / demo link
 
 ```
-{LIVE_DEMO_URL}
+https://dakshhhhh-ops.github.io/holdfast/
 ```
-The planned URL is https://dakshhhhh-ops.github.io/holdfast/ (GitHub Pages, `.github/workflows/pages.yml`; relayer and drill on Render, `render.yaml`, see `docs/hosting.md`). It only works once the Aevum addresses are in `app/src/deployments.json`. When it's live, paste the URL here and check it on a phone, logged out. The testnet deployment uses our own MockTUSD8, so don't describe it as moving real tUSD8. If hosting doesn't happen, link the Docker instructions in the repo (`docker-compose.yml`) because the starter kit accepts "a packaged Docker image".
+Live since 10 Dec: GitHub Pages reading the demo vault on Aevum (checked in a browser: balance, held payment, every tab, no page errors). The relayer and drill are not hosted yet (Render, `docs/hosting.md`). Until they are, treat the hosted site as a read-only view of the live vault; the demo video and `docker compose up` show the buttons working. The test money is our own MockTUSD8, so don't describe it as moving real tUSD8.
 
 ## Demo video link
 

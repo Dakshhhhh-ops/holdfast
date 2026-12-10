@@ -63,7 +63,7 @@ The cancel costs the same for 1 or 1,000 payments because it bumps an epoch coun
 |---|---|---|
 | ![Result card: this payee isn't verified, you can undo until a time, with a countdown and a big Undo button](app/screens/e2e-7-owner-pay-held.png) | ![Yellow card: your assistant wants to pay someone it may not pay on its own, the email it read, a fingerprinted-on-chain check, and Approve and Cancel](app/screens/e2e-agent-3-injected-held.png) | ![Guardian screen listing a waiting payment and a new assistant that may spend from a later time, above the Cancel all and freeze button](app/screens/e2e-attack-same-block-refused.png) |
 
-All screenshots come from the end-to-end run at phone size (390 x 844), in `app/screens/`.
+Screenshots: end-to-end run, 390 x 844 px.
 
 ## How it works
 
@@ -100,7 +100,7 @@ More: [architecture](docs/architecture.md), [threat model, limits and roadmap](d
 |---|---|
 | Innovation and originality | ECDSA proposes, Lamport vetoes: Q-Day protection without a PQ signature per payment; bond-capped instant lane instead of allow/deny lists; O(1) epoch cancel; owner recovery from a hash secret plus the guardian; an assistant that may be fooled because the vault holds what it gets wrong |
 | User experience and presentation | Phone-first app, 18 px and up, one action per screen, plain wording ("You can undo until 14:32"), gasless through the relayer, guardian alerts with notification, tone and `aria-live` text |
-| Technical quality and platform integration | Foundry tests and a triaged Slither pass, Shanghai EVM for Aevum, real tUSD8 (6 decimals), QDay's ERC-8004 registry with on-chain checks, one-command deploy with a dry run, a browser end-to-end run |
+| Technical quality and platform integration | Foundry tests and a triaged Slither pass, Shanghai EVM for Aevum, any 6-decimal ERC-20 (MockTUSD8 live, real tUSD8 with one flag), QDay's ERC-8004 registry with on-chain checks, one-command deploy with a dry run, a browser end-to-end run |
 | Real-world utility | 2025 FBI figures; a first audience (small businesses paying suppliers); bank precedents in HK, SG, UK and EU; pricing proposals, unit cost, bond model, distribution and mainnet checklist ([docs/market.md](docs/market.md)); no interviews yet |
 | Safety, trust and controls | Recall window, tighten-now/loosen-later settings, delayed session start, approve-through-window, guardian cancel-all and freeze, two-party unfreeze, two-party owner recovery, `rescue()` only to a preset address, session budgets and revoke, relayer allowlist and rate limit |
 | A clear, well-structured demo | Try it tab runs each scene with one button; every transaction lands in the proof strip with an explorer link; [docs/demo-script.md](docs/demo-script.md) |
@@ -108,13 +108,24 @@ More: [architecture](docs/architecture.md), [threat model, limits and roadmap](d
 
 ## Proof of execution
 
-**Aevum testnet: not deployed yet.** The deployer is waiting on faucet funds. `node scripts/deploy-aevum.mjs` deploys; its `--dry-run` passes on anvil. Addresses and explorer links go here. Then the app's `#live` page runs the [Q-Day drill](drill/README.md) on testnet with no wallet.
+**Live on Aevum testnet (chain 44005).** Setup transactions: [docs/deployment.md](docs/deployment.md).
 
-Until then, every beat is proven on a local chain. `node scripts/local-e2e.mjs` deploys to anvil (Shanghai), drives the real app in Chromium, and confirms 48 steps, each with a transaction hash: [app/screens/e2e-results.json](app/screens/e2e-results.json), screenshots in [app/screens/](app/screens/). It covers every demo beat, the stolen-key same-block attack, owner key recovery and the rescue. QDay contracts Holdfast uses on Aevum (chain 44005): tUSD8 [`0x4565…3483`](https://explorer-test.qday.info/address/0x456569838f1d43009A91ebA4263147Afd7233483) and the ERC-8004 Identity Registry [`0xF45E…36Be`](https://explorer-test.qday.info/address/0xF45E7f39Caba1d2055f613970575a7e7069636Be).
+| What | Explorer |
+|---|---|
+| Demo vault | [`0xF859…55ED`](https://explorer-test.qday.info/address/0xF8597B6B1Fdf197678E8104f18079EAB12eB55ED) |
+| Factory, payee registry, MockTUSD8 | [`0xD9B2…2c13`](https://explorer-test.qday.info/address/0xD9B231C69aE5B6eF377Fcb094B3BE8bdE5222c13), [`0xbB5b…C499`](https://explorer-test.qday.info/address/0xbB5bfD832886b6CB9B14011273f84AFbEC8DC499), [`0x0b78…6359`](https://explorer-test.qday.info/address/0x0b784B0795e5CFa47cE575de75A6eB3Dbd5F6359) |
+| QDay ERC-8004 registry | [`0xF45E…36Be`](https://explorer-test.qday.info/address/0xF45E7f39Caba1d2055f613970575a7e7069636Be) |
+| Held, then recalled | [`0x97cb…7b10`](https://explorer-test.qday.info/tx/0x97cb4a2df83b3836bd1399cb04038b70bbb79e15ac43b9e3a576c7228a067b10), [`0xbd31…29a5`](https://explorer-test.qday.info/tx/0xbd31691174b7fb35c56b17c212f6a57f2a83554bef623515848bf91d2c7829a5) |
+| Guardian cancel-all, 16,420-byte Lamport signature (test vault) | [`0x0cc5…21ea`](https://explorer-test.qday.info/tx/0x0cc500c213b02f18b53dd4aa710e7c02e5f4c1c3c7348a548e9d37c873de21ea) |
+| Agent: real bill paid, fake address held | [`0x1e93…13e1`](https://explorer-test.qday.info/tx/0x1e932b5187eb3b63277e39673ef9618021a4a116971f1824db9cd4e5f54e13e1), [`0xb055…25ec`](https://explorer-test.qday.info/tx/0xb055701619021e520d40d60c855bbefdceb11a30eebf1ede3d3bdf24a7a525ec) |
+
+The money is our own MockTUSD8: the tUSD8 faucet needed mainnet holdings or Discord verification. Real tUSD8 is a redeploy without `--mock-token`.
+
+Locally, `node scripts/local-e2e.mjs` runs 48 steps in Chromium, each with a tx hash ([results](app/screens/e2e-results.json), [screenshots](app/screens/)).
 
 ## Quickstart
 
-Fastest: with Docker, `docker compose up --build`, then open http://localhost:8080/#demo. That runs a local chain, a fresh deploy, the relayer and the app ([docs/docker.md](docs/docker.md)).
+Fastest, with Docker: `docker compose up --build`, then open http://localhost:8080/#demo. That runs a local chain, a fresh deploy, the relayer and the app ([docs/docker.md](docs/docker.md)).
 
 Without Docker you need [Foundry](https://book.getfoundry.sh/) and Node 20.12 or later.
 
@@ -161,7 +172,7 @@ Current contracts, session limited to two instant payees (Kestrel Pharmacy and K
 - **Bonds grow with every customer.** Capacity is shared by all of a payee's Holdfast customers, so all-instant needs about a month of their payments as bond ($18.6k for a pharmacy, $1.65M for a biller, illustrative; up to 2x if all pay on one date). The rest arrives one recall window later ([model and fix](docs/market.md#5-bond-economics)).
 - **The agent's key sits in a local `.env` file**, not a KMS or enclave.
 - **Lookalike detection is ASCII only**; other characters are refused rather than folded.
-- **Mock-token bonds are free.** Only the real-tUSD8 deployment backs the bond claims.
+- **Mock-token bonds are free**: on the live deploy they show the flow only.
 - **Two-device unfreeze isn't wired up.** The guardian can pair from its own phone (`#pair`; only its key's fingerprint leaves the phone) and cancel or help recover there, but unfreeze signs both halves in one browser, as the demo does.
 - **Demo delays are minutes, not days. Testnet only, not audited.**
 

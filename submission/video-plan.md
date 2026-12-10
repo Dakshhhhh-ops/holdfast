@@ -42,6 +42,6 @@ Holdfast: a tUSD8 vault on Aevum testnet. ECDSA keys propose, a Lamport guardian
 The testnet deployment holds our own mock tUSD8 (MockTUSD8), not real tUSD8. The private key shown is a throwaway testnet key.
 
 Repo: https://github.com/Dakshhhhh-ops/holdfast
-Vault: {VAULT_ADDRESS}
-Contracts and tx hashes: {DEPLOYMENT_DOC_URL} (docs/deployment.md)
+Vault: 0xF8597B6B1Fdf197678E8104f18079EAB12eB55ED
+Contracts and tx hashes: https://github.com/Dakshhhhh-ops/holdfast/blob/main/docs/deployment.md
 ```

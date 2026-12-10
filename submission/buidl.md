@@ -116,13 +116,25 @@ Off chain: a phone-first React app (My money, Guardian, Payees, and a Try it tab
 
 **Why not ERC-4337.** Aevum has EntryPoint v0.7 and a bundler at `bundler.qday.info` that answers, but no officially supported bundler and no published paymaster. So we use our own EIP-712 relayer, and the session budget, expiry, payee list and revoke live in the vault.
 
-### Aevum deployment status
+### What is live on Aevum
 
-Not deployed yet: the deployer is waiting on testnet faucet funds. The deploy is one command (`node scripts/deploy-aevum.mjs`), and its `--dry-run` passes on a local anvil. Holdfast is wired to QDay's own contracts on Aevum: tUSD8 `0x456569838f1d43009A91ebA4263147Afd7233483` and the ERC-8004 Identity Registry `0xF45E7f39Caba1d2055f613970575a7e7069636Be`.
+Deployed on Aevum testnet (chain 44005). Full record with every setup transaction: https://github.com/Dakshhhhh-ops/holdfast/blob/main/docs/deployment.md
 
-Every demo step runs today on a local chain: `scripts/local-e2e.mjs` deploys, drives the real app in Chromium and confirms 48 steps with a transaction hash each (`app/screens/e2e-results.json`, screenshots in `app/screens/`). `docker compose up --build` runs the same stack for anyone who wants to try it.
+| What | Explorer |
+|---|---|
+| Demo vault | https://explorer-test.qday.info/address/0xF8597B6B1Fdf197678E8104f18079EAB12eB55ED |
+| HoldfastFactory | https://explorer-test.qday.info/address/0xD9B231C69aE5B6eF377Fcb094B3BE8bdE5222c13 |
+| PayeeBondRegistry | https://explorer-test.qday.info/address/0xbB5bfD832886b6CB9B14011273f84AFbEC8DC499 |
+| MockTUSD8 (test money) | https://explorer-test.qday.info/address/0x0b784B0795e5CFa47cE575de75A6eB3Dbd5F6359 |
+| QDay ERC-8004 Identity Registry | https://explorer-test.qday.info/address/0xF45E7f39Caba1d2055f613970575a7e7069636Be |
+| Bill-pay agent identity (agentId 1876) | https://explorer-test.qday.info/tx/0xe1b907f11f4cfea2fc73303fc100a9002f470614ea07cbd5b14ebd81829a3553 |
+| Payment held, then recalled | https://explorer-test.qday.info/tx/0x97cb4a2df83b3836bd1399cb04038b70bbb79e15ac43b9e3a576c7228a067b10, https://explorer-test.qday.info/tx/0xbd31691174b7fb35c56b17c212f6a57f2a83554bef623515848bf91d2c7829a5 |
+| Guardian cancel-all, one 16,420-byte Lamport signature (own test vault) | https://explorer-test.qday.info/tx/0x0cc500c213b02f18b53dd4aa710e7c02e5f4c1c3c7348a548e9d37c873de21ea |
+| Agent: real bill paid, fake address held | https://explorer-test.qday.info/tx/0x1e932b5187eb3b63277e39673ef9618021a4a116971f1824db9cd4e5f54e13e1, https://explorer-test.qday.info/tx/0xb055701619021e520d40d60c855bbefdceb11a30eebf1ede3d3bdf24a7a525ec |
 
-The Foundry suite (89 tests on 9 Dec, including 7 invariants and 13 fuzz tests) has a test for each step, plus the Lamport, recovery and session checks. `scripts/local-e2e.mjs` clicks through the whole app on a local chain and saves a screenshot and tx hash per step (`app/screens/`).
+The test money is our own MockTUSD8 (6 decimals, public mint), not QDay's tUSD8. The tUSD8 faucet needed mainnet ETH/USDT/USDC holdings or Discord verification, and we could not get either in time. The contracts take any 6-decimal ERC-20; real tUSD8 is the same deploy with `--mock-token` removed. Anyone can mint the mock, so the payee bonds on this deploy cost nothing (see Limits).
+
+Every demo step also runs on a local chain: `scripts/local-e2e.mjs` drives the real app in Chromium and confirms 48 steps with a transaction hash and screenshot each (`app/screens/`). `docker compose up --build` runs the same stack. The Foundry suite (89 tests on 9 Dec, including 7 invariants and 13 fuzz tests) has a test for each step, plus the Lamport, recovery and session checks.
 
 ### Judging criteria: where to look
 
@@ -130,7 +142,7 @@ The Foundry suite (89 tests on 9 Dec, including 7 invariants and 13 fuzz tests) 
 |---|---|
 | Innovation and originality (20) | ECDSA proposes, Lamport vetoes; bond-capped instant lane instead of allow/deny lists; O(1) epoch cancel; owner recovery from a hash secret plus the guardian; an agent that is allowed to be fooled because the vault holds what it gets wrong, and a bench that measures the money, not the prompt |
 | User experience and presentation (15) | Phone-first app, 18 px and up, one action per screen, plain wording ("You can undo until 14:32"), no gas token, guardian alerts with notification, tone and `aria-live` text |
-| Technical quality and platform integration (15) | Real tUSD8 on Aevum, Shanghai EVM target, EIP-712 throughout, Lamport verified on chain, scoped sessions with budget, expiry and payee list, invoice fingerprints so a bill can't be paid twice, QDay's ERC-8004 registry linked with checks, Foundry tests, browser end-to-end run, one-command deploy with a dry run |
+| Technical quality and platform integration (15) | Live on Aevum with any 6-decimal ERC-20 (MockTUSD8 now, real tUSD8 with one flag), Shanghai EVM target, EIP-712 throughout, Lamport verified on chain, scoped sessions with budget, expiry and payee list, invoice fingerprints so a bill can't be paid twice, QDay's ERC-8004 registry linked with checks, Foundry tests, browser end-to-end run, one-command deploy with a dry run |
 | Real-world utility (15) | 2025 FBI figures; one first audience with reasons; bank precedents in HK, SG, UK and EU; pricing proposals, unit cost and a bond model; staged distribution and a mainnet checklist (`docs/market.md`); validation kit ready, no interviews yet |
 | Safety, trust and controls (15) | Recall window, tighten-now/loosen-later, session start delay, payee-scoped sessions, approve-through-window, guardian cancel-all and freeze, two-party unfreeze, two-party owner recovery, `rescue()` only to a preset address, revoke, relayer allowlist and rate limit, every agent payment tied to an invoice hash |
 | A clear, well-structured demo (10) | Q-Day first, each beat ending on an explorer tx, under 3 minutes, with a 60-second fallback (`docs/demo-script.md`) |
@@ -146,6 +158,7 @@ The Foundry suite (89 tests on 9 Dec, including 7 invariants and 13 fuzz tests) 
 - **Bond economics are untested.** A payee locks collateral equal to a month of instant payments from all customers; many won't, and their bills will be held. The bond size is a guess.
 - **The agent key sits in a local `.env`**, not a KMS or enclave.
 - **Lookalike detection is ASCII only**; other characters are refused rather than folded.
+- **Mock-token bonds are free.** The live deploy uses MockTUSD8, which anyone can mint, so its bonds show the flow, not real collateral.
 - **Demo delays are minutes, not days. Testnet only, not audited.**
 
 Full list and roadmap: `docs/threat-model.md`.
@@ -153,7 +166,7 @@ Full list and roadmap: `docs/threat-model.md`.
 ## Tech stack
 
 - Solidity, Foundry, OpenZeppelin v5.1.0
-- Aevum testnet (chain 44005, Shanghai EVM), tUSD8
+- Aevum testnet (chain 44005, Shanghai EVM); MockTUSD8 on the live deploy, built for tUSD8
 - EIP-712 typed signatures for payments, recalls, settings, sessions, approvals, unfreeze and rescue
 - Lamport one-time signatures over keccak256, verified on chain
 - QDay's ERC-8004 Identity Registry on Aevum
